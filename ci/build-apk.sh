@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# ─────────────────────────────────────────────────────────────
+# 라이더 보이스 안드로이드 APK 무료 빌드 스크립트
+#
+# GitHub Actions(.github/workflows/build-apk.yml)에서 `bash ci/build-apk.sh` 한 줄로 실행한다.
+#   1) 번들 웹자산(www) 버전·참조 확인
+#   2) npm install → cap sync android
+#   3) gradle-wrapper.jar 내려받아 SHA-256 확인
+#   4) 서명키 구성 — Secrets 4개가 있으면 고정 키, 없으면 Gradle 기본 debug 키
+#   5) ./gradlew assembleDebug
+#   6) APK 정리(rider-voice-debug.apk / rider-voice-<버전>-debug.apk) · SHA-256 · apksigner 지문
+#   7) GitHub Release(v<버전>, --latest) 업로드
+#   8) Job Summary 기록
+#
+# 필수 환경변수 (GitHub Actions 가 넣어 줌): GH_TOKEN
+# 선택 환경변수: GITHUB_REPOSITORY, GITHUB_RUN_NUMBER, GITHUB_STEP_SUMMARY
+#   서명: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# ─────────────────────────────────────────────────────────────
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+REPO="${GITHUB_REPOSITORY:-psy851400-sketch/rider-voice-android}"
+RUN_NUMBER="${GITHUB_RUN_NUMBER:-local}"
+export GH_TOKEN="${GH_TOKEN:?GH_TOKEN 이 필요합니다 (Actions: \${{ github.token }})}"
+
+echo "== [1/8] 번들 웹자산 확인 =="
+VERSION=$(python3 - <<'PY'
+import re, pathlib
+app = pathlib.Path('www/app.js').read_text(encoding='utf-8')
+m = re.search(r"var\s+APP_VERSION\s*=\s*'([^']+)'", app)
+assert m, 'APP_VERSION not found in www/app.js'
+print(m.group(1))
+PY
+)
+echo "bundled web version: ${VERSION}"
+python3 - <<'PY'
+import re, pathlib
+html = pathlib.Path('www/index.html').read_text(encoding='utf-8')
+refs = set(re.findall(r'(?:src|href)="\./([^"?#]+)"', html))
+missing = [r for r in refs if not (pathlib.Path('www') / r).is_file()]
+assert not missing, f'missing web assets: {missing}'
+print('index.html refs ok:', len(refs))
+PY
+
+echo "== [2/8] Capacitor 의존성 설치 + sync =="
+npm install --no-audit --no-fund
+./node_modules/.bin/cap sync android
+
+echo "== [3/8] Gradle wrapper jar 복원 =="
+# gradle-wrapper.jar 는 저장소에 커밋하지 않는다(용량·바이너리). 공식 v8.11.1 태그에서 받아 SHA-256 확인.
+curl -fsSL -o android/gradle/wrapper/gradle-wrapper.jar \
+  https://raw.githubusercontent.com/gradle/gradle/v8.11.1/gradle/wrapper/gradle-wrapper.jar
+echo "2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+chmod +x android/gradlew
+
+echo "== [4/8] 서명키 구성 =="
+if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+  printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 -d > android/keystore.jks
+  cat > android/keystore.properties <<EOF
+storeFile=keystore.jks
+storePassword=${ANDROID_KEYSTORE_PASSWORD}
+keyAlias=${ANDROID_KEY_ALIAS}
+keyPassword=${ANDROID_KEY_PASSWORD}
+EOF
+  SIGNED=keystore
+  echo "고정 서명 키(GitHub Secrets)로 서명합니다."
+else
+  SIGNED=debug
+  echo "::warning::서명 Secrets 없음 — Gradle 기본 debug 키로 서명합니다. 다음 빌드 APK는 덮어 설치가 안 될 수 있습니다 (앱 삭제 후 재설치 필요). scripts/setup_signing.py 참고."
+fi
+
+echo "== [5/8] Gradle 빌드 (assembleDebug) =="
+(cd android && ./gradlew --no-daemon --stacktrace assembleDebug)
+
+echo "== [6/8] APK 정리 · 해시 · 서명 지문 =="
+OUT=android/app/build/outputs/apk/debug/app-debug.apk
+test -f "$OUT"
+ls -lh "$OUT"
+mkdir -p dist
+cp "$OUT" dist/rider-voice-debug.apk
+cp "$OUT" "dist/rider-voice-${VERSION}-debug.apk"
+sha256sum dist/rider-voice-debug.apk
+
+APKSIGNER="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/build-tools/35.0.0/apksigner"
+if [ -x "$APKSIGNER" ]; then
+  "$APKSIGNER" verify --print-certs "$OUT" | tee apk-signing-info.txt
+else
+  echo "apksigner not found at $APKSIGNER" | tee apk-signing-info.txt
+fi
+
+echo "== [7/8] GitHub Release 게시 =="
+TAG="v${VERSION#v}"
+if [ "$SIGNED" = "keystore" ]; then
+  SIGN_LINE="고정 서명 키(GitHub Secrets) — 다음 빌드 APK를 덮어 설치할 수 있음"
+else
+  SIGN_LINE="임시 debug 키 — 다음 빌드로 덮어 설치하려면 기존 앱을 삭제하고 다시 설치해야 함"
+fi
+cat > release-notes.md <<EOF
+라이더 보이스 안드로이드 **debug APK** (웹앱 ${VERSION} 동봉)
+
+- 파일: rider-voice-debug.apk (항상 같은 파일 이름) · rider-voice-${VERSION}-debug.apk
+- 서명: ${SIGN_LINE}
+- 설치: 폰 브라우저에서 이 릴리스의 rider-voice-debug.apk 를 눌러 내려받은 뒤 열어서 설치 (출처를 알 수 없는 앱 설치 허용 필요, 경고가 나오면 계속 설치)
+- 빌드: GitHub Actions run #${RUN_NUMBER}
+
+주의: 아직 실기기 검증 전이며, 음성 인식·음성 안내·백그라운드 푸시는 다음 단계(네이티브) 작업입니다.
+EOF
+if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+  gh release upload "$TAG" dist/*.apk -R "$REPO" --clobber
+  gh release edit "$TAG" -R "$REPO" --title "라이더 보이스 ${VERSION} APK" --notes-file release-notes.md --latest
+else
+  gh release create "$TAG" dist/*.apk -R "$REPO" --title "라이더 보이스 ${VERSION} APK" --notes-file release-notes.md --latest
+fi
+
+echo "== [8/8] Job Summary =="
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    echo "## 라이더 보이스 ${VERSION} APK 빌드 완료"
+    echo ""
+    echo "- 서명: ${SIGNED}"
+    echo "- 폰에서 바로 받기: https://github.com/${REPO}/releases/latest/download/rider-voice-debug.apk"
+    echo "- Release: https://github.com/${REPO}/releases/tag/${TAG}"
+    echo ""
+    echo '```'
+    cat apk-signing-info.txt || true
+    echo '```'
+  } >> "$GITHUB_STEP_SUMMARY"
+fi
+
+echo "✅ 빌드·Release 완료: ${TAG} (서명: ${SIGNED})"

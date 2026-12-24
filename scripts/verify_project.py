@@ -116,9 +116,12 @@ def main() -> int:
     adm = ET.parse(RES / "mipmap-anydpi-v26" / "ic_launcher.xml").getroot()
     check(any("ic_launcher_foreground" in (e.get(f"{{{ns['android']}}}drawable") or "") for e in adm), "adaptive foreground 참조")
 
-    # 3. workflow
+    # 3. workflow (미니 워크플로 — 실제 파일 .github/workflows/build-apk.yml 은 내용이 ci/workflow-snippet.yml 과 같다)
+    #    Pickle GitHub 연결 토큰에는 workflows 권한이 없어 워크플로 파일은 GitHub 웹에서 사장님이 만든다.
     wf_path = ROOT / ".github" / "workflows" / "build-apk.yml"
-    wf = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+    snippet_path = ROOT / "ci" / "workflow-snippet.yml"
+    wf_src = wf_path if wf_path.is_file() else snippet_path
+    wf = yaml.safe_load(wf_src.read_text(encoding="utf-8"))
     on_cfg = wf.get("on", wf.get(True))
     check("workflow_dispatch" in on_cfg, "workflow_dispatch 트리거 없음")
     check("push" in on_cfg, "push 트리거 없음")
@@ -126,19 +129,38 @@ def main() -> int:
     steps = wf["jobs"]["build"]["steps"]
     uses = [s.get("uses", "") for s in steps]
     for need in ["actions/checkout@v7", "actions/setup-java@v6", "android-actions/setup-android@v4",
-                 "actions/setup-node@v7", "actions/upload-artifact@v7"]:
+                 "actions/setup-node@v7"]:
         check(need in uses, f"워크플로 스텝 누락: {need}")
-    join_uses = " ".join(uses)
-    check("java-version" in join_uses or any(s.get("with", {}).get("java-version") == "21" for s in steps), "JDK 21")
-    check(any("gradlew" in (s.get("run") or "") and "assembleDebug" in (s.get("run") or "") for s in steps), "./gradlew assembleDebug 없음")
-    check(all("android/gradle/wrapper/gradle-wrapper.jar" in (s.get("run") or "") or "gradle-wrapper.jar" not in (s.get("run") or "") for s in steps), "")
-    check(any("gradle-wrapper.jar" in (s.get("run") or "") and "sha256sum -c" in (s.get("run") or "") for s in steps), "wrapper.jar 체크섬 확인 없음")
-    check(any("gh release create" in (s.get("run") or "") for s in steps), "Release 생성 스텝 없음")
+    check(any(s.get("with", {}).get("java-version") == "21" for s in steps), "JDK 21")
+    check(any(s.get("with", {}).get("node-version") == "22" for s in steps), "Node 22")
+    check(any("ci/build-apk.sh" in (s.get("run") or "") for s in steps), "ci/build-apk.sh 실행 스텝 없음")
+    env = wf["jobs"]["build"].get("env", {})
+    check("GH_TOKEN" in env, "워크플로 env GH_TOKEN 없음")
     for s in steps:
         if "run" in s:
             r = subprocess.run(["bash", "-n"], input=s["run"], text=True, capture_output=True)
-            check(r.returncode == 0, f"bash -n 실패 {s.get('name')}: {r.stderr.strip()[:200]}")
-    notes.append(f"workflow steps {len(steps)}개 · bash -n 통과")
+            check(r.returncode == 0, f"bash -n 실패(워크플로): {r.stderr.strip()[:200]}")
+
+    # 3b. ci/build-apk.sh — 실제 빌드·서명·Release 로직
+    build_sh = ROOT / "ci" / "build-apk.sh"
+    check(build_sh.is_file(), "ci/build-apk.sh 없음")
+    if build_sh.is_file():
+        bs = build_sh.read_text(encoding="utf-8")
+        r = subprocess.run(["bash", "-n"], input=bs, text=True, capture_output=True)
+        check(r.returncode == 0, f"bash -n 실패(ci/build-apk.sh): {r.stderr.strip()[:200]}")
+        for needle, msg in [
+            ("gradlew", "gradlew 호출 없음"), ("assembleDebug", "assembleDebug 없음"),
+            ("gradle-wrapper.jar", "wrapper.jar 복원 없음"), ("sha256sum -c", "wrapper.jar 체크섬 확인 없음"),
+            ("apksigner", "apksigner 지문 확인 없음"), ("gh release create", "Release 생성 없음"),
+            ("rider-voice-debug.apk", "고정 파일명 APK 없음"), ("ANDROID_KEYSTORE_BASE64", "고정 서명키 처리 없음"),
+            ("base64 -d", "keystore 복원 없음"), ("--latest", "Release --latest 없음"),
+            ("GITHUB_STEP_SUMMARY", "Job Summary 없음"),
+        ]:
+            check(needle in bs, f"ci/build-apk.sh: {msg}")
+        notes.append(f"ci/build-apk.sh bash -n 통과 · 워크플로 스텝 {len(steps)}개")
+    if wf_path.is_file() and snippet_path.is_file():
+        check(wf_path.read_text(encoding="utf-8").strip() == snippet_path.read_text(encoding="utf-8").strip(),
+              ".github/workflows/build-apk.yml 내용이 ci/workflow-snippet.yml 과 다름")
 
     # 4. www 정합성
     src = Path(os.environ.get("RIDER_WEB_SRC", str(DEFAULT_SRC)))

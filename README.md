@@ -20,7 +20,10 @@ rider_voice_android/
 │   ├── make_android_icons.py     # 기존 icon-512.png → mipmap 아이콘·스플래시 PNG 생성
 │   ├── verify_project.py         # 문법·패키지·권한·workflow·www 일치 자체 점검
 │   └── setup_signing.py          # (GitHub 연결 후 1회) 서명키 생성 + GitHub Secrets 등록
-├── .github/workflows/build-apk.yml  # Actions: node·JDK21·Android SDK → cap sync → assembleDebug → Release
+├── .github/workflows/build-apk.yml  # 미니 워크플로(25줄) — 내용 = ci/workflow-snippet.yml · GitHub 웹에서 생성
+├── ci/
+│   ├── build-apk.sh                 # 실제 빌드·서명·APK 정리·Release·Summary 로직
+│   └── workflow-snippet.yml         # 사장님이 GitHub 웹에서 만들 워크플로 원문 (동일 내용)
 └── android/                      # Capacitor 7.6.11 공식 template 기반 네이티브 프로젝트
     ├── gradlew · gradlew.bat · gradle/wrapper/gradle-wrapper.properties   (wrapper.jar 는 커밋 안 함 → CI가 체크섬 확인 후 내려받음)
     ├── build.gradle (AGP 8.7.2) · settings.gradle · variables.gradle (compileSdk/target 35 · minSdk 23) · gradle.properties
@@ -62,6 +65,16 @@ rider_voice_android/
 ---
 
 ## 3. GitHub 연결 후 — 처음 한 번 할 일
+
+> **2026-12-25 변경 — 미니 워크플로(`.github/workflows/build-apk.yml`) + `ci/build-apk.sh`**
+> Pickle의 GitHub 연결 토큰에는 `workflows`·`secrets` 권한이 없다. 그래서
+> ① 워크플로 파일은 GitHub 웹에서 사장님이 한 번 만들고(내용 = `ci/workflow-snippet.yml`),
+> ② 실제 빌드·서명·APK 정리·Release 게시는 모두 일반 파일 **`ci/build-apk.sh`** 가 한다
+> (토큰에 `contents=write`·`actions=write` 는 있어 push·Actions 실행·워크플로 dispatch 는 가능).
+> 워크플로 `env:` 에 서명 Secrets 4개를 연결해 두었으므로, 나중에 GitHub 웹에서 Secrets 를 넣으면
+> `ci/build-apk.sh` 가 자동으로 고정 서명 키로 서명한다(지금은 Secrets 가 없어 Gradle 기본 debug 키로 서명).
+> 아래 §3 의 `gh repo create … --push` 순서는 참고용이며, 현재는 위 구조로 동작한다.
+
 
 GitHub 연결이 아직 안 되어 있다. 연결된 뒤(메인 에이전트가 `gh` 로) 아래 순서대로 하면 첫 APK 가 나온다.
 
