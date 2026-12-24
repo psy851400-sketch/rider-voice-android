@@ -23,22 +23,6 @@ REPO="${GITHUB_REPOSITORY:-psy851400-sketch/rider-voice-android}"
 RUN_NUMBER="${GITHUB_RUN_NUMBER:-local}"
 export GH_TOKEN="${GH_TOKEN:?GH_TOKEN 이 필요합니다 (Actions: \${{ github.token }})}"
 
-echo "=== artifact file-command 진단 ==="
-for v in GITHUB_ARTIFACTS GITHUB_ARTIFACTS_LIST; do
-  f="${!v:-}"
-  echo "--- $v = $f"
-  if [ -f "$f" ]; then
-    echo "size=$(wc -c < "$f")"
-    head -c 1500 "$f" || true
-    echo
-  elif [ -d "$f" ]; then
-    ls -la "$f" || true
-  else
-    echo "(파일도 디렉터리도 아님)"
-  fi
-done
-echo "=== end artifact 진단 ==="
-
 echo "== [1/8] 번들 웹자산 확인 =="
 VERSION=$(python3 - <<'PY'
 import re, pathlib
@@ -163,33 +147,16 @@ PY
 fi
 
 if [ -z "$REL_ID" ]; then
-  echo "::warning::REST Release 게시 불가 (HTTP ${code}) — 대체 게시 경로를 시도합니다."
+  echo "::warning::REST Release 게시 불가 (HTTP ${code}) — GITHUB_ARTIFACTS 로 산출물을 선언합니다."
   PUBLISHED="none"
-  echo "--- runner env 값 (쿼리스트링 제외) ---"
-  for v in GITHUB_ARTIFACTS GITHUB_ARTIFACTS_LIST GITHUB_STEP_SUMMARY GITHUB_ENV; do
-    val="${!v:-}"
-    echo "$v = ${val%%\?*}"
-  done
 
-  # 대체 1: GITHUB_ARTIFACTS (러너가 제공하는 산출물 전달 경로 — 디렉터리 또는 업로드 URL)
+  # 대체 1: GITHUB_ARTIFACTS 파일에 APK 경로를 한 줄씩 선언 (runner 2.336+ 워크플로 아티팩트)
   ART="${GITHUB_ARTIFACTS:-}"
-  if [ -n "$ART" ]; then
-    case "$ART" in
-      /*)
-        if [ -d "$ART" ]; then
-          cp dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk" apk-signing-info.txt "$ART/" 2>/dev/null || true
-          ls -la "$ART" || true
-          if [ -f "$ART/rider-voice-debug.apk" ]; then PUBLISHED="artifact"; fi
-        else
-          echo "GITHUB_ARTIFACTS 는 디렉터리가 아니라 파일: $ART"
-        fi
-        ;;
-      http*)
-        u1=$(curl -sS -o artup.log -w '%{http_code}' -T dist/rider-voice-debug.apk "${ART}/rider-voice-debug.apk" || echo 000)
-        echo "PUT ${ART}/rider-voice-debug.apk -> HTTP ${u1}"
-        if [ "$u1" = "200" ] || [ "$u1" = "201" ] || [ "$u1" = "204" ]; then PUBLISHED="artifact"; fi
-        ;;
-    esac
+  if [ -n "$ART" ] && [ -f "$ART" ]; then
+    printf '%s\n' "dist/rider-voice-debug.apk" "dist/rider-voice-${VERSION}-debug.apk" "apk-signing-info.txt" >> "$ART"
+    echo "GITHUB_ARTIFACTS 에 선언:"
+    cat "$ART"
+    PUBLISHED="artifact"
   fi
 
   # 대체 2: apk-artifact 브랜치 push (checkout 자격증명 사용)
@@ -224,7 +191,7 @@ PY
   fi
 
   if [ "$PUBLISHED" = "none" ]; then
-    echo "::error::Release · artifact · 브랜치 push 모두 실패"
+    echo "::error::Release · artifact 선언 · 브랜치 push 모두 실패"
     exit 1
   fi
 else
