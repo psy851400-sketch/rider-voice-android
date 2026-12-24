@@ -147,37 +147,65 @@ PY
 fi
 
 if [ -z "$REL_ID" ]; then
-  echo "::warning::REST Release 게시 불가 (HTTP ${code}) — apk-artifact 브랜치 push 로 전환합니다."
-  echo "--- runner env 진단 ---"
-  env | cut -d= -f1 | grep -E '^(ACTIONS|GITHUB|RUNNER)' | sort || true
-  PUBLISHED="branch"
-  TMPB=$(mktemp -d)
-  mkdir -p "$TMPB/dist"
-  cp dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk" "$TMPB/dist/"
-  cp apk-signing-info.txt "$TMPB/" 2>/dev/null || true
-  python3 - "${VERSION}" "${RUN_NUMBER}" <<'PY' > "$TMPB/apk-meta.json"
+  echo "::warning::REST Release 게시 불가 (HTTP ${code}) — 대체 게시 경로를 시도합니다."
+  PUBLISHED="none"
+  echo "--- runner env 값 (쿼리스트링 제외) ---"
+  for v in GITHUB_ARTIFACTS GITHUB_ARTIFACTS_LIST GITHUB_STEP_SUMMARY GITHUB_ENV; do
+    val="${!v:-}"
+    echo "$v = ${val%%\?*}"
+  done
+
+  # 대체 1: GITHUB_ARTIFACTS (러너가 제공하는 산출물 전달 경로 — 디렉터리 또는 업로드 URL)
+  ART="${GITHUB_ARTIFACTS:-}"
+  if [ -n "$ART" ]; then
+    case "$ART" in
+      /*)
+        mkdir -p "$ART"
+        cp dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk" apk-signing-info.txt "$ART/" 2>/dev/null || true
+        ls -la "$ART" || true
+        if [ -f "$ART/rider-voice-debug.apk" ]; then PUBLISHED="artifact"; fi
+        ;;
+      http*)
+        u1=$(curl -sS -o artup.log -w '%{http_code}' -T dist/rider-voice-debug.apk "${ART}/rider-voice-debug.apk" || echo 000)
+        echo "PUT ${ART}/rider-voice-debug.apk -> HTTP ${u1}"
+        if [ "$u1" = "200" ] || [ "$u1" = "201" ] || [ "$u1" = "204" ]; then PUBLISHED="artifact"; fi
+        ;;
+    esac
+  fi
+
+  # 대체 2: apk-artifact 브랜치 push (checkout 자격증명 사용)
+  if [ "$PUBLISHED" = "none" ]; then
+    TMPB=$(mktemp -d)
+    mkdir -p "$TMPB/dist"
+    cp dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk" "$TMPB/dist/"
+    cp apk-signing-info.txt "$TMPB/" 2>/dev/null || true
+    python3 - "${VERSION}" "${RUN_NUMBER}" <<'PY' > "$TMPB/apk-meta.json"
 import hashlib, json, sys
 v, run = sys.argv[1], sys.argv[2]
 b = open("dist/rider-voice-debug.apk", "rb").read()
 print(json.dumps({"version": v, "run": run, "sha256": hashlib.sha256(b).hexdigest(), "size": len(b)}, ensure_ascii=False))
 PY
-  HDR=$(git config --local --get 'http.https://github.com/.extraheader' || true)
-  if (
-    cd "$TMPB"
-    git init -q -b apk-artifact
-    git config user.name "github-actions[bot]"
-    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-    git add -A
-    git commit -q -m "라이더 보이스 ${VERSION} debug APK (run #${RUN_NUMBER})"
-    if [ -n "$HDR" ]; then
-      git -c "http.https://github.com/.extraheader=${HDR}" push -f "https://github.com/${REPO}.git" HEAD:refs/heads/apk-artifact
-    else
-      git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/apk-artifact
+    HDR=$(git config --local --get 'http.https://github.com/.extraheader' || true)
+    if (
+      cd "$TMPB"
+      git init -q -b apk-artifact
+      git config user.name "github-actions[bot]"
+      git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      git add -A
+      git commit -q -m "라이더 보이스 ${VERSION} debug APK (run #${RUN_NUMBER})"
+      if [ -n "$HDR" ]; then
+        git -c "http.https://github.com/.extraheader=${HDR}" push -f "https://github.com/${REPO}.git" HEAD:refs/heads/apk-artifact
+      else
+        git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/apk-artifact
+      fi
+    ); then
+      echo "apk-artifact 브랜치 push 성공"
+      PUBLISHED="branch"
     fi
-  ); then
-    echo "apk-artifact 브랜치 push 성공"
-  else
-    echo "::error::apk-artifact 브랜치 push 도 실패"
+  fi
+
+  if [ "$PUBLISHED" = "none" ]; then
+    echo "::error::Release · artifact · 브랜치 push 모두 실패"
     exit 1
   fi
 else
