@@ -1,0 +1,16 @@
+{
+  "appId": "kr.ridervoice.app",
+  "appName": "라이더 보이스",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "android": {
+    "backgroundColor": "#f4f6fa",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true,
+    "resolveServiceWorkerRequests": true
+  }
+}

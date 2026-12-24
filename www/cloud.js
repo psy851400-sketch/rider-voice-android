@@ -1,0 +1,741 @@
+/*!
+ * 라이더 보이스 - cloud.js (v2.17.31)
+ * v2.17.31: 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 — 서버 통신 변경 없음(버전 표기만 v2.17.31 · 긴급 글 발송 경로 그대로)
+ * v2.17.30: 🎤 긴급 마이크 작은 소리·원거리 발화 보강 — 서버 통신 변경 없음(버전 표기만 v2.17.30 · 긴급 글 발송 경로 그대로)
+ * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 — 서버 통신 변경 없음(버전 표기만 v2.17.28 · 긴급 글 발송 경로 그대로)
+ * v2.17.27: 🛡️ 후면 카메라 47곳 방향·로직 완공 — 서버 통신 변경 없음(버전 표기만 v2.17.27 · 긴급 글 발송 경로 그대로)
+ * v2.17.26: 🔊 후면 카메라 안내 멘트 변경 + 말 끊김 방지 — 서버 통신 변경 없음(버전 표기만 v2.17.26 · 긴급 글 발송 경로 그대로)
+ * v2.17.25: 🔧 긴급 버튼 마이크 pointerdown → click 전환 + 진단 한 줄 — 서버 통신 변경 없음(버전 표기만 v2.17.25 · 긴급 글 발송 경로 그대로)
+ * v2.17.24: 🧹 긴급 시트 확인 버튼 제거 — 서버 통신 변경 없음(버전 표기만 v2.17.24 · 긴급 글 발송 경로 그대로)
+ * v2.17.23: ⚡ 긴급 말 끝나면 바로 게시 — 서버 통신 변경 없음(버전 표기만 v2.17.23 · 긴급 글 발송 경로 그대로)
+ * v2.17.22: ⏱️ 긴급 30초 쿨다운 + 🎤 먼 거리 음성 인식 보강 — 서버 통신 변경 없음(버전 표기만 v2.17.22 · 긴급 글 발송 경로 그대로 · 서버 트리거는 마이그레이션 SQL 별도)
+ * v2.17.21: 🚨 긴급 말로 확인·음성 인식 정밀 수리 — 서버 통신 변경 없음(버전 표기만 v2.17.21 · 긴급 글 발송 경로 그대로)
+ * v2.17.20: 🧹 후면 단속카메라 카드의 긴 출처·한계 설명 두 문단 제거 — 서버 통신 변경 없음(버전 표기만 v2.17.20)
+ * v2.17.19: 🎤 음성 정확도·말로 확인 — 서버 통신 변경 없음(버전 표기만 v2.17.19 · 긴급 글 발송 경로 그대로)
+ * v2.17.18: 🧹 후면 단속카메라 카드에서 '내가 추가한 후면 카메라' 직접 추가·관리 제거 — 서버 통신 변경 없음(버전 표기만 v2.17.18)
+ * v2.17.17: 🗺️ 동선 보기 실제 도로 지도(OpenStreetMap 무료 타일) — 서버 통신 변경 없음(버전 표기만 v2.17.17 · 타일은 브라우저가 직접 받음)
+ * v2.17.16: 🗑️ 채팅방 개인 삭제 — 서버 통신 변경 없음(버전 표기만 v2.17.16 · 개인 삭제는 기기 localStorage 에서만 숨김)
+ * v2.17.15: 📍 지역별 긴급 알림 — sendUrgentPushRequest 가 호출 body 에 `scope`(올린 사람의 기본 지역 범위, 예: 춘천·서울)를 함께 넘긴다 · record.region 은 범위가 앞에 붙은 값('춘천 온의동 사거리') · 서버 send-urgent-push 가 같은 지역 구독자에게만 발송
+ * v2.17.14: 🚨 긴급 버튼 사용 설명서 — 서버 통신 변경 없음(버전 표기만 v2.17.14)
+ * v2.17.13: 🔊 새 버전 안내 음성 — 서버 통신 변경 없음(버전 표기만 v2.17.13)
+ * v2.17.12: 🗑️ 알림함 전체 삭제 — 서버 통신 변경 없음(버전 표기만 v2.17.12)
+ * v2.17.11: 🛵 주소 안내 음성 끝난 뒤 자동 이동 — 서버 통신 변경 없음(버전 표기만 v2.17.11)
+ * v2.17.10: ⏱️ 긴급 확인 시트 쿨다운 카운트다운·버튼 정리 — 서버 통신 변경 없음(버전 표기만 v2.17.10)
+ * v2.17.9: 💌 초대 카톡 공유 링크 누락 수정 — 서버 통신 변경 없음(버전 표기만 v2.17.9)
+ * v2.17.8: 🚨 긴급 버튼 반응·음성 인식 개선 — 서버 통신 변경 없음(버전 표기만 v2.17.8)
+ * v2.17.6: 📱 화면 켜짐 유지(Wake Lock) 추가 — 서버 통신 변경 없음(버전 표기만 v2.17.6)
+ * v2.17.5: 🔊 오디오 잠금(터치 전 무음) 보강 — 서버 통신 변경 없음(버전 표기만 v2.17.5)
+ * v2.17.4: 🔇 후면 카메라 '띵동!'·음성 무음 고착 버그 수정 — 서버 통신 변경 없음(버전 표기만 v2.17.4)
+ * v2.17.3: 🚨 긴급 단속 알림 STT 중복 정리 · '띵동!' → 0.45초 뒤 음성 — 서버 통신 변경 없음(버전 표기만 v2.17.3)
+ * v2.17.2: 🤖 메인 홈 오토바이 그림 우측 하단 AI 전화 버튼(#heroAiCallBtn) 제거 — 서버 통신 변경 없음(버전 표기만 v2.17.2 · insertAiCallRequest·claimAiCallRequests 그대로)
+ * v2.17.1: 🤖 AI 전화 버튼을 메인 홈 오토바이 그림 우측 하단(#heroAiCallBtn)에도 추가 — 서버 통신 변경 없음(버전 표기만 v2.17.1)
+ * v2.17.0: 🤖 AI 전화 하기 — insertAiCallRequest(ai_call_requests INSERT · status='pending' · 개인정보 없음)
+ *          · claimAiCallRequests(POST /rest/v1/rpc/claim_ai_call_requests · 예약 점검 check.sh 용)
+ * v2.16.8: 🔊 후면 카메라 안내 음성 멘트 변경 — 서버 통신 변경 없음(버전 표기만 v2.16.8)
+ * v2.16.7: 🔔 후면 카메라 알림 예고음 '띵동!' + 최대 음량 음성 — 서버 통신 변경 없음(버전 표기만 v2.16.7)
+ * v2.16.6: 후면 카메라 방향 필터 정정(반대 차선 오알림 수정) — 서버 통신 변경 없음(버전 표기만 v2.16.6)
+ * v2.16.5: '공지' 카테고리도 정규화에서 보존 (알림함 공지 분류용 · 기존 9종 카테고리는 그대로)
+ * Supabase REST(Auth + PostgREST) 호출용 순수 함수 모음 — 무거운 SDK 없이 fetch 로만 동작.
+ * v2.16.3: 🚨 긴급 글 INSERT 성공 직후 send-urgent-push Edge Function 직접 호출 요청 빌더 추가
+ *          · 긴급 글만 Prefer: return=representation (anon 조회 가능한 열만 select) → 만든 행(id·created_at)을 받는다
+ *          · Database Webhook 이 안 불리는 경우를 대비한 클라이언트 직접 발송 (fire-and-forget · apikey 불필요)
+ *
+ *  - 설정: { url: 'https://xxxx.supabase.co', anonKey: 'eyJ...' }  (anon public 키만! service_role 금지)
+ *  - 공개 조회: 뷰 public_ads (승인 + 게시기간 + 연락처 공개 여부 마스킹)
+ *  - 신청: ads 테이블에 status='pending' 으로 INSERT (RLS 가 pending 외 INSERT 차단)
+ *  - 관리자: Supabase Auth 이메일+비밀번호 로그인 → access_token 으로 전체 조회/상태변경/삭제
+ *  - 동네 정보방(community_posts / community_reports):
+ *      · 공개 조회(anon): hidden=false 최근 글
+ *      · 올리기(anon): category/region/body 만 INSERT (RLS 가 report_count=0, hidden=false 강제)
+ *      · 신고(anon): community_reports 에 INSERT → DB 트리거가 report_count 증가·3회 이상 자동 숨김
+ *      · 관리자(authenticated): 전체 조회 / 삭제(DELETE) / 숨김(PATCH)
+ *      · photo_url 은 https/http 이미지 주소만 허용 (javascript:·data: 금지). 서버 사진 공유는
+ *        supabase/schema.sql 의 community-photos Storage 버킷 안내를 참고.
+ */
+(function (root) {
+  'use strict';
+
+  var adsApi = function () { return root.RiderAds || null; };
+  var photosApi = function () { return root.RiderPhotos || null; };
+
+  function cleanPhotoUrl(raw) {
+    var Ph = photosApi();
+    if (Ph && Ph.safePhotoUrl) return Ph.safePhotoUrl(raw);
+    var s = String(raw == null ? '' : raw).trim().replace(/[\u0000-\u001F\u007F\s]+/g, '');
+    if (!s || s.length > 500) return '';
+    return /^https?:\/\/[^\s<>"'\/]+(?:\/[^\s<>"']*)?$/i.test(s) ? s : '';
+  }
+
+  function normalizeBaseUrl(url) {
+    var s = String(url == null ? '' : url).trim().replace(/\/+$/, '');
+    if (!/^https:\/\/[a-z0-9][a-z0-9.\-]*\.[a-z]{2,}(?::\d+)?(?:[\/#?][^\s<>"']*)?$/i.test(s)) return '';
+    return s;
+  }
+
+  function cleanAnonKey(key) {
+    return String(key == null ? '' : key).trim().replace(/\s+/g, '');
+  }
+
+  /** Supabase 연결이 설정됐는지. (URL 이 https 이고 anon key 가 있어야 함) */
+  function isConfigured(config) {
+    if (!config) return false;
+    var base = normalizeBaseUrl(config.url);
+    var key = cleanAnonKey(config.anonKey);
+    return !!(base && key.length >= 20);
+  }
+
+  /** 신형 Supabase API 키(sb_publishable_ / sb_secret_)는 JWT 가 아니라서
+   *  Authorization: Bearer 에 넣지 않고 apikey 헤더에만 보낸다.
+   *  로그인한 관리자 토큰(access_token)은 기존처럼 Authorization: Bearer 로 보낸다. */
+  function isOpaqueKey(key) {
+    return /^sb_/i.test(String(key || ''));
+  }
+
+  function authHeaders(anonKey, token) {
+    var headers = {
+      'apikey': anonKey,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    };
+    if (token) {
+      headers['Authorization'] = 'Bearer ' + token;
+    } else if (!isOpaqueKey(anonKey)) {
+      // 예전 anon JWT 키는 Authorization 헤더도 함께 보내야 한다.
+      headers['Authorization'] = 'Bearer ' + anonKey;
+    }
+    return headers;
+  }
+
+  /* ───────────── Auth ───────────── */
+
+  function signInRequest(config, email, password) {
+    var base = normalizeBaseUrl(config && config.url);
+    return {
+      url: base + '/auth/v1/token?grant_type=password',
+      options: {
+        method: 'POST',
+        headers: { 'apikey': cleanAnonKey(config && config.anonKey), 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ email: String(email == null ? '' : email).trim(), password: String(password == null ? '' : password) })
+      }
+    };
+  }
+
+  function refreshRequest(config, refreshToken) {
+    var base = normalizeBaseUrl(config && config.url);
+    return {
+      url: base + '/auth/v1/token?grant_type=refresh_token',
+      options: {
+        method: 'POST',
+        headers: { 'apikey': cleanAnonKey(config && config.anonKey), 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ refresh_token: String(refreshToken || '') })
+      }
+    };
+  }
+
+  function parseAuthResponse(json, nowMs) {
+    var now = nowMs || Date.now();
+    if (!json || !json.access_token) {
+      var msg = (json && (json.error_description || json.msg || json.message || json.error)) || '로그인에 실패했어요. 이메일과 비밀번호를 확인해 주세요.';
+      if (/invalid login credentials/i.test(String(msg))) msg = '이메일 또는 비밀번호가 맞지 않아요.';
+      return { ok: false, message: String(msg) };
+    }
+    var expiresIn = Number(json.expires_in) || 3600;
+    return {
+      ok: true,
+      session: {
+        accessToken: String(json.access_token),
+        refreshToken: String(json.refresh_token || ''),
+        email: String((json.user && json.user.email) || json.email || ''),
+        expiresAt: now + expiresIn * 1000
+      }
+    };
+  }
+
+  /* ───────────── 광고 테이블 ───────────── */
+
+  function safeId(id) {
+    var s = String(id == null ? '' : id);
+    if (!/^[a-zA-Z0-9_\-]{1,80}$/.test(s)) return '';
+    return s;
+  }
+
+  function insertAdRequest(config, adData) {
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    var body = {
+      shop_name: adData.shop_name,
+      message: adData.message,
+      region: adData.region || '',
+      contact: adData.contact || '',
+      contact_public: !!adData.contact_public,
+      link_url: adData.link_url || '',
+      start_date: adData.start_date,
+      end_date: adData.end_date,
+      status: 'pending'
+    };
+    return {
+      url: base + '/rest/v1/ads',
+      options: {
+        method: 'POST',
+        headers: Object.assign(authHeaders(key, null), { 'Prefer': 'return=minimal' }),
+        body: JSON.stringify(body)
+      }
+    };
+  }
+
+  /** 공개용: 승인+게시기간 내 광고 (연락처는 contact_public=true 일 때만 보임) */
+  function publicAdsRequest(config) {
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/public_ads?select=*&order=created_at.desc&limit=30',
+      options: { method: 'GET', headers: authHeaders(key, null) }
+    };
+  }
+
+  function adminAdsRequest(config, accessToken) {
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/ads?select=*&order=created_at.desc&limit=100',
+      options: { method: 'GET', headers: authHeaders(key, accessToken) }
+    };
+  }
+
+  function updateStatusRequest(config, accessToken, id, status) {
+    var sid = safeId(id);
+    if (!sid) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/ads?id=eq.' + encodeURIComponent(sid),
+      options: {
+        method: 'PATCH',
+        headers: Object.assign(authHeaders(key, accessToken), { 'Prefer': 'return=minimal' }),
+        body: JSON.stringify({ status: status })
+      }
+    };
+  }
+
+  function deleteAdRequest(config, accessToken, id) {
+    var sid = safeId(id);
+    if (!sid) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/ads?id=eq.' + encodeURIComponent(sid),
+      options: { method: 'DELETE', headers: authHeaders(key, accessToken) }
+    };
+  }
+
+  /** DB 행 하나를 화면용 광고 객체로 정리한다 (위험 링크 차단, 상태값 검증 포함).
+   *  - 공개 뷰 public_ads 행에는 status · contact_public 열이 없다(뷰가 이미 approved·게시기간 내 행만 내보내고,
+   *    contact_public=false 면 contact 를 null 로 가림). 그래서 status 가 없으면 'approved', contact_public 이 없으면
+   *    마스킹되지 않은 contact 가 있는지로 공개 여부를 판단한다. (v2.16.0 전수 점검에서 수정) */
+  function normalizeAdRow(row) {
+    if (!row || typeof row !== 'object') return null;
+    var A = adsApi();
+    var statuses = ['pending', 'approved', 'rejected', 'paused'];
+    var status = (row.status === undefined || row.status === null)
+      ? 'approved'
+      : (statuses.indexOf(row.status) >= 0 ? row.status : 'pending');
+    var clean = A ? A.cleanLine : function (s, m) { s = String(s == null ? '' : s).trim(); return m && s.length > m ? s.slice(0, m) : s; };
+    var urlOk = A ? A.sanitizeUrl : function (u) { return /^https?:\/\/[^\s<>"']+$/i.test(String(u || '')) ? String(u) : ''; };
+    var contactText = row.contact == null ? '' : clean(row.contact, 40);
+    var contactPublic = (row.contact_public === undefined || row.contact_public === null)
+      ? !!contactText
+      : !!row.contact_public;
+    return {
+      id: String(row.id || ''),
+      shop_name: clean(row.shop_name, 60),
+      message: clean(row.message, 200),
+      region: clean(row.region, 20),
+      contact: contactText,
+      contact_public: contactPublic,
+      link_url: urlOk(row.link_url || ''),
+      start_date: String(row.start_date || '').slice(0, 10),
+      end_date: String(row.end_date || '').slice(0, 10),
+      status: status,
+      created_at: String(row.created_at || '')
+    };
+  }
+
+  function parseAds(json) {
+    if (!Array.isArray(json)) return [];
+    var out = [];
+    for (var i = 0; i < json.length; i++) {
+      var ad = normalizeAdRow(json[i]);
+      if (ad && ad.shop_name && ad.message) out.push(ad);
+    }
+    return out;
+  }
+
+  /* ───────────── 동네 정보방 테이블 ───────────── */
+
+  var COMMUNITY_CATEGORIES = ['콜 많음', '도로 막힘', '단속 주의', '노면 미끄러움', '기타', '배민', '쿠팡', '장비', '사고·보험'];
+  var COMMUNITY_COMMENT_MAX = 60;
+  var COMMUNITY_MAX_NICK = 12;
+  // v2.16.3: 긴급 글 INSERT 뒤 돌려받을 열 (anon SELECT 권한이 있는 열만 — urgent_token 은 SELECT 권한이 없으므로 절대 넣지 않는다)
+  var URGENT_ROW_SELECT = 'id,category,region,body,nickname,photo_url,urgent,created_at';
+
+  function cleanText(raw, max) {
+    var A = adsApi();
+    if (A && A.cleanLine) return A.cleanLine(raw, max);
+    var s = String(raw == null ? '' : raw)
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
+      .replace(/[<>&]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return (max && s.length > max) ? s.slice(0, max) : s;
+  }
+
+  function normalizeCommunityRow(row) {
+    if (!row || typeof row !== 'object') return null;
+    var A = adsApi();
+    var clean = A ? A.cleanLine : function (s, m) { s = String(s == null ? '' : s).replace(/[<>&]/g, '').replace(/\s+/g, ' ').trim(); return m && s.length > m ? s.slice(0, m) : s; };
+    // v2.16.5: '공지' 카테고리도 그대로 보존 (알림함에서 공지로 분류) · 그 외 모르는 카테고리는 기타
+    var rawCat = String(row.category || '');
+    var cat = (rawCat === '공지' || COMMUNITY_CATEGORIES.indexOf(rawCat) >= 0) ? rawCat : '기타';
+    var body = clean(row.body, 80);
+    if (!body) return null;
+    var rc = Number(row.report_count) || 0;
+    var lc = Number(row.likes_count) || 0;
+    return {
+      id: safeId(row.id),
+      category: cat,
+      region: clean(row.region, 20),
+      body: body,
+      nickname: clean(row.nickname, COMMUNITY_MAX_NICK),
+      photo: cleanPhotoUrl(row.photo_url || ''),
+      likes_count: lc > 0 ? Math.floor(lc) : 0,
+      comments: [],
+      report_count: rc > 0 ? Math.floor(rc) : 0,
+      hidden: !!row.hidden,
+      urgent: row.urgent === true,   // v2.13.0 🚨 긴급 단속 알림 (컬럼이 없으면 undefined → false 로 안전하게 무시)
+      created_at: String(row.created_at || '')
+    };
+  }
+
+  function parseCommunityPosts(json) {
+    if (!Array.isArray(json)) return [];
+    var out = [];
+    for (var i = 0; i < json.length; i++) {
+      var p = normalizeCommunityRow(json[i]);
+      if (p && p.id) out.push(p);
+    }
+    return out;
+  }
+
+  /** 공개 조회: 숨김 아닌 최근 글 (RLS 도 hidden=false·최근 7일만 허용)
+   *  opts.includeUrgent=true 이면 v2.13.0 의 urgent 컬럼도 함께 읽는다.
+   *  (서버에 urgent 컬럼이 아직 없으면 400 이 나므로 앱이 옵션 없이 한 번 더 조회해 일반 글로 처리한다) */
+  function publicCommunityPostsRequest(config, opts) {
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    var cols = 'id,category,region,body,nickname,photo_url,likes_count,report_count,hidden,created_at';
+    if (opts && opts.includeUrgent) cols += ',urgent';
+    return {
+      url: base + '/rest/v1/community_posts?select=' + cols + '&hidden=eq.false&order=created_at.desc&limit=30',
+      options: { method: 'GET', headers: authHeaders(key, null) }
+    };
+  }
+
+  /** 새 글 올리기 (anon). report_count/hidden/likes_count 는 보내지 않는다(기본값 0/false, RLS 가 강제).
+   *  v2.13.0: postData.urgent === true 이면 urgent=true, urgent_token(기기 토큰)을 함께 보낸다.
+   *  서버에 urgent 컬럼이 없으면 앱이 urgent 를 빼고 다시 보내 일반 글로 저장한다. */
+  function insertCommunityPostRequest(config, postData) {
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    var urgent = !!(postData && postData.urgent === true);
+    var cat = COMMUNITY_CATEGORIES.indexOf(String(postData && postData.category || '')) >= 0 ? String(postData.category) : '기타';
+    if (urgent) cat = '단속 주의';   // 긴급은 항상 '단속 주의' 카테고리로
+    var body = {
+      category: cat,
+      region: String(postData && postData.region || '').slice(0, 20),
+      body: String(postData && postData.body || '').slice(0, 80)
+    };
+    var nick = cleanText(postData && postData.nickname, COMMUNITY_MAX_NICK);
+    if (nick) body.nickname = nick;
+    var photo = cleanPhotoUrl(postData && postData.photo_url);
+    if (photo) body.photo_url = photo; // https/http 이미지 주소만. data:/javascript: 는 버린다.
+    if (urgent) {
+      body.urgent = true;
+      var tok = cleanText(postData && postData.urgent_token, 80);
+      if (tok) body.urgent_token = tok;
+    }
+    // v2.16.3: 긴급 글은 INSERT 성공 직후 send-urgent-push Edge Function 에 넘길 만든 행(id·created_at 등)이 필요하다.
+    //   → 긴급일 때만 Prefer: return=representation + anon 조회 가능한 열만 select (일반 글은 예전처럼 return=minimal).
+    var wantRow = urgent;
+    var url = base + '/rest/v1/community_posts';
+    if (wantRow) url += '?select=' + URGENT_ROW_SELECT;
+    return {
+      url: url,
+      options: {
+        method: 'POST',
+        headers: Object.assign(authHeaders(key, null), { 'Prefer': wantRow ? 'return=representation' : 'return=minimal' }),
+        body: JSON.stringify(body)
+      }
+    };
+  }
+
+  /** INSERT ... Prefer: return=representation 응답(배열 또는 객체)에서 만든 행 하나를 꺼낸다. 없으면 null. */
+  function parseInsertedRow(json) {
+    if (Array.isArray(json)) return (json[0] && typeof json[0] === 'object') ? json[0] : null;
+    return (json && typeof json === 'object') ? json : null;
+  }
+
+  /* ───────────── v2.16.3 🚨 긴급 푸시 직접 발송 (send-urgent-push Edge Function) ─────────────
+   *  · Database Webhook 이 안 불리는 경우를 대비해, 긴급 글 INSERT 성공 직후 앱에서도 한 번 더 호출한다.
+   *  · apikey 불필요(--no-verify-jwt) · 헤더는 Content-Type: application/json 만.
+   *  · fire-and-forget — 이 호출이 실패해도 글 올리기는 이미 성공 (호출부에서 console.warn 만).
+   *  · Edge Function 은 record.urgent === true 이면 바로 발송한다 (id 는 알림 data.postId 로만 쓰임). */
+  function sendUrgentPushRequest(config, createdRow) {
+    var base = normalizeBaseUrl(config && config.url);
+    var row = (createdRow && typeof createdRow === 'object') ? createdRow : {};
+    var postId = safeId(row.id) || '';
+    var created = String(row.created_at || '').trim();
+    if (!created) created = new Date().toISOString();
+    var record = {
+      id: postId,
+      category: '단속 주의',
+      region: cleanText(row.region, 20),
+      body: cleanText(row.body, 80),
+      nickname: cleanText(row.nickname, COMMUNITY_MAX_NICK),
+      urgent: true,
+      created_at: created
+    };
+    // v2.17.15: 지역별 긴급 알림 — 올린 사람의 기본 지역 범위(scope)를 함께 넘긴다 (서버가 같은 지역 구독자에게만 발송)
+    var scope = cleanText(row.scope, 20);
+    return {
+      url: base + '/functions/v1/send-urgent-push',
+      options: {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ postId: postId, record: record, scope: scope })
+      }
+    };
+  }
+
+  /** 좋아요 ±1 (anon 은 UPDATE 불가 → security definer RPC bump_community_like) */
+  function bumpCommunityLikeRequest(config, postId, delta) {
+    var sid = safeId(postId);
+    if (!sid) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/rpc/bump_community_like',
+      options: {
+        method: 'POST',
+        headers: authHeaders(key, null),
+        body: JSON.stringify({ p_post_id: sid, p_delta: (Number(delta) < 0 ? -1 : 1) })
+      }
+    };
+  }
+
+  /* ───────────── 동네 정보방 댓글 (community_comments) ───────────── */
+
+  function normalizeCommunityComment(row) {
+    if (!row || typeof row !== 'object') return null;
+    var A = adsApi();
+    var clean = A ? A.cleanLine : function (s, m) { s = String(s == null ? '' : s).replace(/[<>&]/g, '').replace(/\s+/g, ' ').trim(); return m && s.length > m ? s.slice(0, m) : s; };
+    var body = clean(row.body, COMMUNITY_COMMENT_MAX);
+    if (!body) return null;
+    return {
+      id: safeId(row.id),
+      post_id: safeId(row.post_id),
+      nickname: clean(row.nickname, COMMUNITY_MAX_NICK) || '라이더',
+      body: body,
+      hidden: !!row.hidden,
+      created_at: String(row.created_at || ''),
+      mine: false
+    };
+  }
+
+  /** 여러 글의 댓글을 한 번에 조회해 { post_id: [댓글...] } 로 묶는다. */
+  function parseCommunityComments(json) {
+    var out = {};
+    if (!Array.isArray(json)) return out;
+    for (var i = 0; i < json.length; i++) {
+      var c = normalizeCommunityComment(json[i]);
+      if (!c || !c.id || !c.post_id) continue;
+      if (!out[c.post_id]) out[c.post_id] = [];
+      out[c.post_id].push(c);
+    }
+    return out;
+  }
+
+  function publicCommunityCommentsRequest(config, postIds) {
+    var ids = [];
+    if (Array.isArray(postIds)) {
+      for (var i = 0; i < postIds.length && ids.length < 30; i++) {
+        var sid = safeId(postIds[i]);
+        if (sid) ids.push(sid);
+      }
+    }
+    if (!ids.length) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/community_comments?select=id,post_id,nickname,body,hidden,created_at&post_id=in.(' + ids.join(',') + ')&hidden=eq.false&order=created_at.asc&limit=200',
+      options: { method: 'GET', headers: authHeaders(key, null) }
+    };
+  }
+
+  /** 댓글 달기 (anon). client_token 은 자기 댓글 삭제 RPC 확인용으로만 쓰고 조회 열에서는 뺀다. */
+  function insertCommunityCommentRequest(config, data) {
+    var pid = safeId(data && data.post_id);
+    if (!pid) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    var body = {
+      post_id: pid,
+      nickname: cleanText(data && data.nickname, COMMUNITY_MAX_NICK),
+      body: cleanText(data && data.body, COMMUNITY_COMMENT_MAX),
+      client_token: String(data && data.client_token || '').slice(0, 80)
+    };
+    if (!body.body) return null;
+    return {
+      url: base + '/rest/v1/community_comments',
+      options: {
+        method: 'POST',
+        headers: Object.assign(authHeaders(key, null), { 'Prefer': 'return=representation' }),
+        body: JSON.stringify(body)
+      }
+    };
+  }
+
+  /** 자기 댓글 삭제 (anon, 작성 기기 토큰이 맞을 때만 security definer RPC 가 지운다) */
+  function deleteCommunityCommentRpcRequest(config, commentId, token) {
+    var cid = safeId(commentId);
+    if (!cid) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/rpc/delete_community_comment',
+      options: {
+        method: 'POST',
+        headers: authHeaders(key, null),
+        body: JSON.stringify({ p_comment_id: cid, p_token: String(token || '') })
+      }
+    };
+  }
+
+  /** 관리자: 댓글 삭제 */
+  function deleteCommunityCommentRequest(config, accessToken, id) {
+    var cid = safeId(id);
+    if (!cid) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/community_comments?id=eq.' + encodeURIComponent(cid),
+      options: { method: 'DELETE', headers: authHeaders(key, accessToken) }
+    };
+  }
+
+  /** 신고 접수 (anon): community_reports 에 INSERT → DB 트리거가 report_count +1, 3회 이상이면 자동 숨김 */
+  function reportCommunityPostRequest(config, postId, reason) {
+    var sid = safeId(postId);
+    if (!sid) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/community_reports',
+      options: {
+        method: 'POST',
+        headers: Object.assign(authHeaders(key, null), { 'Prefer': 'return=minimal' }),
+        body: JSON.stringify({ post_id: sid, reason: String(reason || '부적절한 정보').slice(0, 200) })
+      }
+    };
+  }
+
+  /** 관리자: 숨김 포함 전체 목록 */
+  function adminCommunityPostsRequest(config, accessToken) {
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/community_posts?select=id,category,region,body,nickname,photo_url,likes_count,report_count,hidden,created_at&order=created_at.desc&limit=100',
+      options: { method: 'GET', headers: authHeaders(key, accessToken) }
+    };
+  }
+
+  /** 관리자: 글 삭제 (신고 내역도 cascade 삭제) */
+  function deleteCommunityPostRequest(config, accessToken, id) {
+    var sid = safeId(id);
+    if (!sid) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/community_posts?id=eq.' + encodeURIComponent(sid),
+      options: { method: 'DELETE', headers: authHeaders(key, accessToken) }
+    };
+  }
+
+  /** 관리자: 글 숨김/숨김 해제 */
+  function hideCommunityPostRequest(config, accessToken, id, hidden) {
+    var sid = safeId(id);
+    if (!sid) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/community_posts?id=eq.' + encodeURIComponent(sid),
+      options: {
+        method: 'PATCH',
+        headers: Object.assign(authHeaders(key, accessToken), { 'Prefer': 'return=minimal' }),
+        body: JSON.stringify({ hidden: hidden !== false })
+      }
+    };
+  }
+
+  /* ───────────── v2.15.0 📲 Web Push 구독 (push_subscriptions) ─────────────
+   *  · anon 은 INSERT / PATCH(endpoint 기준) / DELETE(endpoint 기준) 만 가능
+   *  · SELECT 정책이 없어 anon 은 endpoint 목록을 절대 조회할 수 없다 (service_role 만 조회) */
+  function pushSubscriptionBody(sub, region) {
+    if (!sub || typeof sub !== 'object') return null;
+    // v2.16.1 긴급 수정: 실제 브라우저 PushSubscription 은 .keys 가 undefined 이고 toJSON() 모두 부른 뒤
+    //   { endpoint, keys: { p256dh, auth } } 가 나온다. (실제 폰에서 '알림 구독 정보를 만들지 못했어요' 100% 원인)
+    var src = sub;
+    if (typeof sub.toJSON === 'function') {
+      try { src = sub.toJSON() || sub; } catch (e) { src = sub; }
+    }
+    var endpoint = String(src.endpoint || sub.endpoint || '').trim();
+    if (!/^https:\/\//i.test(endpoint) || endpoint.length < 20 || endpoint.length > 500) return null;
+    var keys = (src.keys && typeof src.keys === 'object') ? src.keys : ((sub.keys && typeof sub.keys === 'object') ? sub.keys : {});
+    var p256dh = String(src.p256dh || sub.p256dh || keys.p256dh || '').trim().slice(0, 200);
+    var auth = String(src.auth || sub.auth || keys.auth || '').trim().slice(0, 100);
+    if (!p256dh || !auth) return null;
+    return {
+      endpoint: endpoint,
+      p256dh: p256dh,
+      auth: auth,
+      region: cleanText(region, 20),
+      enabled: true
+    };
+  }
+
+  function insertPushSubscriptionRequest(config, sub, region) {
+    var body = pushSubscriptionBody(sub, region);
+    if (!body) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/push_subscriptions',
+      options: {
+        method: 'POST',
+        headers: Object.assign(authHeaders(key, null), { 'Prefer': 'return=minimal' }),
+        body: JSON.stringify(body)
+      }
+    };
+  }
+
+  function updatePushSubscriptionRequest(config, sub, region) {
+    var body = pushSubscriptionBody(sub, region);
+    if (!body) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/push_subscriptions?endpoint=eq.' + encodeURIComponent(body.endpoint),
+      options: {
+        method: 'PATCH',
+        headers: Object.assign(authHeaders(key, null), { 'Prefer': 'return=minimal' }),
+        body: JSON.stringify({ p256dh: body.p256dh, auth: body.auth, region: body.region, enabled: true, updated_at: new Date().toISOString() })
+      }
+    };
+  }
+
+  function deletePushSubscriptionRequest(config, endpoint) {
+    var ep = String(endpoint || '').trim();
+    if (!ep) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/push_subscriptions?endpoint=eq.' + encodeURIComponent(ep),
+      options: { method: 'DELETE', headers: authHeaders(key, null) }
+    };
+  }
+
+  /* ───────────── v2.17.0 🤖 AI 전화 하기 (ai_call_requests) ─────────────
+   *  · anon 은 INSERT 만 가능 (요청 목록 조회 불가)
+   *  · 예약 점검(check.sh)이 POST /rest/v1/rpc/claim_ai_call_requests 로
+   *    대기 중(pending) 요청을 원자적으로 가져가며 handled 로 표시한다 */
+  function insertAiCallRequest(config) {
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/ai_call_requests',
+      options: {
+        method: 'POST',
+        headers: Object.assign(authHeaders(key, null), { 'Prefer': 'return=minimal' }),
+        body: JSON.stringify({ status: 'pending' })
+      }
+    };
+  }
+
+  function claimAiCallRequests(config) {
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/rpc/claim_ai_call_requests',
+      options: {
+        method: 'POST',
+        headers: authHeaders(key, null),
+        body: JSON.stringify({})
+      }
+    };
+  }
+
+  function apiErrorMessage(statusCode, json) {
+    if (statusCode === 401 || statusCode === 403) return '권한이 없어요. 관리자 로그인을 다시 해 주세요.';
+    if (json && (json.message || json.error_description || json.hint)) return String(json.message || json.error_description || json.hint);
+    if (statusCode === 0) return '인터넷 연결을 확인해 주세요.';
+    return '서버 오류가 났어요 (코드 ' + statusCode + ').';
+  }
+
+  var api = {
+    normalizeBaseUrl: normalizeBaseUrl,
+    cleanAnonKey: cleanAnonKey,
+    isConfigured: isConfigured,
+    isOpaqueKey: isOpaqueKey,
+    authHeaders: authHeaders,
+    signInRequest: signInRequest,
+    refreshRequest: refreshRequest,
+    parseAuthResponse: parseAuthResponse,
+    safeId: safeId,
+    insertAdRequest: insertAdRequest,
+    publicAdsRequest: publicAdsRequest,
+    adminAdsRequest: adminAdsRequest,
+    updateStatusRequest: updateStatusRequest,
+    deleteAdRequest: deleteAdRequest,
+    normalizeAdRow: normalizeAdRow,
+    parseAds: parseAds,
+    COMMUNITY_CATEGORIES: COMMUNITY_CATEGORIES,
+    COMMUNITY_COMMENT_MAX: COMMUNITY_COMMENT_MAX,
+    normalizeCommunityRow: normalizeCommunityRow,
+    parseCommunityPosts: parseCommunityPosts,
+    publicCommunityPostsRequest: publicCommunityPostsRequest,
+    insertCommunityPostRequest: insertCommunityPostRequest,
+    parseInsertedRow: parseInsertedRow,
+    sendUrgentPushRequest: sendUrgentPushRequest,
+    bumpCommunityLikeRequest: bumpCommunityLikeRequest,
+    normalizeCommunityComment: normalizeCommunityComment,
+    parseCommunityComments: parseCommunityComments,
+    publicCommunityCommentsRequest: publicCommunityCommentsRequest,
+    insertCommunityCommentRequest: insertCommunityCommentRequest,
+    deleteCommunityCommentRpcRequest: deleteCommunityCommentRpcRequest,
+    deleteCommunityCommentRequest: deleteCommunityCommentRequest,
+    reportCommunityPostRequest: reportCommunityPostRequest,
+    adminCommunityPostsRequest: adminCommunityPostsRequest,
+    deleteCommunityPostRequest: deleteCommunityPostRequest,
+    hideCommunityPostRequest: hideCommunityPostRequest,
+    pushSubscriptionBody: pushSubscriptionBody,
+    insertPushSubscriptionRequest: insertPushSubscriptionRequest,
+    updatePushSubscriptionRequest: updatePushSubscriptionRequest,
+    deletePushSubscriptionRequest: deletePushSubscriptionRequest,
+    insertAiCallRequest: insertAiCallRequest,
+    claimAiCallRequests: claimAiCallRequests,
+    cleanPhotoUrl: cleanPhotoUrl,
+    apiErrorMessage: apiErrorMessage
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.RiderCloud = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

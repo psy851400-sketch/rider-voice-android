@@ -1,0 +1,120 @@
+apply plugin: 'com.android.application'
+
+// ─────────────────────────────────────────────────────────────
+// 버전: www/app.js 의 `var APP_VERSION = 'v2.17.30';` 를 자동으로 읽는다.
+//   versionName "2.17.30" → versionCode 21730 (major*10000 + minor*100 + patch)
+//   환경변수 APP_VERSION_NAME / APP_VERSION_CODE 로 강제 지정 가능.
+// ─────────────────────────────────────────────────────────────
+def detectVersionName = { ->
+    try {
+        def appJs = rootProject.file('../www/app.js')
+        if (appJs.exists()) {
+            def m = (appJs.getText('UTF-8') =~ /var\s+APP_VERSION\s*=\s*['"]([^'"]+)['"]/)
+            if (m.find()) {
+                def v = m.group(1).replaceFirst(/^v/, '')
+                if (v ==~ /\d+\.\d+\.\d+/) return v
+            }
+        }
+    } catch (Exception ignored) { }
+    return rootProject.ext.appVersionName
+}
+
+def versionCodeOf = { String name ->
+    def m = name =~ /^(\d+)\.(\d+)\.(\d+)$/
+    if (m.matches()) {
+        int major = m.group(1) as int
+        int minor = m.group(2) as int
+        int patch = m.group(3) as int
+        if (minor <= 99 && patch <= 99) return major * 10000 + minor * 100 + patch
+    }
+    return 1
+}
+
+def resolvedVersionName = System.getenv("APP_VERSION_NAME") ?: detectVersionName()
+def resolvedVersionCode = System.getenv("APP_VERSION_CODE") ? (System.getenv("APP_VERSION_CODE") as Integer) : versionCodeOf(resolvedVersionName)
+
+// ─────────────────────────────────────────────────────────────
+// 서명
+//   1) android/keystore.properties 가 있으면 그 키로 서명한다.
+//      (GitHub Actions: Secrets → keystore.properties + keystore.jks 를 단계에서 만든다)
+//   2) 없으면 Gradle 기본 debug 서명(~/.android/debug.keystore)으로 서명한다.
+//      ⚠ 기본 debug 서명은 실행기(러너)마다 키가 달라서, 다음 빌드 APK를 덮어 설치할 수 없다.
+//      → scripts/setup_signing.py 로 키를 한 번 만들어 Secrets에 넣어 두는 것을 권장.
+// ─────────────────────────────────────────────────────────────
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+def hasCustomKeystore = false
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+    hasCustomKeystore = keystoreProperties['storeFile'] ? true : false
+}
+
+android {
+    namespace "kr.ridervoice.app"
+    compileSdk rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        applicationId "kr.ridervoice.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+            // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+            // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+
+    signingConfigs {
+        if (hasCustomKeystore) {
+            release {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (hasCustomKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasCustomKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+}
+
+repositories {
+    flatDir {
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'

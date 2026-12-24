@@ -1,0 +1,39 @@
+# ── Node ──
+node_modules/
+npm-debug.log*
+
+# ── Capacitor 이 생성하는 산출물 (www/ 는 커밋한다. 원본은 rider_voice_app) ──
+android/capacitor.settings.gradle
+android/app/capacitor.build.gradle
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+
+# ── Gradle / Android 빌드 산출물 ──
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/gradle/wrapper/gradle-wrapper.jar
+*.apk
+*.aab
+*.ap_
+*.dex
+*.hprof
+
+# ── 서명키 (절대 커밋 금지) ──
+android/keystore.properties
+android/*.jks
+android/*.keystore
+*.jks
+*.keystore
+
+# ── 잡동사니 ──
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.idea/
+*.iml

@@ -1,0 +1,22 @@
+{
+  "name": "rider-voice-android",
+  "version": "2.17.30",
+  "private": true,
+  "description": "라이더 보이스 안드로이드 앱 — Capacitor 껍데기 + www/ 동봉 웹앱",
+  "license": "UNLICENSED",
+  "scripts": {
+    "copy:web": "python3 scripts/copy_web.py",
+    "sync": "python3 scripts/copy_web.py && cap sync android",
+    "build:debug": "python3 scripts/copy_web.py && cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

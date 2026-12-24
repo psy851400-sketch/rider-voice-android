@@ -1,0 +1,196 @@
+# 📱 라이더 보이스 안드로이드 APK 프로젝트 (`rider_voice_android`)
+
+라이더 보이스 웹앱(`../rider_voice_app`, v2.17.30)을 **Capacitor 7 껍데기**에 담아 **무료 APK**로 만드는 프로젝트입니다.
+Play 스토어($25) 없이, GitHub의 **public 저장소 + GitHub Actions(무료)** 에서 APK를 빌드해 Release 링크로 폰에서 바로 받는 구조입니다.
+
+> ⚠️ 이 폴더는 웹앱 원본(`rider_voice_app/`)과 별개다. 원본은 읽기만 하고 절대 수정하지 않는다.
+> ⚠️ 아직 GitHub에 올리지 않았고, 이 환경(node·java·Android SDK 없음)에서는 실제 빌드를 못 했다. "실기기 검증됨" 아님.
+
+---
+
+## 1. 폴더 구조
+
+```
+rider_voice_android/
+├── package.json                  # Capacitor 7.6.11 고정 (core · android · cli 모두 7.6.11)
+├── capacitor.config.json         # appId kr.ridervoice.app · appName 라이더 보이스 · webDir www
+├── www/                          # 웹앱 산출물 복사본 (15개 파일 · 커밋 대상)
+├── scripts/
+│   ├── copy_web.py               # rider_voice_app → www 복사 + 해시·참조 정합성 검사
+│   ├── make_android_icons.py     # 기존 icon-512.png → mipmap 아이콘·스플래시 PNG 생성
+│   ├── verify_project.py         # 문법·패키지·권한·workflow·www 일치 자체 점검
+│   └── setup_signing.py          # (GitHub 연결 후 1회) 서명키 생성 + GitHub Secrets 등록
+├── .github/workflows/build-apk.yml  # Actions: node·JDK21·Android SDK → cap sync → assembleDebug → Release
+└── android/                      # Capacitor 7.6.11 공식 template 기반 네이티브 프로젝트
+    ├── gradlew · gradlew.bat · gradle/wrapper/gradle-wrapper.properties   (wrapper.jar 는 커밋 안 함 → CI가 체크섬 확인 후 내려받음)
+    ├── build.gradle (AGP 8.7.2) · settings.gradle · variables.gradle (compileSdk/target 35 · minSdk 23) · gradle.properties
+    └── app/
+        ├── build.gradle          # namespace/applicationId kr.ridervoice.app · 버전 자동(www/app.js APP_VERSION) · 서명 설정
+        ├── proguard-rules.pro
+        └── src/main/
+            ├── AndroidManifest.xml
+            ├── java/kr/ridervoice/app/MainActivity.java   # BridgeActivity (2단계에서 플러그인 등록)
+            └── res/  (mipmap 아이콘, splash, strings, styles, colors, layout, xml/file_paths)
+```
+
+### www/ 에 담긴 웹 자산 (화이트리스트 · `scripts/copy_web.py`)
+
+`index.html`, `styles.css`, `config.js`, `parser.js`, `extras.js`, `ads.js`, `photos.js`, `cloud.js`, `app.js`, `manifest.webmanifest`, `sw.js`, `rear_cameras.json`, `icon-192.png`, `icon-512.png`, `assets/rider-hero.jpg`
+
+* README·테스트·`netlify/`·`proxy/`·`supabase/`(SQL·Edge Function)는 런타임에 쓰지 않으므로 APK에 넣지 않는다.
+* `config.js` 에 있는 Supabase publishable key · juso 프록시 주소 · VAPID 공개 키는 모두 공개용 키다(비밀값은 서버·Secrets 에만 있음). 그래서 public 저장소에 www 를 올려도 된다.
+* 복사 스크립트는 `index.html` 의 로컬 참조 11개와 `sw.js` 의 `STATIC_ASSETS` 14개가 모두 www 에 있는지 확인한다. 하나라도 없으면 실패.
+
+---
+
+## 2. 웹앱을 고쳤을 때 (앱 업데이트)
+
+1. 원본 `rider_voice_app/` 에서 평소처럼 수정·배포한다.
+2. 이 폴더에서 복사:
+   ```bash
+   cd rider_voice_android
+   python3 scripts/copy_web.py      # www/ 새로 만듦 (15개 파일 · 바이트 동일)
+   python3 scripts/verify_project.py
+   ```
+3. 커밋·push → Actions 가 새 APK 를 빌드해 같은 Release 에 덮어 올린다.
+   * APK `versionName` 은 `www/app.js` 의 `var APP_VERSION` 에서 자동(2.17.30 → versionName 2.17.30 · versionCode 21730).
+   * 태그는 `v2.17.30` 처럼 웹 버전과 1:1. 같은 버전을 다시 빌드하면 그 Release 에 `--clobber` 로 덮어쓴다.
+   * 자동 빌드는 `www/**` · `android/**` · `scripts/**` · `package.json` · `capacitor.config.json` · 워크플로 파일이 바뀔 때만 걸린다(문서만 고친 커밋은 안 걸림).
+     그럴 때는 Actions 탭 → Build Android APK → Run workflow 또는 `gh workflow run build-apk.yml -R "$OWNER/rider-voice-android"`.
+   * 첫 빌드가 성공하면 `package-lock.json` 이 생기므로(`npm install` 이 만든 것을 커밋) 그 뒤로는 잠금 파일까지 저장소에 두면 재현성이 높아진다.
+
+---
+
+## 3. GitHub 연결 후 — 처음 한 번 할 일
+
+GitHub 연결이 아직 안 되어 있다. 연결된 뒤(메인 에이전트가 `gh` 로) 아래 순서대로 하면 첫 APK 가 나온다.
+
+```bash
+# 0) 연결 확인
+gh auth status
+OWNER=$(gh api user -q .login)
+echo "$OWNER"
+
+# 1) 저장소 폴더로 이동해 첫 커밋
+cd /workspace/rider_voice_android
+python3 scripts/verify_project.py
+git init -b main
+git config user.name "$OWNER"
+git config user.email "$OWNER@users.noreply.github.com"
+git add -A
+git commit -m "라이더 보이스 안드로이드 APK 프로젝트 (Capacitor 7.6.11 · 웹앱 v2.17.30 · Actions 빌드)"
+
+# 2) public 저장소 생성 + 첫 push (Actions 가 자동으로 빌드 시작)
+gh repo create rider-voice-android --public --source=. --remote=origin --push \
+  --description "라이더 보이스 안드로이드 APK (Capacitor 껍데기 + 웹앱 동봉)"
+
+# 3) 빌드 확인 (5~8분 정도)
+gh run list -R "$OWNER/rider-voice-android"
+gh run watch -R "$OWNER/rider-voice-android"
+```
+
+첫 빌드는 **서명 Secrets 가 없어서 임시 debug 키**로 서명된다(설치는 되지만, 다음 빌드로 덮어 설치 불가).
+고정 키로 바꾸는 것은 한 번만 하면 된다:
+
+```bash
+# 4) 서명키 자동 생성 + GitHub Secrets 4개 등록 (키 생성 → gh secret set 까지 대신 함, 백업은 저장소 밖)
+python3 scripts/setup_signing.py --repo "$OWNER/rider-voice-android"
+
+# 5) 같은 워크플로를 한 번 더 실행 → 이제 이 키로 서명됨 (로그/summary의 apksigner SHA-256 지문 확인)
+gh workflow run build-apk.yml -R "$OWNER/rider-voice-android"
+gh run watch -R "$OWNER/rider-voice-android"
+```
+
+> `setup_signing.py` 은 `cryptography` 패키지로 PKCS#12 키를 만든다(이 환경에 java/keytool 없음).
+> 백업은 `/workspace/.rider_voice_android_signing/` (저장소 밖)에 `*.p12` · `*.password.txt` 로 남는다. **지우면 다시는 같은 키로 서명할 수 없다.**
+> GitHub Secrets 는 다시 읽을 수 없으므로 이 백업이 유일한 사본이다. (Secrets 를 지웠다면 키는 그대로 다시 넣을 수 있게 생겼지만, 백업까지 있으면 안전.)
+
+### 폰에서 APK 받기 (로그인 필요 없음)
+
+public 저장소의 Release asset 은 **로그인 없이 폰 브라우저에서 바로 다운로드**된다(확인: 임의의 public 저장소 Release 자산에 토큰 없이 요청 → HTTP 206 · `release-assets.githubusercontent.com` 으로 리다이렉트).
+
+```
+https://github.com/<OWNER>/rider-voice-android/releases/latest/download/rider-voice-debug.apk
+```
+
+* 파일 이름이 항상 같은 `rider-voice-debug.apk` 라서 **이 주소 하나만 저장해 두면** 새 빌드도 그대로 받는다.
+* 폰 Chrome 에서 열면 내려받기 → 알림/파일 앱에서 눌러 설치 → "출처를 알 수 없는 앱 설치" 허용 → 경고 나오면 계속 설치.
+* 버전별 파일도 함께 붙는다: `rider-voice-v2.17.30-debug.apk` (Release 페이지의 Assets).
+* Release 가 항상 최신이 되도록 워크플로가 `--latest` 로 표시한다.
+
+---
+
+## 4. 서명(key) 방법 — 판단과 결론
+
+| 방법 | 업데이트(덮어 설치) | 사장님 손이 필요한가 | 평가 |
+|---|---|---|---|
+| 기본 debug 키 (러너 자동 생성) | ❌ 매 빌드 키가 달라 삭제 후 재설치 | 없음 | 첫 빌드/시험용. **이번 Secrets 없을 때의 폴백** |
+| keystore 를 public 저장소에 커밋 | ✅ | 없음 | ❌ 누구나 같은 키로 가짜 APK 서명 가능 — 안 함 |
+| **GitHub Secrets + 자동 생성 스크립트** | ✅ | **없음** (`setup_signing.py` 가 `gh secret set`) | ✅ **채택** |
+| Actions 캐시에 keystore 저장 | ✅(7일 쓸 때만) | 없음 | ❌ 7일 미사용 시 캐시 삭제 → 키 유실. 안 씀 |
+
+* 워크플로는 Secrets `ANDROID_KEYSTORE_BASE64` · `ANDROID_KEYSTORE_PASSWORD` · `ANDROID_KEY_ALIAS` · `ANDROID_KEY_PASSWORD` 가 있으면 `android/keystore.jks` + `android/keystore.properties` 를 만들고, `app/build.gradle` 이 그것으로 `debug`·`release` 빌드를 서명한다.
+* Secrets 가 없으면 Gradle 기본 debug 서명으로 빌드하고, Release 노트·로그에 "임시 debug 키" 라고 표시한다.
+* 서명키·비밀번호는 저장소 안에 쓰지 않는다(`.gitignore` 에 `*.jks`, `keystore.properties` 등 등록, `verify_project.py` 가 저장소 안에 있으면 실패).
+
+---
+
+## 5. 권한 (`AndroidManifest.xml`)
+
+| 권한 | 이유 | 지금 쓰나 |
+|---|---|---|
+| `INTERNET` · `ACCESS_NETWORK_STATE` | Supabase · 주소 프록시 · Cloudflare Worker · 지도 타일 | 1단계 |
+| `ACCESS_FINE_LOCATION` · `ACCESS_COARSE_LOCATION` | 후면 단속카메라 · 동선 · 내 위치 (`navigator.geolocation`) | 1단계 |
+| `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS` | 음성 인식. Capacitor WebView `onPermissionRequest(AUDIO_CAPTURE)` 가 **둘 다** 요구 | 1단계(권한 창은 WebView가 요청) |
+| `POST_NOTIFICATIONS` | 긴급·정보방 알림 (Android 13+) | 선언(실제 알림은 2단계) |
+| `ACCESS_BACKGROUND_LOCATION` · `FOREGROUND_SERVICE` · `FOREGROUND_SERVICE_LOCATION` | 2단계 전경 서비스 백그라운드 위치 | 선언만(런타임 요청 안 함) |
+| `WAKE_LOCK` · `VIBRATE` | 화면 켜짐 유지 · 진동 알림 | 선언(진동은 2단계) |
+
+* `CAMERA` 권한은 **일부러 넣지 않았다.** 앱은 `getUserMedia` 없이 `<input type="file" capture="environment">` 의 시스템 카메라만 쓰는데, `CAMERA` 를 선언하면 파일 선택기 호출 때 별도 런타임 허용이 필요해진다.
+* 인텐트 필터: `MAIN` + `LAUNCHER` (홈 화면 아이콘). `screenOrientation="portrait"`, `windowSoftInputMode="adjustResize"`.
+
+---
+
+## 6. 2단계 네이티브 로드맵 (이번 단계에는 안 함)
+
+Capacitor WebView 안에서는 **웹 SpeechRecognition(`webkitSpeechRecognition`) · speechSynthesis(TTS) · Web Push(PushManager) · ServiceWorker 일부**가 크롬 브라우저와 다르게 동작하거나 아예 없다.
+그래서 웹앱의 음성 기능은 **1단계 껍데기 APK에서도 그대로 동작한다고 보장할 수 없다.** 아래가 다음 단계의 본 작업이다.
+
+1. **🎤 긴급·주소 마이크 — 네이티브 음성 인식**
+   * Capacitor 커스텀 플러그인(Java/Kotlin)으로 `SpeechRecognizer`(또는 `RecognizerIntent` API 33+ `EXTRA_AUDIO_SOURCE`) + `AudioRecord` 로 PCM 을 직접 받아 자동 이득 제어(AGC)·노이즈 억제·레벨 게이트를 거쳐 인식기에 전달.
+   * 웹앱 `app.js` 는 `window.RiderNative.speech.start(...)` 가 있으면 그것을 쓰고, 없으면 기존 Web Speech API 로 폴백(웹 배포는 그대로 유지).
+   * 마이크 감도 문제(작은 소리·핸들 거치대 거리)의 근본 해결.
+2. **📍 전경 서비스 백그라운드 위치**
+   * `ForegroundService` + `ACCESS_BACKGROUND_LOCATION` + 알림 채널(낮은 중요도 상시 알림).
+   * 화면이 꺼져도 후면 카메라 반경 감시·동선 기록이 계속 돌게. Android 14+ 는 `foregroundServiceType="location"` 과 `FOREGROUND_SERVICE_LOCATION` 필요(이미 선언).
+3. **🔊 `TextToSpeech` 네이티브 음성 안내**
+   * `TextToSpeech` 한국어(ko-KR) 엔진으로 띵동·안내 멘트를 네이티브에서 재생. WebView `speechSynthesis` 대체, 화면 꺼짐 상태에서도 낭독 가능.
+   * `AudioFocus`/블루투스 헬멧 라우팅(`AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`) 함께.
+4. **🔔 진동·소리 알림 + 네이티브 푸시**
+   * `VibratorManager`/`Ringtone`·`NotificationCompat` 로 긴급 알림. WebView Push API 미지원 → 서버(Supabase Edge Function)가 보내는 긴급 푸시는 FCM(google-services.json, 무료) 또는 전경 서비스의 폴링으로 대체 검토. 이번 단계에는 google-services 를 일부러 넣지 않았다.
+
+기타 후속 후보: 뒤로가기 버튼 처리(`@capacitor/app`), 외부 공유(`share_target` → Android share intent), release 빌드/서명·난독화, 실제 폰 `chrome://inspect` 디버깅(`webContentsDebuggingEnabled: true` 로 켜 둠 — release 전에는 끈다).
+
+---
+
+## 7. 알려진 리스크 · 미검증
+
+* **실제 빌드 미검증** — 이 환경에 node·java·Android SDK 가 없어 Gradle 빌드를 돌려보지 못했다. 공식 Capacitor 7.6.11 android-template · `@capacitor/android` 7.6.11 소스에서 파일·버전(AGP 8.7.2 · Gradle 8.11.1 · compileSdk 35 · JDK 21)을 그대로 가져왔지만, 첫 CI 실행에서 사소한 수정이 필요할 수 있다.
+* **Service Worker** — Capacitor 7 은 `android.resolveServiceWorkerRequests` 가 기본 true 로 Service Worker 요청도 Capacitor 로컬 서버로 보내준다(7.0 변경: PR #7764). 그래도 WebView SW 동작은 실기기에서 확인이 필요하다. 만약 SW 때문에 첫 화면이 안 뜨면 즉시 폴백: 복사 스크립트 후 `www/app.js` 의 `navigator.serviceWorker.register('./sw.js')` 조건을 Capacitor 안에서 건너뛰게 하거나 `capacitor.config.json` 의 `resolveServiceWorkerRequests: false` + SW 미등록으로 간다.
+* **APK 용량** — www 약 1.3MB + WebView 껍데기. 예상 debug APK 약 3~5MB (실측 전).
+* **WebView 음성 기능** — §6 참고: 1단계에서는 음성 인식·TTS·웹 푸시가 기대대로 안 될 가능성이 높다. 웹 크롬 PWA는 계속 그대로 쓸 수 있다.
+* **업데이트 서명** — Secrets 등록 전 첫 빌드는 임시 debug 키 → 덮어 설치 불가. `setup_signing.py` 후 재빌드할 것.
+* **package-lock.json 없음** — 이 환경에 npm 이 없어 잠금 파일을 만들지 못했다. `package.json` 에 Capacitor 3종을 정확히 `7.6.11` 로 고정하고 워크플로는 `npm install` 을 쓴다(첫 실행 후 lock 파일을 커밋하면 더 재현성 높아짐).
+
+---
+
+## 8. 로컬에서 돌려 본 점검
+
+```bash
+python3 scripts/copy_web.py        # www 15개 파일 복사 + 해시/참조 확인 → v2.17.30
+python3 scripts/make_android_icons.py  # (아이콘 바뀔 때만) mipmap·splash 생성
+python3 scripts/verify_project.py  # JSON·XML·YAML·bash -n·패키지·권한·www 일치 → ✅
+```
+
+* 직접 실행해 확인함: 위 3개 스크립트, 워크플로 YAML 파싱(`pyyaml`), 모든 run 스텝 `bash -n`, Release 스텝을 가짜 `gh` 로 실행(신규/기존 릴리스 분기), GitHub 공식 Release 자산 익명 다운로드.
+* 실행 못 함(환경 제약): `npm install` · `cap sync` · `./gradlew assembleDebug` · 실기기 설치.

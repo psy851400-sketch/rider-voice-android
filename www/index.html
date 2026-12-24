@@ -1,0 +1,1509 @@
+<!doctype html>
+<!-- 라이더 보이스 - index.html (v2.17.31) · v2.17.31 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 (2026-12-24 21:57 사장님 잠금 화면 사진 제보: 빨간 긴급 바가 하단 키패드 7·8·9 · 긴급·0·⌫ 를 가림 · "확인 버튼을 누르면 비밀번호 영자 2개가 쳐져. 고쳐야 돼.") — 잠금 화면(#splash) 위 긴급 바(.ad-bar.is-over-splash)를 화면 맨 위(오토바이 그림 영역 · top: env(safe-area-inset-top)+12px · bottom: auto)로 올려 키패드·흰 패널과 겹침 0px · 긴급 바 확인·×·본문 탭에 preventDefault+stopPropagation+키패드 가드(SPLASH_KEYPAD_GUARD_MS = 450 · splashKeypadGuardUntil) · dismissUrgentAlert·closeUrgentSheet(잠금 화면 위)에서도 가드 · 잠금 해제 시 하단 정상 자리로 복귀 · 정적 캐시 v65) · v2.17.30 🎤 긴급 마이크 작은 소리·원거리 발화 보강 (2026-12-24 21:20~21:21 통화: "그 마이크 기능 민감도 좀 올려야 되겠어. 핸드폰에 가까이 대고 해야. 알아들어." · "그래, 좀 작은 소리도 좀. 잘 들을 수 있게끔 해 봐.") — getUserMedia 동시 오픈 금지(SpeechRecognition 단독) · SpeechRecognition 내장 이벤트로 실시간 단계 #urgentListenStage(🎤 마이크 준비 중… → 👂 소리 들림! → 🗣️ 말 알아듣는 중… · onaudiostart/onsoundstart/onspeechstart/onspeechend/onsoundend/onaudioend) · #urgentQuickDiag 에 오디오/소리/음성 감지 여부 · 소리는 들렸는데 글자가 안 잡히면 “소리는 들렸는데 작았어요 — 조금만 더 또렷하게 말씀해 주세요” + 최대 4회 재시도(URGENT_LISTEN_VOICE_RETRY_MAX=4) · 1글자도 포기하지 않기(침묵 3.5초 · 최대 30초 연장 · 타이머 멈춤 뒤에도 재시도 · 미리보기 유지) · maxAlternatives 5 → 8(미지원 5 폴백) · 정적 캐시 v63 → v64) · v2.17.29 🛡️ 후면 카메라 역방향 원천 차단 + 📋 최근 알림 기록 (2026-12-24 19:35 온의사거리(gw-133) 역방향 오알림 추적 보고서 — FixA 15m 우회 제거 · FixB 40m 실제 이동방위 veto · FixC 리셋 후 12m 단방향 보류 · gw-133 bearingDeg 31.4 포함 카메라 데이터 그대로 · #homeRearCard 안 접힌 <details id="rearLogDetails"> 최근 알림 기록 20건 · 📋 복사 · 지우기 · 정적 캐시 v62 → v63) · v2.17.28 🎤 긴급 마이크 인식 세밀 보강 (2026-12-24 19:47 통화 제보: "긴급 버튼. 서서 조용하게 그냥 가까이 해서 하면. 될 때도 있고 또 안 되기도 하고 그래." · "어떻게 좀 세밀하게, 세밀하게 해 봐.") — 자동 재시도 최대 2회(최대 3번 시도 · 무한 루프 금지) · 재시도 250 → 650ms · network 1200ms 재시도 포함 · 늦은 빈 실패 12초 창 재시도 · 1글자 잡음 재시도 · 이전 세션 abort()·400ms 여유로 겹침 방지 · “🎤 다시 듣는 중… 다시 한번 말씀해 주세요” 상태 · 진단 한 줄에 오류 코드+쉬운 말·총 시도 횟수·시도별 오류/시간 · 정적 캐시 v61 → v62 · v2.17.27 🛡️ 후면 카메라 47곳 방향·로직 완공 (2026-12-24 18:30~18:49 사장님 요청: "다른 데도 점검해 봐 · 방향 좀 제대로 잡아서 · 완벽하게 해, 좀")v2.17.27 🛡️ 후면 카메라 47곳 방향·로직 완공 (2026-12-24 18:30~18:49 사장님 요청: "다른 데도 점검해 봐 · 방향 좀 제대로 잡아서 · 완벽하게 해, 좀") — 춘천 외 후면 41곳 bearingDeg 추가(내장 후면 47곳 전부 보유 · 양방향 7곳 null) · heading과 무관한 기하 게이트(라이더→카메라 방위각 vs cam.bearingDeg ≤95°, 15m 초과~반경) · 방위각 미확인 단방향 보수적 제외 · anchor 25m · 정확도 >25m 제외 · 같은 fix 반복 무시 · 허용각 45° · 45° 이상 변화 2틱 확인 · 기억 25초 · 정지 10초 리셋 · 전방검사 15m · 쿨다운 카메라 후보 제외 · watchPosition maximumAge 2500ms · 정적 캐시 v60 → v61 · v2.17.26 🔊 후면 카메라 안내 멘트 변경 + 말이 끊기지 않게 (2026-12-24 18:34 사장님 제보: "내가 어제도 그 멘트 나오는 거를, 그 후면 카메라 단속 중 안전 운전하세요라고 해 달라고 그랬잖아. 근데 그렇게 안 돼 있어. 그냥. 그냥 빠르게 돼 있어, 그냥. 후면 카메라 단속 중 이렇게만 떠.") — 후면 '후면 카메라 단속 중입니다. 안전 운전하세요.' · 양방향 '양방향 카메라 단속 중입니다. 안전 운전하세요.' · 후면 알림 음성은 설정과 무관하게 0.9배 또박또박 · 발화 객체 붙잡기 · 다른 자동 음성 양보 · 설정 안내에 문구 추가 · 정적 캐시 v59 → v60 · 🎤 긴급 시트 직접 입력칸(#urgentQuickInputRow · #urgentQuickInput · #urgentQuickApplyBtn 이대로) 제거 — 그 자리에 동그란 원형 #urgentQuickSpeakBtn(🎤 말하기 · 누르면 startUrgentQuickListen('speakBtn')) 추가 · 안내 문구 말로만 · v2.17.25 🔧 긴급 버튼 마이크 시작을 pointerdown → click 으로 전환 + 실패 원인 진단 한 줄 (2026-12-24 18:14 사장님 실기기 제보: 사진의 `잘 안 들렸어요 — “다시 말하기”를 누르거나 아래 칸에 직접 적어 주세요.` + "그러게 말이야. 안 돼, 그래도. 말을, 말을 못 알아들어." · "긴급 버튼.") — 🚨 버튼(#urgentQuickBtn·#splashUrgentBtn)의 마이크 시작을 메인 #micBtn 과 같은 공식 click(user gesture)으로 전환(pointerdown 은 시트 즉시 열기 + 눌림 + "🎤 마이크 켜는 중…" 까지만 · 진동 제거 · click 이 오면 400ms 폴백 취소 · ghost click 이 버튼 자신의 click 을 삼키지 않음) · 상태 문구 바로 아래 아주 작고 연한 회색 한 줄 #urgentQuickDiag(p.urgent-quick-diag · 평소 듣는 중에는 숨김 · 잘 안 들렸어요/오류/내비 소리 상태일 때만: 진단: click · onstart 예 · 2.4초 · no-speech · 결과 0건 · 원문없음 · 재시도 1회) · v2.17.24 모든 항목 그대로(확인 버튼 없음 · 취소/다시 말하기 2버튼 · 이대로 즉시 게시 · 30초 쿨다운 카운트다운 · 하단 #adBar 확인 버튼) · 정적 캐시 v58 → v59 · v2.17.24 🧹 긴급 시트 확인 버튼 제거 (2026-12-24 17:5x 사장님 요청: "긴급 버튼에, 어, 사거리 단속 중 하고 끝나면 바로 올리는데, 그, 확인 버튼 없애 버려, 그냥. 그거 확인 버튼 없애니까 있으니까 더 안 좋아." · "그거 없애는데, 단속 중 하고 말 끝나면 그냥 올리는 중, 올렸습니다, 이렇게만 뜨게끔 해줘.") — #urgentSheet .urgent-quick-actions 안 빨간 #urgentQuickConfirm(확인) 버튼 제거 · 시트 버튼은 취소 · 다시 말하기 2개만 넓고 시원하게 한 줄(52px) · 이대로(#urgentQuickApplyBtn) / Enter 직접 입력도 장소가 맞고 30초 쿨다운 0이면 누른 즉시 게시 · 쿨다운 중에는 #urgentQuickStatus 에 남은 시간을 1초마다 실시간 갱신(약 ○초 뒤에 다시) → 0초가 되면 "지금 바로 말씀하시거나 아래 칸에 적어 주세요."로 복원 · 자동 게시 성공 토스트·음성 안내를 "○○ 단속 중, 올렸습니다."로 통일 · #urgentGuideSheet 설명 목록·URGENT_GUIDE_SPEECH 를 확인 버튼 없이 동작에 맞게 수정 · 하단 긴급 알림 띠 #adBar 의 확인 버튼은 그대로 · 정적 캐시 v57 → v58 · v2.17.23 ⚡ 긴급 말 끝나면 바로 게시 (2026-12-24 17:3x 사장님 요청: "석사 사거리 단속 중, 그러면 그냥 네가 알아서 바로 올려. 올릴까요, 확인 이렇게 누르게 하지 말고. 그냥 말 끝나면 바로 올려.") — 장소가 분명히 들리면 “올릴까요?” 묻지 않고 말 끝나자마자 바로 게시(urgentCanAutoSubmit 5조건: draftInfo.ok + 장소 2자 이상 · 30초 쿨다운 0 · 올리는 중 아님 · #urgentSheet 열림 · noiseOnly 아님 + 내비 안내 아님) · 자동 게시 성공 시 speak(본문 + ", 올렸어요!", { force: true }) · 직접 입력(이대로)은 확인 단계 유지 · #urgentGuideSheet 설명 목록을 실제 동작에 맞게 수정(장소 분명 → 묻지 않고 바로 · “○○ 단속 중, 올렸어요!” · 장소 없음/잡음이면 안 올라감) · 정적 캐시 v56 → v57 · v2.17.22 ⏱️ 긴급 알림 30초 쿨다운 + 🎤 먼 거리 음성 인식 보강 (2026-12-24 17:2x 사장님 요청: "긴급 알림 버튼 시간이 너무 길으니까, 30초에 한 번씩 보낼 수 있게 해." · "소리 걸러내고 소리에 민감하게 해. 조금 멀리 떨어져서 하니까 인식을 잘 못해.") — · #communityUrgentHint · #urgentQuickNote · #urgentGuideSheet 설명 목록 '2분에 1번' → '30초에 1번' · 설명서 확인 듣기 4.5초 → 6.5초 · #speechMicTip · 설명서 마이크 팁에 '핸들 거치대처럼 폰이 멀면 웹앱에서는 마이크 감도를 직접 올릴 수 없어 헬멧 블루투스·유선 마이크를 입 가까이' 한 줄 보강 · 확인 듣기 최대 6.5초(URGENT_CONFIRM_LISTEN_MS = 6500) · 긴급 처음 말하기 조기 재시도 창 3.5초(URGENT_LISTEN_EARLY_FAIL_MS = 3500) · 확인 듣기 조기 실패 창 2.0초(URGENT_CONFIRM_EARLY_FAIL_MS = 2000) · 웹앱은 SpeechRecognition 게인·소음제거를 직접 할 수 없어 getUserMedia 를 섞지 않음 · 정적 캐시 v55 → v56 · v2.17.21 🚨 긴급 말로 확인·음성 인식 정밀 수리 (2026-12-24 16:35~16:38 사장님 제보: "아예 그 화면만 뜨고 확인, 뭐 올리기 해도 내 말이 안 먹혀." · "내 말하는 게 안 먹혀." · 잠금 화면 스크린샷: 잘 안 들렸어요 — “다시 말하기”를 누르거나 아래 칸에 직접 적어 주세요 + '이대로' 버튼 두 줄 꺾임) — · 안드로이드 크롬 TTS(speechSynthesis) → SpeechRecognition 오디오 포커스 충돌: onDone 뒤 0ms 즉시 rec.start() → URGENT_CONFIRM_HANDOFF_MS = 350ms 대기 뒤 startUrgentConfirmListen(token) · 시작 1.2초 안 error/빈 onend → 300ms 뒤 1회 자동 재시도(confirmRetried) · 확인 듣기 상태 🎤 마이크를 켜는 중… → rec.onstart 🎤 듣고 있어요! “올려 / 올리기 / 확인” 또는 “취소” · 들린 중간 말 실시간 표시 #urgentQuickHeard('들린 말: “…”') · speak() false 여도 솔직한 안내 + 확인 듣기 시도 · 확인 단계 #urgentQuickRetry 재묻기 · 긴급 처음 말하기 rec.continuous = false 통일 + pointerdown 직후 쪔힘 대비 시작 1.5초 안 no-speech/빈 onend 250ms 뒤 1회 자동 재시도(listenRetried · not-allowed 재시도 금지) · 잠금 화면 step=input 빈 확인 → '먼저 [다시 말하기]를 눌러 말씀하시거나 위 칸에 장소를 적어 주세요.' + 입력칸 포커스 + 진동 · #urgentQuickApplyBtn '이대로' 한 줄(white-space: nowrap · flex-shrink: 0) · 정적 캐시 v55 · v2.17.20 🧹 후면 단속카메라 카드의 긴 출처·한계 설명 두 문단(#rearSourceLine·.rear-limit) 제거 (2026-12-24 16:10 사장님 요청: 사진과 함께 "이 후면 카메라, 이 설명도 없애 줘.") — · #homeRearCard 안 #rearSourceLine(내장 후면 카메라 54곳 · … · 기준일 … · 출처 … · 좌표를 확인하지 못해 뺀 곳 …)과 .rear-limit(⚠ 화면이 꺼지거나 …) 문단을 깔끔하게 제거 · 📷 후면 단속카메라 알림 제목·토글(#rearToggleBtn)·상태(#rearStatusLine)·진행 방향(#rearHeadingLine)·알림 거리 200/250/300/500m(#rearRadiusSeg)·알림 띠 #rearAlertSoundHint·실제 자동 알림 로직·공식 후면 카메라 54곳 데이터(rear_cameras.json)는 그대로 · 출처·한계 안내는 설정 탭 #rearSourceNote 와 rear_cameras.json meta·README 에 그대로 보존 · 정적 캐시 v54 · v2.17.19 🎤 음성 정확도·말로 확인 + 🧹 후면 카드 알림 소리 시험 제거 (2026-12-24 15:09~15:1x 사장님 요청: "라이더는 두 손으로 핸들을 잡고 운전하면서 달리기 때문에 가급적이면 음성으로 하는 게 가장 좋아." · "주변 소리를 제거해서 본 음성만 제대로 전달될 수 있도록 정확하게 민감도 높여서 해 줘." · "이거 알림 소리 시험도 지워버려.") — · 모든 음성 인식 maxAlternatives=5 후보 선택 · 내비 안내 문구 제거 · 모든 후보가 잡음뿐이면 '주변 내비 소리만 들린 것 같아요. 다시 말씀해 주세요.' · 🚨 긴급 확인 시트가 뜨면(쿨다운 0) "○○ 단속 중, 올릴까요? 올려 또는 취소라고 말씀하세요." → 말로 올려/취소/다시 · 손 안 대고 자동 전송(기존 확인 버튼은 그대로) · 설정·긴급 설명서에 헬멧 블루투스/이어폰 마이크 팁 1줄 · #homeRearCard 의 .rear-quick-row · 🔔 알림 소리 시험(#rearTestBtn) 제거(토글·알림 거리·출처줄·한계 안내·자동 알림 그대로) · 정적 캐시 v53 · v2.17.18 🧹 후면 단속카메라 카드에서 '내가 추가한 후면 카메라' 직접 추가·관리 영역 제거 — #homeRearCard 에서 이름 입력칸(#rearAddName)·📍 지금 위치에 후면 카메라 추가(#rearAddBtn)·내가 추가한 후면 카메라 관리(#rearManageDetails·#rearManageSummary·#rearMyList·#rearMyEmpty·#rearManageNote) 제거 · 🔔 알림 소리 시험(#rearTestBtn) 한 줄 전체 폭 유지 · 공식 내장 54곳 알림·토글·거리·한계 안내 그대로 · 설정 탭의 행안부 도로명주소 승인키(confmKey) 카드(#jusoKeyCard) 숨김(hidden · 승인키는 Cloudflare Worker 서버에 보관 · 프록시 호출 로직 그대로) · 정적 캐시 v52 · v2.17.17 🗺️ 동선 보기 실제 도로 지도 — OpenStreetMap 무료 타일(`https://tile.openstreetmap.org/{z}/{x}/{y}.png` · `© OpenStreetMap contributors`)을 빈 배경 대신 캔버스에 직접 그림 · 확대(+ `#trackZoomIn`)·축소(− `#trackZoomOut`)·맞춤(`#trackZoomFit`) 한 줄 버튼 · `#trackZoomLabel` · 경로 흰 외곽선+진한 주황 선 · 출발(초록)·현재/도착(빨강) 마커 · 오프라인/타일 실패 시 격자 배경 위 경로만 폴백 · PNG 저장에 지도·출처 포함 · CCTV·CSP 없음(img-src 제한 없음) · v2.17.16 🗑️ 채팅방(정보방) 개인 삭제 — 각자 폰 화면에서만 글 삭제(서버 community_posts 그대로) · `#communityClearMineBtn` '🗑️ 전체 삭제'(한 번 누르면 바로 · 보이는 글 0건이면 숨김) · 카드마다 `.community-hide-btn` '삭제'(비관리자) · 상단 `라이더 보이스` 제목 한 줄 · 기본 지역 잘림 완화 · 채팅방 목록 아래 여백 확보(🚨 긴급 버튼과 신고·삭제 버튼 겹침 수정) · 시작 화면(오토바이 그림 · 4자리 비밀번호 한 번 입력하면 바로 입장 · 7 아래 빨간 🚨 긴급 버튼) · 하단 광고/긴급 알림 바 · 🚨 긴급 단속 알림 버튼 · 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트 · 💌 초대(공유) 버튼 · 💬 카카오톡 인앱 브라우저 `📲 설치 화면으로 열기` 배너 · color-scheme light only · Supabase 실제 서버 연결 · v2.16.5 🔔 알림함(긴급·공지 모아보기 · 다시 듣기 · 삭제 · 전체 비우기) · 광고 바 ↔ 🚨 버튼 겹침 수정 · 긴급으로 올리기 (이번 글만) · v2.16.6 📷 단방향 후면 카메라 반대 차선 오알림 수정 · v2.16.7 🔔 후면 카메라 알림 예고음 `띵동!` → 0.45초 뒤 음성(최대 음량) · v2.16.8 🔊 후면 카메라 안내 음성 멘트 변경(“전방에 후방 카메라가 있습니다. 안전 운행하십시오.”) · v2.17.0 🤖 AI 전화 하기 버튼(홈 #homeCallCard 안 #aiCallBtn · 60초 쿨다운 · Supabase ai_call_requests INSERT) · v2.17.1 🤖 AI 전화 버튼을 메인 홈 오토바이 그림(#heroCard) 우측 하단에도 추가(#heroAiCallBtn · 기존 requestAiCall()·60초 쿨다운 공유) · v2.17.2 🤖 메인 홈 오토바이 그림 우측 하단 AI 전화 버튼(#heroAiCallBtn) 제거 — 홈 전화 걸기 카드의 #aiCallBtn(🤖 AI 전화 하기)·#aiCallNote 는 그대로 유지 · v2.17.3 🚨 긴급 단속 알림 STT 중복 정리 + '띵동!' 예고음 → 0.45초 뒤 최대 음량 음성 · 공용 AudioContext unlock/재사용 · v2.17.4 🔇 후면 카메라 '띵동!'·음성 무음 고착 버그 수정(urgent.speaking 15초 자동 해제 · speak() paused resume/필요할 때만 cancel · 닫힌 AudioContext 재생성) · v2.17.5 🔊 오디오 잠금(터치 전 무음) 보강 — 잠긴 AudioContext 면 띵동! 성공 보고 없이 즉시 음성 + 알림 띠 안 #rearAlertSoundHint '🔊 화면을 한 번 터치하면 소리가 켜져요' 안내 줄 · 첫 터치에서 speechSynthesis 워밍업 · #rearHeadingLine 내 진행 방향 표시 · v2.17.6 📱 화면 켜짐 유지(Screen Wake Lock — 설정 #toggleKeepScreen '화면 켜짐 유지(배달 중 화면 꺼짐 방지)' 기본 켜짐 · 해제 후 재요청 · 홈 상단 #wakeBadge '📱 화면 유지 중' · 푸시 알림 silent: false 명시 · 설정 푸시 안내에 알림 소리 확인 한 줄) · v2.17.7 🔔 백그라운드 푸시 자동 낭독(sw.js push → 모든 창에 URGENT_SPEAK · 앱이 백그라운드여도 '띵동!' + 음성 · 같은 postId 10초 중복 무시 · 설정에 백그라운드/완전 종료 한계 안내 한 줄) · v2.17.8 🚨 긴급 버튼 반응·음성 인식 개선(포인터 캡처 리스너 · rec.start() 우선 · 2초 침묵 · 춘천 지명 보정 · 다시 말하기) · v2.17.9 💌 초대 카톡 공유 링크 누락 수정(shareInvite 가 inviteFullText() 로 링크를 글 안에 포함 · url 필드 제거) · v2.17.10 ⏱️ 긴급 확인 시트 쿨다운 카운트다운·버튼 정리(확인 버튼 남은 시간 실시간 표시 · disabled 회색 · 다시 말하기 한 줄) · v2.17.11 🛵 주소 안내 음성이 끝난 뒤에 티맵 자동 이동(#autoMapBar 대기 문구 '🔊 안내 음성을 듣고 있어요. 끝나면 티맵으로 이동' → 음성 끝나면 7초 카운트다운) · v2.17.12 🗑️ 알림함 전체 삭제(한 번 누르면 바로 모두 삭제 · #inboxClearAll '🗑️ 전체 삭제' · 2단계 확인 제거 · 폰 상단 라이더 보이스 긴급 알림도 함께 닫기) · v2.17.13 🔊 새 버전 안내 음성(새 버전이 있을 때 글자뿐 아니라 음성으로도 안내 · PIN 입장 후 대기 멘트 한 번 · 버전마다 한 번 · 같은 버전은 하루 한 번) · v2.17.14 🚨 긴급 버튼 사용 설명서(#urgentGuideSheet · 긴급 시트 `❓ 사용 방법` #urgentQuickGuideBtn · 설정 카드 `📖 긴급 버튼 사용 설명서` #urgentGuideOpenBtn · 🔴 들어 보기 #urgentGuideSpeak · 같은 지역(설정의 기본 지역) 라이더에게 전달 · 30분 만료 · 2분 1번 · 정차 후 · 평소 글씨 크기의 차분한 목록) · v2.17.15 📍 지역별 긴급 알림(공용 regionScopeOf · sameUrgentRegion — 설정 기본 지역 기준으로 같은 지역 라이더에게만 전달 · 올릴 때 region 앞에 기본 지역 범위를 붙여 저장('춘천 온의동 사거리') · 다른 지역 긴급 글은 알림·낭독·알림함 제외 · 기본 지역 변경 시 푸시 구독 region 즉시 갱신 · 설정 힌트 '약 10초 동안' · 기본 지역 카드 지역별 긴급 알림 설명 한 줄) -->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6fa">
+  <!-- v2.16.1: 삼성 인터넷 등 강제 다크 모드 방지 — 이 앱은 밝은 라이트 테마만 사용 -->
+  <meta name="color-scheme" content="light only">
+  <meta name="description" content="라이더 보이스 — 말로 찾는 주소 · 동네 피드. 도로명주소(신주소)↔지번주소(구주소) 음성 변환, 공동현관 비밀번호 메모, 라이더 피드(콜·도로·단속·노면·배민·쿠팡·장비·사고·보험), 간단 정산, 지역 가게 배너">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="라이더 보이스">
+  <title>라이더 보이스 — 말로 찾는 주소 · 동네 정보방</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- 🖼️ 시작 화면 (v2.12.0) — 오토바이 그림 · 4자리 비밀번호 한 번 누르면 바로 입장 · v2.13.1 키패드 7 아래 빨간 🚨 긴급 버튼 -->
+  <div id="splash" class="splash" role="dialog" aria-modal="true" aria-labelledby="splashTitle" aria-describedby="splashHint" tabindex="-1">
+    <div class="splash-hero">
+      <img id="splashImg" class="splash-hero-img" src="./assets/rider-hero.jpg" alt="빛나는 밤 도로를 달리는 배달 오토바이 그림" width="1100" height="619" decoding="async">
+      <span class="splash-hero-shade" aria-hidden="true"></span>
+      <div class="splash-brand">
+        <p id="splashTitle" class="splash-title">라이더 보이스</p>
+        <p class="splash-sub">말로 찾는 주소 · 동네 정보방</p>
+      </div>
+    </div>
+
+    <div class="splash-panel">
+      <div id="splashPinPanel" class="splash-pin">
+        <p id="splashHint" class="splash-hint" role="status" aria-live="polite">4자리 비밀번호를 눌러 주세요</p>
+        <div id="splashDots" class="splash-dots" aria-hidden="true">
+          <span class="splash-dot"></span><span class="splash-dot"></span><span class="splash-dot"></span><span class="splash-dot"></span>
+        </div>
+        <div id="splashKeypad" class="splash-keypad" role="group" aria-label="비밀번호 숫자 키패드">
+          <button type="button" class="splash-key" data-key="1">1</button>
+          <button type="button" class="splash-key" data-key="2">2</button>
+          <button type="button" class="splash-key" data-key="3">3</button>
+          <button type="button" class="splash-key" data-key="4">4</button>
+          <button type="button" class="splash-key" data-key="5">5</button>
+          <button type="button" class="splash-key" data-key="6">6</button>
+          <button type="button" class="splash-key" data-key="7">7</button>
+          <button type="button" class="splash-key" data-key="8">8</button>
+          <button type="button" class="splash-key" data-key="9">9</button>
+          <!-- v2.13.1: 사장님 요청 — 7 아래 빈 칸에 빨간 🚨 긴급 버튼 (비밀번호를 풀지 않고, 누르는 즉시 말로 긴급 알림 올리기 · 그리드 칸 유지) · v2.16.4: pointerdown 즉시 열림 -->
+          <button type="button" id="splashUrgentBtn" class="splash-key-urgent" aria-label="긴급 단속 알림 올리기" aria-haspopup="dialog" aria-controls="urgentSheet" hidden>
+            <span class="splash-urgent-icon" aria-hidden="true">🚨</span>
+            <span class="splash-urgent-label">긴급</span>
+          </button>
+          <button type="button" class="splash-key" data-key="0">0</button>
+          <button type="button" class="splash-key splash-key-del" data-key="del" aria-label="한 자리 지우기">⌫</button>
+        </div>
+        <p id="splashError" class="splash-error" role="alert" hidden></p>
+      </div>
+      <button id="splashCancelBtn" class="splash-cancel" type="button" hidden>그만두기</button>
+    </div>
+  </div>
+
+  <!-- 상단 알림 배너 (새 동네 정보 도착 시 위에서 슬라이드) -->
+  <div id="topNotifyBanner" class="top-notify" role="alert" aria-live="assertive" hidden>
+    <span id="topNotifyBadge" class="top-notify-badge">동네 정보</span>
+    <span id="topNotifyBody" class="top-notify-body"></span>
+    <button id="topNotifyClose" class="top-notify-close" type="button" aria-label="알림 닫기">✕</button>
+  </div>
+
+  <!-- 📷 후면 단속카메라 근접 알림 띠 (v2.10.0) — 후면 단속카메라 반경 안에 들어오면 크게 표시 -->
+  <div id="rearAlertOverlay" class="rear-alert-overlay" role="alert" aria-live="assertive" hidden>
+    <span class="rear-alert-icon" aria-hidden="true">📷</span>
+    <div class="rear-alert-text">
+      <strong id="rearAlertTitle" class="rear-alert-title">후면 단속카메라 주의</strong>
+      <span id="rearAlertName" class="rear-alert-name"></span>
+      <span id="rearAlertSoundHint" class="rear-alert-hint" hidden>🔊 화면을 한 번 터치하면 소리가 켜져요</span>
+    </div>
+    <button id="rearAlertClose" class="rear-alert-close" type="button" aria-label="알림 닫기">✕</button>
+  </div>
+
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <img class="brand-icon" src="./icon-192.png" width="36" height="36" alt="">
+        </span>
+        <div class="brand-text">
+          <h1 id="brandTitle">라이더 보이스</h1>
+          <p id="statusLine" class="status-line">기본 지역: 전국 · 메모 2개 · 샘플 모드</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <!-- v2.17.6 📱 화면 유지 중 배지 — Wake Lock 이 실제로 잡혀 있을 때만 보임 -->
+        <span id="wakeBadge" class="pill pill-good wake-badge" hidden>📱 화면 유지 중</span>
+        <span id="netBadge" class="pill pill-warn" hidden>오프라인</span>
+        <!-- v2.16.5 🔔 알림함 — 받은 긴급·공지 알림을 모아 보고 다시 듣기 · 삭제 · v2.17.12 🗑️ 전체 삭제(한 번에) -->
+        <button id="inboxBtn" class="inbox-btn" type="button" aria-label="알림함 열기" aria-haspopup="dialog" aria-controls="inboxSheet">
+          <span class="inbox-btn-icon" aria-hidden="true">🔔</span>
+          <span class="inbox-btn-label">알림함</span>
+          <span id="inboxBadge" class="inbox-badge" hidden>0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- v2.16.2 💬 카카오톡 인앱 브라우저 안내 — 카톡에서 열었을 때(KAKAOTALK · 앱 모드 아님)만 표시 · `📲 설치 화면으로 열기` 한 번으로 외부 브라우저(크롬)로 넘김 · 아이폰은 Safari로 열기 안내 · × 닫으면 다시 안 보임 -->
+    <div id="kakaoOpenBar" class="kakao-open-bar" role="region" aria-label="설치 화면으로 열기" hidden>
+      <div class="kakao-open-head">
+        <span class="kakao-open-icon" aria-hidden="true">💬</span>
+        <span id="kakaoOpenText" class="kakao-open-text">카카오톡에서는 바로 설치가 안 돼요</span>
+        <button id="kakaoOpenClose" class="kakao-open-close" type="button" aria-label="카카오톡 안내 닫기">×</button>
+      </div>
+      <button id="kakaoOpenBtn" class="btn kakao-open-btn" type="button">📲 설치 화면으로 열기</button>
+      <p id="kakaoOpenHint" class="kakao-open-hint">안 열리면 오른쪽 아래 ⋮ → 다른 브라우저로 열기</p>
+    </div>
+
+    <!-- v2.16.1 📲 홈 화면에 설치 띠 — 초대받은 사람이 열었을 때 beforeinstallprompt 가 오면 앱 모드가 아닐 때만 슬림하게 표시 (× 닫으면 다시 안 보임) -->
+    <div id="installBar" class="install-bar" role="region" aria-label="홈 화면에 설치" hidden>
+      <span class="install-bar-icon" aria-hidden="true">📲</span>
+      <span id="installBarText" class="install-bar-text">홈 화면에 설치</span>
+      <button id="installBtn" class="btn btn-install" type="button">설치</button>
+      <button id="installCloseBtn" class="install-bar-close" type="button" aria-label="설치 안내 닫기">×</button>
+    </div>
+
+    <main class="main" id="main">
+      <!-- ───────────────────────── 탭 1: 홈 (초기 화면) ───────────────────────── -->
+      <section id="tab-home" class="tab-panel is-active" data-tab="home" aria-label="홈 메뉴">
+        <div id="homeMapBar" class="home-map-bar" role="group" aria-label="길 찾기 바로가기">
+          <span class="home-map-label">🧭 길 찾기</span>
+          <a id="homeMapNaver" class="btn btn-map home-map-btn" href="https://map.naver.com/" target="_blank" rel="noopener noreferrer">네이버지도</a>
+          <a id="homeMapKakao" class="btn btn-map home-map-btn" href="https://map.kakao.com/" target="_blank" rel="noopener noreferrer">카카오맵</a>
+          <a id="homeMapTmap" class="btn btn-map home-map-btn" href="https://www.tmap.co.kr/" target="_blank" rel="noopener noreferrer">티맵</a>
+        </div>
+
+        <div id="heroCard" class="hero">
+          <img id="heroImg" class="hero-img" src="./assets/rider-hero.jpg" alt="빛나는 도시 도로를 달리는 배달 라이더 일러스트" width="1100" height="619" decoding="async">
+          <span class="hero-shade" aria-hidden="true"></span>
+          <div class="hero-copy">
+            <strong id="heroTitle" class="hero-title">라이더 보이스</strong>
+            <span id="heroSub" class="hero-sub">말로 찾는 주소 · 동네 정보방</span>
+          </div>
+        </div>
+
+        <div class="home-quick-row">
+          <button id="homeQuickVoiceBtn" class="btn btn-primary home-quick" type="button">
+            <span class="home-quick-icon" aria-hidden="true">🎤</span>
+            <span class="home-quick-text">말로 주소 찾기</span>
+          </button>
+          <button id="homeQuickSpeakBtn" class="btn btn-ghost home-quick home-quick-alt" type="button">
+            <span class="home-quick-icon" aria-hidden="true">📣</span>
+            <span class="home-quick-text">말해서 올리기</span>
+          </button>
+        </div>
+        <p class="hint home-safety">🛵 안전 운행 — 꼭 정차 후에 눌러 주세요</p>
+        <!-- v2.16.1 💌 친구 초대 — 작고 슬림한 컴팩트 버튼(초대) · 누르면 카톡·문자로 설치 주소를 보내요 -->
+        <div class="invite-inline home-invite-inline">
+          <p id="homeInviteSub" class="hint invite-inline-sub">누르면 카톡·문자로 설치 주소를 보내요</p>
+          <button id="homeInviteBtn" class="btn btn-invite" type="button" aria-label="친구에게 초대 링크 공유">초대</button>
+        </div>
+
+        <!-- 📷 후면 단속카메라 GPS 알림 (v2.10.0) — 후면 단속카메라 반경 안에 들어가면 소리·화면 알림 -->
+        <section id="homeRearCard" class="rear-card" aria-labelledby="homeRearTitle">
+          <div class="rear-head">
+            <h2 id="homeRearTitle" class="rear-title">📷 후면 단속카메라 알림</h2>
+            <span id="rearStateBadge" class="pill pill-quiet">꺼짐</span>
+          </div>
+          <button id="rearToggleBtn" class="btn btn-primary btn-block rear-toggle" type="button" role="switch" aria-checked="false">📷 후면 카메라 알림 켜기</button>
+          <p id="rearStatusLine" class="rear-status" role="status" aria-live="polite">꺼져 있어요. 켜면 위치를 따라가다가 후면 단속카메라 250m 안에서 소리로 알려드려요.</p>
+          <p id="rearHeadingLine" class="hint rear-heading" hidden></p>
+          <div class="rear-radius-row">
+            <span class="rear-radius-label">알림 거리</span>
+            <div class="seg seg-4" id="rearRadiusSeg" role="group" aria-label="후면 카메라 알림 거리">
+              <button type="button" class="seg-btn" data-radius="200" aria-pressed="false">200m</button>
+              <button type="button" class="seg-btn is-active" data-radius="250" aria-pressed="true">250m</button>
+              <button type="button" class="seg-btn" data-radius="300" aria-pressed="false">300m</button>
+              <button type="button" class="seg-btn" data-radius="500" aria-pressed="false">500m</button>
+            </div>
+          </div>
+          <!-- v2.17.29 📋 최근 알림 기록 — 알림이 울릴 때마다 남기는 진단 기록(최근 20건). 평소엔 접혀 있다(home 유지) -->
+          <details id="rearLogDetails" class="rear-log">
+            <summary id="rearLogSummary" class="rear-log-summary">📋 최근 알림 기록</summary>
+            <div id="rearLogList" class="rear-log-list">아직 기록이 없어요. 후면 카메라 알림이 울리면 여기에 남아요.</div>
+            <div class="rear-log-actions">
+              <button id="rearLogCopyBtn" class="btn btn-ghost btn-small" type="button">📋 복사</button>
+              <button id="rearLogClearBtn" class="btn btn-ghost btn-small" type="button">지우기</button>
+            </div>
+          </details>
+        </section>
+
+        <!-- 📞 전화 걸기 (v2.9.0) — 말로 "엄마한테 전화" 또는 번호 누르기 -->
+        <section id="homeCallCard" class="call-card" aria-labelledby="homeCallTitle">
+          <div class="call-head">
+            <h2 id="homeCallTitle" class="call-title">📞 전화 걸기</h2>
+            <span class="hint call-safety">정차 후에 눌러 주세요</span>
+          </div>
+          <p class="hint call-desc">“엄마한테 전화” · “홍윤표 전화” · “010 1234 5678로 전화”처럼 말하세요.<br>아래 <strong>🤖 AI 전화 하기</strong>를 누르면 AI 비서가 직접 걸어 주는 전화를 부탁해요.</p>
+          <button id="callMicBtn" class="btn btn-primary btn-block btn-call-big" type="button" aria-pressed="false">🎤 말로 전화 걸기</button>
+          <form id="callForm" class="ask-form" autocomplete="off">
+            <label for="callInput" class="sr-only">전화할 사람이나 번호 직접 입력</label>
+            <input id="callInput" class="text-input" type="text" enterkeyhint="go" placeholder="예) 엄마한테 전화 · 010 1234 5678" autocapitalize="off" spellcheck="false">
+            <button id="callAskBtn" class="btn btn-ghost btn-ask" type="submit">찾기</button>
+          </form>
+          <p id="callHint" class="hint call-hint" role="status" aria-live="polite">번호부에 저장한 이름으로 말하면 바로 찾아드려요.</p>
+          <div id="homeCallList" class="call-quick-list" aria-label="저장한 번호 바로 걸기"></div>
+          <p id="homeCallEmpty" class="hint call-empty">아직 저장한 번호가 없어요. 아래 “번호부 관리”에서 이름과 번호를 먼저 넣어 두세요.</p>
+          <button id="homeCallBookBtn" class="btn btn-ghost btn-block" type="button">＋ 번호부 관리 (메모 탭)</button>
+          <!-- 🤖 AI 전화 하기 (v2.17.0) — 누르면 Supabase ai_call_requests 에 전화 부탁(pending) INSERT · 60초 쿨다운 -->
+          <button id="aiCallBtn" class="btn btn-ai-call btn-block" type="button" aria-label="AI 전화 하기 — AI 비서가 걸어 줄 전화를 부탁하기">🤖 AI 전화 하기</button>
+          <p id="aiCallNote" class="hint call-ai-note">AI 비서(똘이)가 사장님 휴대폰으로 직접 전화를 걸어요. 1~5분 안에 전화가 와요.</p>
+        </section>
+
+        <button type="button" id="homeLatestPost" class="home-latest" data-goto="community" aria-label="최신 라이더 채팅방 제보 보기" hidden>
+          <span class="home-latest-badge" id="homeLatestCat">📣 제보</span>
+          <span class="home-latest-body" id="homeLatestBody"></span>
+          <span class="home-latest-meta" id="homeLatestMeta"></span>
+          <span class="home-latest-arrow" aria-hidden="true">›</span>
+        </button>
+
+        <!-- 오늘의 배달 (음성·빠른 수익 기록 요약) -->
+        <section id="homeDeliveryCard" class="delivery-card" aria-labelledby="homeDeliveryTitle">
+          <div class="delivery-head">
+            <h2 id="homeDeliveryTitle" class="delivery-title">오늘의 배달</h2>
+            <span id="homeDeliveryDate" class="delivery-date"></span>
+          </div>
+          <div class="delivery-stats" role="group" aria-label="오늘의 배달 요약">
+            <div class="delivery-stat">
+              <span class="delivery-k">건수</span>
+              <strong id="homeDeliveryCount" class="delivery-v">0건</strong>
+            </div>
+            <div class="delivery-stat delivery-stat-main">
+              <span class="delivery-k">매출</span>
+              <strong id="homeDeliveryTotal" class="delivery-v">0원</strong>
+            </div>
+            <div class="delivery-stat">
+              <span class="delivery-k">건당</span>
+              <strong id="homeDeliveryAvg" class="delivery-v">0원</strong>
+            </div>
+          </div>
+          <ul id="homeDeliveryPlatforms" class="delivery-platforms" aria-label="플랫폼별 합계"></ul>
+          <p id="homeDeliveryEmpty" class="delivery-empty">아직 오늘 기록한 배달이 없어요. 말로 수익을 추가해 보세요.</p>
+          <div id="homeDeliveryUndo" class="delivery-undo" hidden>
+            <span id="homeDeliveryUndoText" class="delivery-undo-text"></span>
+            <button id="homeDeliveryUndoBtn" class="btn btn-ghost btn-small" type="button">되돌리기</button>
+          </div>
+          <div class="delivery-actions">
+            <button id="homeDeliveryVoiceBtn" class="btn btn-primary delivery-action" type="button" aria-pressed="false">🎤 말로 수익 추가</button>
+            <button id="homeDeliveryQuickBtn" class="btn btn-ghost delivery-action" type="button" aria-expanded="false" aria-controls="homeDeliveryQuickForm">＋ 직접 입력</button>
+            <button id="homeDeliveryOcrBtn" class="btn btn-ghost delivery-action" type="button">📷 정산 사진 읽기</button>
+            <button id="homeDeliveryRecordsBtn" class="btn btn-ghost delivery-action" type="button">배달기록 보기 ›</button>
+            <button id="homeDeliveryTrackBtn" class="btn btn-ghost delivery-action delivery-action-wide" type="button">🗺️ 동선 보기</button>
+          </div>
+          <p id="homeDeliveryVoiceHint" class="hint delivery-hint" role="status" aria-live="polite"></p>
+          <form id="homeDeliveryQuickForm" class="delivery-quick-form" autocomplete="off" novalidate hidden>
+            <div class="delivery-platform-seg seg" id="homeDeliveryPlatformSeg" role="group" aria-label="플랫폼 선택">
+              <button type="button" class="seg-btn is-active" data-platform="쿠팡이츠">쿠팡이츠</button>
+              <button type="button" class="seg-btn" data-platform="배민">배민커넥트</button>
+              <button type="button" class="seg-btn" data-platform="기타">기타</button>
+            </div>
+            <div class="delivery-quick-row">
+              <label for="homeDeliveryAmount" class="sr-only">금액 (원)</label>
+              <input id="homeDeliveryAmount" class="text-input" type="number" inputmode="numeric" min="1" step="100" placeholder="금액 (원) 예) 3143">
+              <button id="homeDeliveryQuickAddBtn" class="btn btn-primary delivery-quick-add" type="submit">추가</button>
+            </div>
+          </form>
+        </section>
+
+        <h2 class="home-menu-title">무엇을 할까요?</h2>
+        <div id="homeMenu" class="home-grid" role="list" aria-label="주요 메뉴">
+          <button type="button" class="home-tile" data-goto="voice" role="listitem">
+            <span class="home-tile-icon" aria-hidden="true">🎙️</span>
+            <strong class="home-tile-title">음성 주소</strong>
+            <span class="home-tile-sub">신↔구주소 양방향 즉시 변환</span>
+          </button>
+          <button type="button" class="home-tile" data-goto="community" role="listitem">
+            <span class="home-tile-icon" aria-hidden="true">📣</span>
+            <strong class="home-tile-title">라이더 채팅방</strong>
+            <span class="home-tile-sub">콜·막힘·단속 음성 제보 &amp; 듣기</span>
+          </button>
+          <button type="button" class="home-tile" data-goto="memo" data-memosub="memo" role="listitem">
+            <span class="home-tile-icon" aria-hidden="true">📝</span>
+            <strong class="home-tile-title">메모 · 비번</strong>
+            <span class="home-tile-sub">공동현관·주의 태그·야간 장소</span>
+          </button>
+          <button type="button" class="home-tile" data-goto="memo" data-memosub="album" role="listitem">
+            <span class="home-tile-icon" aria-hidden="true">📷</span>
+            <strong class="home-tile-title">사진첩</strong>
+            <span class="home-tile-sub">입구·현장·영수증 전용 저장소</span>
+            <span id="homePhotoCount" class="home-tile-badge" hidden>0장</span>
+          </button>
+          <button type="button" class="home-tile" data-goto="memo" data-memosub="earn" role="listitem">
+            <span class="home-tile-icon" aria-hidden="true">💰</span>
+            <strong class="home-tile-title">정산 · 기록</strong>
+            <span class="home-tile-sub">오늘 수익·기름값·조회 기록</span>
+          </button>
+          <button type="button" class="home-tile" data-goto="ad" role="listitem">
+            <span class="home-tile-icon" aria-hidden="true">📢</span>
+            <strong class="home-tile-title">가게 광고</strong>
+            <span class="home-tile-sub">사장님 광고 등록 &amp; 관리자 승인</span>
+          </button>
+          <button type="button" class="home-tile" data-goto="settings" role="listitem">
+            <span class="home-tile-icon" aria-hidden="true">⚙️</span>
+            <strong class="home-tile-title">설정</strong>
+            <span class="home-tile-sub">승인키·상단 알림·백업</span>
+          </button>
+          <a class="home-tile home-tile-link" href="https://www.safetyreport.go.kr" target="_blank" rel="noopener noreferrer" data-goto="safetyreport" role="listitem" title="정차 후에만 이용하세요 — 주행 중 촬영·신고 금지">
+            <span class="home-tile-icon" aria-hidden="true">🚨</span>
+            <strong class="home-tile-title">교통위반 신고</strong>
+            <span class="home-tile-sub">안전신문고 공식 사이트 연결 · 정차 시 이용</span>
+          </a>
+        </div>
+        <p class="hint home-note">🚨 교통위반 신고는 <strong>안전신문고</strong> 공식 사이트에서 <strong>꼭 정차 후에만</strong> 이용하세요. (주행 중 촬영·신고 금지)</p>
+        <p class="hint home-note">사진·메모·기록은 이 기기에만 저장돼요. 라이더 채팅방만 Supabase 연결 시 라이더끼리 공유돼요.</p>
+      </section>
+
+      <!-- ───────────────────────── 탭 1-B: 음성 (홈에서 1탭 진입) ───────────────────────── -->
+      <section id="tab-voice" class="tab-panel" data-tab="voice" aria-label="음성 질문" hidden>
+        <div class="voice-topbar">
+          <button id="voiceHomeBtn" class="btn btn-ghost btn-small" type="button">← 홈</button>
+          <span class="voice-topbar-title">음성 주소 · 메모 찾기</span>
+        </div>
+        <div id="browserWarn" class="notice notice-warn" role="status" hidden></div>
+
+        <div class="voice-stage">
+          <button id="micBtn" class="mic-btn" type="button" aria-label="눌러서 말하기" aria-pressed="false">
+            <span class="mic-ring" aria-hidden="true"></span>
+            <span class="mic-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="58" height="58" focusable="false">
+                <rect x="24" y="7" width="16" height="30" rx="8" fill="currentColor"/>
+                <path d="M14 30c0 10 8 18 18 18s18-8 18-18" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+                <path d="M32 48v9M21 57h22" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span class="mic-label"><span id="micLabel1">누르고</span><br><span id="micLabel2">말하세요</span></span>
+          </button>
+          <p id="listenHint" class="listen-hint" role="status" aria-live="polite">정차 후 버튼을 누르고 말하세요</p>
+          <p class="safety-line">🛵 안전 운행 — 꼭 정차 후에 눌러 주세요</p>
+        </div>
+
+        <form id="textForm" class="ask-form" autocomplete="off">
+          <label for="textInput" class="sr-only">직접 입력</label>
+          <input id="textInput" class="text-input" type="text" inputmode="text" enterkeyhint="search"
+                 placeholder="직접 입력: 예) 거두리 1046-2 신주소" autocapitalize="off" spellcheck="false">
+          <button id="askBtn" class="btn btn-primary btn-ask" type="submit">찾기</button>
+        </form>
+
+        <div class="chips" id="chips" aria-label="예시 질문">
+          <button class="chip" type="button" data-query="엘타워 1차 비밀번호">엘타워 1차 비밀번호</button>
+          <button class="chip" type="button" data-query="거두리 1046-2 신주소">거두리 1046-2 신주소</button>
+          <button class="chip" type="button" data-query="외솔길19번길 68 구주소">외솔길19번길 68 구주소</button>
+        </div>
+
+        <p id="ttsNotice" class="notice notice-quiet" hidden></p>
+
+        <article id="answerCard" class="answer-card" aria-live="polite">
+          <div id="answerEmpty" class="answer-empty">
+            <p class="answer-empty-title">말하거나 예시를 눌러 보세요</p>
+            <p class="answer-empty-sub">“거두리 1046-2 신주소” → 도로명주소를 먼저<br>“외솔길19번길 68 구주소” → 지번주소를 먼저<br>“엘타워 1차 비밀번호” → 공동현관 비밀번호</p>
+          </div>
+
+          <div id="answerBody" hidden>
+            <div class="answer-top">
+              <span id="answerBadge" class="badge">캐시 0.01초</span>
+              <span id="answerQuery" class="answer-query"></span>
+            </div>
+            <div id="answerWarn" class="answer-warn" hidden></div>
+            <div id="answerPrimaryLabel" class="answer-label"></div>
+            <div id="answerPrimary" class="answer-primary"></div>
+            <div id="answerSecondaryWrap" class="answer-secondary-wrap">
+              <div id="answerSecondaryLabel" class="answer-label is-small"></div>
+              <div id="answerSecondary" class="answer-secondary"></div>
+            </div>
+            <div id="answerPhotoWrap" class="answer-photo" hidden>
+              <button id="answerPhotoBtn" type="button" class="photo-thumb-btn" aria-label="메모 사진 크게 보기">
+                <img id="answerPhotoImg" class="photo-thumb" alt="메모 사진">
+              </button>
+            </div>
+            <div id="answerCallWrap" class="answer-call-wrap" hidden>
+              <div id="answerCallLinks" class="answer-call-links"></div>
+            </div>
+            <div id="answerMeta" class="answer-meta"></div>
+            <div id="answerCandidates" class="candidates" hidden></div>
+            <div id="answerActions" class="answer-actions">
+              <button id="flipBtn" class="btn btn-ghost btn-action" type="button" hidden>⇄ 도로명 ↔ 지번 바꾸기</button>
+              <div id="mapLinks" class="map-links" hidden>
+                <a id="mapNaver" class="btn btn-map" href="#" target="_blank" rel="noopener noreferrer">네이버지도</a>
+                <a id="mapKakao" class="btn btn-map" href="#" target="_blank" rel="noopener noreferrer">카카오맵</a>
+                <a id="mapTmap" class="btn btn-map" href="#" target="_blank" rel="noopener noreferrer">티맵</a>
+              </div>
+              <div id="autoMapBar" class="auto-map-bar" role="status" aria-live="polite" hidden>
+                <span id="autoMapText" class="auto-map-text"></span>
+                <button id="autoMapNowBtn" class="btn btn-primary btn-small" type="button">지금 열기</button>
+                <button id="autoMapCancelBtn" class="btn btn-ghost btn-small" type="button">취소</button>
+              </div>
+              <button id="copyBtn" class="btn btn-ghost btn-action" type="button">복사</button>
+              <button id="replayBtn" class="btn btn-ghost btn-action" type="button">다시 듣기</button>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ───────────────────────── 탭 2: 동네 정보방 ───────────────────────── -->
+      <section id="tab-community" class="tab-panel" data-tab="community" aria-label="라이더 채팅방" hidden>
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">라이더 채팅방</h2>
+            <p class="hint">라이더 채팅방 — 콜·도로·단속·노면 소식을 말로 올리고 최신 정보를 귀로 들어요. 🛵 꼭 정차 후 사용하세요.</p>
+          </div>
+          <span id="communityModeBadge" class="pill pill-quiet">체험 모드 (이 기기에만 저장)</span>
+        </div>
+
+        <div class="info-top-actions">
+          <button id="communityListenBtn" class="btn btn-primary btn-listen" type="button">🔊 최근 정보 듣기</button>
+          <button id="communityRefreshBtn" class="btn btn-ghost" type="button">새로고침</button>
+          <button id="communityTestNotifyBtn" class="btn btn-ghost" type="button">알림 시험해 보기</button>
+          <!-- v2.16.5 🔔 알림함 — 채팅방 위쪽에서도 바로 열기 -->
+          <button id="communityInboxBtn" class="btn btn-ghost community-inbox-btn" type="button" aria-haspopup="dialog" aria-controls="inboxSheet">🔔 알림함 <span id="communityInboxBadge" class="inbox-inline-badge" hidden>0</span></button>
+        </div>
+
+        <div class="card form-card">
+          <h3 class="card-title">정보 올리기</h3>
+          <!-- v2.13.0 🚨 긴급 단속 알림 토글 — 켜면 다른 라이더 폰에서 큰 소리로 알려 준다 (30분 만료 · 30초 1회) -->
+          <button id="communityUrgentToggle" class="urgent-toggle" type="button" role="switch" aria-checked="false">
+            <span class="urgent-toggle-icon" aria-hidden="true">🚨</span>
+            <span class="urgent-toggle-text">긴급으로 올리기 (이번 글만)</span>
+            <span id="communityUrgentState" class="urgent-toggle-state">꺼짐</span>
+          </button>
+          <p id="communityUrgentHint" class="hint urgent-form-hint">켜면 다른 라이더 폰에서 큰 소리로 알려드려요. 30분 뒤 자동 만료 · 30초에 1번만 올릴 수 있어요. 장소(어디서 단속 중인지)를 꼭 적어 주세요. ※ 받는 알림은 [꺼져 있을 때도 긴급 알림 받기]에서 한 번만 켜 두면 계속 유지돼요.</p>
+          <!-- v2.15.0 📲 꺼져 있을 때도 긴급 알림 받기 (무료 Web Push · 카톡처럼 상단 알림창 유지 · 🔊 듣기) -->
+          <div class="push-optin">
+            <button id="pushToggleBtn" class="urgent-toggle push-toggle" type="button" role="switch" aria-checked="false">
+              <span class="urgent-toggle-icon" aria-hidden="true">📲</span>
+              <span class="urgent-toggle-text">꺼져 있을 때도 긴급 알림 받기</span>
+              <span id="pushState" class="urgent-toggle-state">꺼짐</span>
+            </button>
+            <p id="pushHint" class="hint push-hint" role="status">켜면 앱이 꺼져 있거나 쿠팡 화면을 보고 있어도 긴급 단속 알림을 폰 상단 알림창으로 받아요. 🔊 듣기를 누르면 바로 큰 소리로 읽어 드려요.</p>
+          </div>
+          <div class="chips info-cats" id="communityCats" role="group" aria-label="정보 종류">
+            <button class="chip is-active" type="button" data-cat="콜 많음">콜 많음</button>
+            <button class="chip" type="button" data-cat="도로 막힘">도로 막힘</button>
+            <button class="chip" type="button" data-cat="단속 주의">단속 주의</button>
+            <button class="chip" type="button" data-cat="노면 미끄러움">노면 미끄러움</button>
+            <button class="chip" type="button" data-cat="기타">기타</button>
+            <button class="chip" type="button" data-cat="배민">배민</button>
+            <button class="chip" type="button" data-cat="쿠팡">쿠팡</button>
+            <button class="chip" type="button" data-cat="장비">장비</button>
+            <button class="chip" type="button" data-cat="사고·보험">사고·보험</button>
+          </div>
+          <label class="field" for="communityNickname">
+            <span class="field-label">닉네임 (선택 · 기억해요)</span>
+            <input id="communityNickname" class="text-input" type="text" maxlength="12" placeholder="예) 퇴계동 라이더 (비우면 라이더)" autocapitalize="off" spellcheck="false">
+          </label>
+          <label class="field" for="communityRegion">
+            <span class="field-label">지역·동 (선택)</span>
+            <input id="communityRegion" class="text-input" type="text" maxlength="20" placeholder="예) 퇴계동, 강남구 (비우면 내 기본 지역)" autocapitalize="off" spellcheck="false">
+          </label>
+          <label class="field" for="communityNote">
+            <span class="field-label">한 줄 메모 <span class="counter" id="communityNoteCount">0/80</span></span>
+            <input id="communityNote" class="text-input" type="text" maxlength="80" placeholder="예) 오후 6시 넘어 콜 폭주, 큰길 공사 중" autocapitalize="off" spellcheck="false">
+          </label>
+          <div class="field">
+            <span class="field-label">사진 (선택 · 1장 · 이 기기에만 저장)</span>
+            <input id="communityPhotoInput" class="sr-only" type="file" accept="image/*" capture="environment">
+            <div class="photo-row">
+              <button id="communityPhotoBtn" class="btn btn-ghost" type="button">📷 사진 찍기 / 첨부</button>
+              <button id="communityPhotoRemoveBtn" class="btn btn-danger btn-small" type="button" hidden>사진 지우기</button>
+            </div>
+            <div id="communityPhotoPreview" class="photo-preview" hidden>
+              <img id="communityPhotoImg" class="photo-thumb" alt="정보방 사진 미리보기">
+            </div>
+            <p id="communityPhotoNote" class="hint" role="status"></p>
+          </div>
+          <div class="row">
+            <button id="communityVoiceBtn" class="btn btn-voice btn-block" type="button">🎤 말해서 올리기</button>
+          </div>
+          <p id="communityVoiceHint" class="hint" role="status" aria-live="polite">버튼을 누르고 말하면 메모 칸에 자동으로 적혀요. 확인한 뒤 “올리기”를 누르세요.</p>
+          <div class="row">
+            <button id="communityPostBtn" class="btn btn-primary btn-block" type="button">올리기</button>
+          </div>
+          <p id="communityFormNote" class="form-note" role="status" hidden></p>
+        </div>
+
+        <div class="feed-controls" id="communityFeedControls">
+          <div class="feed-sort" id="communityFeedBar" role="group" aria-label="피드 정렬">
+            <button class="seg-btn feed-sort-btn is-active" type="button" data-sort="latest" aria-pressed="true">🕒 최신</button>
+            <button class="seg-btn feed-sort-btn" type="button" data-sort="popular" aria-pressed="false">🔥 인기</button>
+          </div>
+          <div class="chips feed-cats" id="communityFeedCats" role="group" aria-label="카테고리 필터">
+            <button class="chip is-active" type="button" data-filtercat="전체" aria-pressed="true">전체</button>
+            <button class="chip" type="button" data-filtercat="콜 많음">콜 많음</button>
+            <button class="chip" type="button" data-filtercat="도로 막힘">도로 막힘</button>
+            <button class="chip" type="button" data-filtercat="단속 주의">단속 주의</button>
+            <button class="chip" type="button" data-filtercat="노면 미끄러움">노면 미끄러움</button>
+            <button class="chip" type="button" data-filtercat="기타">기타</button>
+            <button class="chip" type="button" data-filtercat="배민">배민</button>
+            <button class="chip" type="button" data-filtercat="쿠팡">쿠팡</button>
+            <button class="chip" type="button" data-filtercat="장비">장비</button>
+            <button class="chip" type="button" data-filtercat="사고·보험">사고·보험</button>
+          </div>
+        </div>
+
+        <div class="panel-head info-list-head">
+          <h3 class="sub-head">최근 정보 <span id="communityCount" class="hint"></span></h3>
+          <div class="info-list-btns">
+            <!-- v2.17.16 🗑️ 내 폰 화면에서만 채팅방 글 전체 삭제 — 한 번 누르면 바로 · 보이는 글이 없으면 숨김 -->
+            <button id="communityClearMineBtn" class="btn btn-danger btn-small community-clear-mine" type="button" aria-label="내 화면에서 채팅방 글 전체 삭제" hidden>🗑️ 전체 삭제</button>
+            <button id="communityAdminToggle" class="btn btn-ghost btn-small" type="button" aria-pressed="false">관리자 모드</button>
+          </div>
+        </div>
+        <div id="communityAdminBar" class="notice notice-quiet" hidden></div>
+        <div id="communityList" class="community-list"></div>
+        <p id="communityEmpty" class="empty-state" hidden>아직 올라온 동네 정보가 없어요. 첫 정보를 올려 보세요.</p>
+      </section>
+
+      <!-- ───────────────────────── 탭 3: 메모 · 기록 · 정산 ───────────────────────── -->
+      <section id="tab-memo" class="tab-panel" data-tab="memo" aria-label="메모와 기록·정산" hidden>
+        <h2 class="panel-title">메모 · 기록 · 정산</h2>
+
+        <div class="seg seg-wide seg-4" id="memoSubSeg" role="tablist" aria-label="메모 · 사진첩 · 기록 · 정산">
+          <button type="button" class="seg-btn is-active" data-memosub="memo" role="tab" aria-selected="true">메모</button>
+          <button type="button" class="seg-btn" data-memosub="album" role="tab" aria-selected="false">사진첩</button>
+          <button type="button" class="seg-btn" data-memosub="history" role="tab" aria-selected="false">기록</button>
+          <button type="button" class="seg-btn" data-memosub="earn" role="tab" aria-selected="false">정산</button>
+        </div>
+
+        <div id="memoPane">
+        <div class="panel-head">
+          <div>
+            <h3 class="sub-head">건물 메모</h3>
+            <p class="hint">공동현관 비밀번호·주의 태그·야간 쉼터를 적어 두고 말로 물어보세요.</p>
+          </div>
+          <button id="addMemoBtn" class="btn btn-primary" type="button">＋ 새 메모</button>
+        </div>
+
+        <label for="memoSearch" class="sr-only">메모 검색</label>
+        <input id="memoSearch" class="text-input" type="search" enterkeyhint="search"
+               placeholder="검색: 건물·동네 (예: 엘타워)" autocapitalize="off" spellcheck="false">
+
+        <div class="chips memo-filters" id="memoFilters" role="group" aria-label="메모 빠른 필터">
+          <button class="chip is-active" type="button" data-memofilter="all">전체</button>
+          <button class="chip" type="button" data-memofilter="door">공동현관</button>
+          <button class="chip" type="button" data-memofilter="warn">⚠ 주의</button>
+          <button class="chip" type="button" data-memofilter="night">🌙 화장실·쉼터·주유소</button>
+        </div>
+        <p id="memoCount" class="hint memo-count"></p>
+
+        <div id="memoList" class="memo-list"></div>
+        <p id="memoEmpty" class="empty-state" hidden>메모가 없어요. ＋ 새 메모를 눌러 추가해 보세요.</p>
+
+        <!-- 📞 전화번호부 (v2.9.0 · 이 기기에만 저장) -->
+        <section id="phoneBookSection" class="card phone-book-card" aria-labelledby="phoneBookTitle">
+          <div class="panel-head">
+            <div>
+              <h3 class="sub-head" id="phoneBookTitle">📞 전화번호부</h3>
+              <p class="hint">이름과 번호를 저장해 두면 “○○한테 전화”라고 말해 바로 걸 수 있어요. 이 기기에만 저장돼요.</p>
+            </div>
+          </div>
+          <form id="phoneForm" class="form-card" autocomplete="off" novalidate>
+            <input type="hidden" id="phoneEditId">
+            <div class="field-row">
+              <label class="field" for="phoneName">
+                <span class="field-label">이름 <em>*</em></span>
+                <input id="phoneName" class="text-input" type="text" maxlength="20" placeholder="예) 엄마, 홍윤표" autocapitalize="off" spellcheck="false">
+              </label>
+              <label class="field" for="phoneNumber">
+                <span class="field-label">전화번호 <em>*</em></span>
+                <input id="phoneNumber" class="text-input" type="tel" inputmode="tel" maxlength="20" placeholder="예) 010-1234-5678">
+              </label>
+            </div>
+            <p id="phoneErr" class="form-note is-error" role="status" hidden></p>
+            <div class="row">
+              <button id="phoneSaveBtn" class="btn btn-primary btn-block" type="submit">번호부에 저장</button>
+              <button id="phoneCancelBtn" class="btn btn-ghost" type="button" hidden>수정 취소</button>
+            </div>
+          </form>
+          <p id="phoneCount" class="hint memo-count"></p>
+          <div id="phoneList" class="phone-list"></div>
+          <p id="phoneEmpty" class="empty-state" hidden>저장한 번호가 없어요. 위에서 이름과 번호를 넣어 보세요.</p>
+        </section>
+
+        <!-- 🛵 오토바이 정비 일지 (v2.9.0 · 이 기기에만 저장) -->
+        <section id="maintSection" class="card maint-card" aria-labelledby="maintTitle">
+          <div class="panel-head">
+            <div>
+              <h3 class="sub-head" id="maintTitle">🛵 오토바이 정비 일지</h3>
+              <p class="hint">현재 주행거리와 정비 기록을 넣어 두면 다음 정비 시기를 알려드려요.</p>
+            </div>
+            <span id="maintDueBadge" class="pill pill-warn maint-badge" role="status" hidden></span>
+          </div>
+          <div class="maint-odo-row">
+            <label class="field" for="maintOdometer">
+              <span class="field-label">현재 주행거리 (km)</span>
+              <input id="maintOdometer" class="text-input text-input-big" type="number" inputmode="numeric" min="0" max="999999" step="1" placeholder="예) 12800">
+            </label>
+            <button id="maintOdoSaveBtn" class="btn btn-primary maint-odo-save" type="button">주행거리 저장</button>
+          </div>
+          <!-- 정비 비용 합계 (v2.9.0) — 전체·올해·이번 달을 크게 -->
+          <div class="maint-cost-summary" role="group" aria-label="정비 비용 합계">
+            <div class="maint-cost-cell maint-cost-main">
+              <span class="maint-cost-k">전체 정비비 합계</span>
+              <strong id="maintTotalCost" class="maint-cost-v">0원</strong>
+            </div>
+            <div class="maint-cost-cell">
+              <span class="maint-cost-k">올해 <span id="maintYearLabel" class="hint"></span></span>
+              <strong id="maintYearCost" class="maint-cost-v">0원</strong>
+            </div>
+            <div class="maint-cost-cell">
+              <span class="maint-cost-k">이번 달 <span id="maintMonthLabel" class="hint"></span></span>
+              <strong id="maintMonthCost" class="maint-cost-v">0원</strong>
+            </div>
+          </div>
+          <div id="maintNextList" class="maint-next-list" aria-label="다음 정비 예정"></div>
+          <!-- v2.13.1 🎤 말로 정비·주유 추가 — 누르는 즉시 음성 인식 → 오늘 날짜·항목·비용·메모 자동 저장 -->
+          <button id="maintVoiceBtn" class="btn btn-primary btn-block maint-voice-btn" type="button" aria-pressed="false">🎤 말로 정비·주유 추가</button>
+          <p id="maintVoiceNote" class="hint maint-voice-note" role="status" aria-live="polite">누르면 바로 말할 수 있어요. 예) “엔진오일 교환 3만 원” · “주유 2만 원”</p>
+          <form id="maintForm" class="form-card" autocomplete="off" novalidate>
+            <input type="hidden" id="maintEditId">
+            <h4 id="maintFormTitle" class="maint-form-title">정비 기록 추가</h4>
+            <div class="field-row">
+              <label class="field" for="maintDate">
+                <span class="field-label">날짜 <em>*</em></span>
+                <input id="maintDate" class="text-input" type="date">
+              </label>
+              <label class="field" for="maintOdo">
+                <span class="field-label">그때 주행거리 (km) <em>*</em></span>
+                <input id="maintOdo" class="text-input" type="number" inputmode="numeric" min="0" max="999999" step="1" placeholder="예) 10500">
+              </label>
+            </div>
+            <div class="field-row">
+              <label class="field" for="maintItem">
+                <span class="field-label">정비 항목</span>
+                <select id="maintItem" class="text-input">
+                  <option value="엔진오일">엔진오일</option>
+                  <option value="타이어">타이어</option>
+                  <option value="체인">체인</option>
+                  <option value="브레이크">브레이크</option>
+                  <option value="배터리">배터리</option>
+                  <option value="주유">주유</option>
+                  <option value="기타">기타</option>
+                </select>
+              </label>
+              <label class="field" for="maintCost">
+                <span class="field-label">비용 (원)</span>
+                <input id="maintCost" class="text-input" type="number" inputmode="numeric" min="0" max="10000000" step="100" placeholder="예) 25000">
+              </label>
+            </div>
+            <label class="field" for="maintMemo">
+              <span class="field-label">메모 (선택)</span>
+              <input id="maintMemo" class="text-input" type="text" maxlength="80" placeholder="예) 엔진오일 교환 · 정비소 이름">
+            </label>
+            <p id="maintErr" class="form-note is-error" role="status" hidden></p>
+            <div class="row">
+              <button id="maintSaveBtn" class="btn btn-primary btn-block" type="submit">정비 기록 저장</button>
+              <button id="maintCancelBtn" class="btn btn-ghost" type="button" hidden>수정 취소</button>
+            </div>
+          </form>
+          <h4 class="sub-head">정비 기록 <span id="maintCount" class="hint"></span></h4>
+          <div id="maintList" class="maint-list"></div>
+          <p id="maintEmpty" class="empty-state" hidden>정비 기록이 없어요. 위에서 첫 정비를 적어 보세요.</p>
+          <details class="maint-intervals" id="maintIntervalsBox">
+            <summary>정비 주기 바꾸기 (km · 0이면 알림 안 함)</summary>
+            <div id="maintIntervalsForm" class="maint-interval-grid"></div>
+            <button id="maintIntervalsSaveBtn" class="btn btn-primary btn-block" type="button">주기 저장</button>
+          </details>
+        </section>
+        </div>
+
+        <!-- 사진첩 (기기 사진 저장소 · IndexedDB) -->
+        <div id="photoAlbumPane" hidden>
+          <div class="panel-head">
+            <div>
+              <h3 class="sub-head">사진첩 <span id="photoAlbumStats" class="hint"></span></h3>
+              <p class="hint">사진은 이 기기 안(IndexedDB)에만 저장돼요. 정보방에 올리기 전까지 다른 사람은 볼 수 없어요.</p>
+            </div>
+            <button id="photoAlbumAddBtn" class="btn btn-primary" type="button">📷 사진 찍어 저장</button>
+          </div>
+          <input id="photoAlbumInput" class="sr-only" type="file" accept="image/*" capture="environment">
+          <div class="card form-card photo-album-form">
+            <label class="field" for="photoAlbumLabel">
+              <span class="field-label">짧은 이름·태그 (선택 · 예: 영수증, 공동현관, 현장)</span>
+              <input id="photoAlbumLabel" class="text-input" type="text" maxlength="30" placeholder="예) 영수증 · 공동현관 · 현장" autocapitalize="off" spellcheck="false">
+            </label>
+            <p id="photoAlbumNote" class="hint" role="status" aria-live="polite"></p>
+          </div>
+          <div id="photoAlbumGrid" class="photo-album-grid"></div>
+          <p id="photoAlbumEmpty" class="empty-state" hidden>사진첩이 비어 있어요. “사진 찍어 저장”으로 첫 사진을 넣어 보세요.</p>
+        </div>
+
+        <!-- 조회 기록 -->
+        <div id="recordHistoryPane" hidden>
+          <div class="panel-head">
+            <div>
+              <h3 class="sub-head">최근 질문 <span id="historyCount" class="hint"></span></h3>
+              <p class="hint">누르면 다시 듣고, 저장된 주소는 0.01초에 답해요.</p>
+            </div>
+            <button id="clearHistoryBtn" class="btn btn-danger btn-small" type="button">기록 전체 삭제</button>
+          </div>
+          <div id="historyList" class="history-list"></div>
+          <p id="historyEmpty" class="empty-state">아직 기록이 없어요.</p>
+
+          <h3 class="sub-head">저장된 주소 캐시 <span id="cacheCount" class="hint"></span></h3>
+          <p class="hint">한 번 찾은 주소는 지번↔도로명 양방향으로 저장되어, 반대쪽으로 물어도 0.01초 만에 바로 답해요.</p>
+          <div id="cacheList" class="cache-list"></div>
+          <p id="cacheEmpty" class="empty-state">저장된 주소가 없어요.</p>
+        </div>
+
+        <!-- 정산 -->
+        <div id="recordEarnPane" hidden>
+          <!-- 오늘의 배달 (음성·빠른 수익 기록 · 오늘 목록/삭제) -->
+          <div class="card delivery-earn-card" id="earnDeliveryCard">
+            <div class="delivery-head">
+              <h3 class="card-title">오늘의 배달 <span id="earnDeliveryDate" class="hint delivery-date"></span></h3>
+            </div>
+            <div class="delivery-stats" role="group" aria-label="오늘의 배달 합계">
+              <div class="delivery-stat">
+                <span class="delivery-k">건수</span>
+                <strong id="earnDeliveryCount" class="delivery-v">0건</strong>
+              </div>
+              <div class="delivery-stat delivery-stat-main">
+                <span class="delivery-k">매출</span>
+                <strong id="earnDeliveryTotal" class="delivery-v">0원</strong>
+              </div>
+              <div class="delivery-stat">
+                <span class="delivery-k">건당</span>
+                <strong id="earnDeliveryAvg" class="delivery-v">0원</strong>
+              </div>
+            </div>
+            <ul id="earnDeliveryPlatforms" class="delivery-platforms" aria-label="플랫폼별 합계"></ul>
+            <ul id="earnDeliveryList" class="delivery-list" aria-label="오늘 배달 목록"></ul>
+            <p id="earnDeliveryEmpty" class="empty-state delivery-list-empty">오늘 기록한 배달이 없어요. 홈의 “오늘의 배달”에서 말로 수익을 추가해 보세요.</p>
+            <div class="row">
+              <button id="earnDeliveryOcrBtn" class="btn btn-ghost" type="button">📷 정산 사진 읽기</button>
+              <button id="earnDeliveryFillBtn" class="btn btn-ghost btn-block" type="button">오늘 배달 합계를 정산 폼에 채우기</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">오늘 정산 적기</h3>
+            <form id="earnForm" class="form-card" autocomplete="off" novalidate>
+              <div class="field-row">
+                <label class="field" for="earnDate">
+                  <span class="field-label">날짜</span>
+                  <input id="earnDate" class="text-input" type="date">
+                </label>
+                <div class="field">
+                  <span class="field-label">이동수단</span>
+                  <div class="seg" id="earnVehicleSeg" role="group" aria-label="이동수단">
+                    <button type="button" class="seg-btn is-active" data-vehicle="오토바이">오토바이</button>
+                    <button type="button" class="seg-btn" data-vehicle="자동차">자동차</button>
+                  </div>
+                </div>
+              </div>
+              <div class="field-row">
+                <label class="field" for="earnHours">
+                  <span class="field-label">운행시간 (시간)</span>
+                  <input id="earnHours" class="text-input" type="number" inputmode="decimal" min="0" max="24" step="0.5" placeholder="예) 8">
+                </label>
+                <label class="field" for="earnOrders">
+                  <span class="field-label">배달 건수</span>
+                  <input id="earnOrders" class="text-input" type="number" inputmode="numeric" min="0" step="1" placeholder="예) 42">
+                </label>
+              </div>
+              <div class="field-row">
+                <label class="field" for="earnRevenue">
+                  <span class="field-label">총수익 (원) <em>*</em></span>
+                  <input id="earnRevenue" class="text-input text-input-big" type="number" inputmode="numeric" min="0" step="100" placeholder="예) 185000">
+                </label>
+                <label class="field" for="earnCost">
+                  <span class="field-label">기름값·기타 (원)</span>
+                  <input id="earnCost" class="text-input" type="number" inputmode="numeric" min="0" step="100" placeholder="예) 12000">
+                </label>
+              </div>
+              <label class="field" for="earnMemo">
+                <span class="field-label">메모 (선택)</span>
+                <input id="earnMemo" class="text-input" type="text" maxlength="80" placeholder="예) 눈 와서 일찍 끝냄">
+              </label>
+              <p class="form-note is-error" id="earnErr" role="status" hidden></p>
+              <div class="earn-preview">
+                <div class="earn-cell"><span class="earn-k">순수익</span><span class="earn-v" id="earnNetPreview">-</span></div>
+                <div class="earn-cell"><span class="earn-k">시간당 순수익</span><span class="earn-v" id="earnPerHourPreview">-</span></div>
+                <div class="earn-cell"><span class="earn-k">건당 평균</span><span class="earn-v" id="earnPerOrderPreview">-</span></div>
+              </div>
+              <div class="row">
+                <button id="earnSaveBtn" class="btn btn-primary btn-block" type="submit">정산 저장</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card earn-total-card">
+            <h3 class="card-title">이번 달 합계 <span id="earnMonthLabel" class="hint"></span></h3>
+            <div class="earn-preview earn-preview-big">
+              <div class="earn-cell earn-cell-main"><span class="earn-k">순수익</span><span class="earn-v" id="earnMonthNet">0원</span></div>
+              <div class="earn-cell"><span class="earn-k">총수익</span><span class="earn-v" id="earnMonthRevenue">0원</span></div>
+              <div class="earn-cell"><span class="earn-k">기름·비용</span><span class="earn-v" id="earnMonthCost">0원</span></div>
+              <div class="earn-cell"><span class="earn-k">건수</span><span class="earn-v" id="earnMonthOrders">0건</span></div>
+              <div class="earn-cell"><span class="earn-k">운행시간</span><span class="earn-v" id="earnMonthHours">0시간</span></div>
+              <div class="earn-cell"><span class="earn-k">시간당 순수익</span><span class="earn-v" id="earnMonthPerHour">0원</span></div>
+            </div>
+          </div>
+
+          <h3 class="sub-head">정산 내역 <span id="earnCount" class="hint"></span></h3>
+          <div id="earnList" class="earn-list"></div>
+          <p id="earnEmpty" class="empty-state" hidden>정산 기록이 없어요. 위에서 오늘 정산을 적어 보세요.</p>
+        </div>
+      </section>
+
+      <!-- ───────────────────────── 탭 4: 제휴 · 광고 ───────────────────────── -->
+      <section id="tab-ad" class="tab-panel" data-tab="ad" aria-label="제휴 광고" hidden>
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">제휴 · 광고</h2>
+            <p class="hint">가게 배너 광고를 신청하고, 관리자가 승인하면 라이더 화면 하단에 보여요. 팝업 광고는 없어요.</p>
+          </div>
+          <span id="adModeBadge" class="pill pill-quiet">체험 모드</span>
+        </div>
+
+        <div class="seg seg-wide" id="adModeSeg" role="tablist" aria-label="광고 화면 선택">
+          <button type="button" class="seg-btn is-active" data-admode="submit" role="tab" aria-selected="true">사장님 광고 등록</button>
+          <button type="button" class="seg-btn" data-admode="admin" role="tab" aria-selected="false">관리자 승인</button>
+        </div>
+
+        <!-- 사장님 등록 폼 -->
+        <div id="adSubmitPane" class="ad-pane">
+          <form id="adForm" class="card form-card" autocomplete="off" novalidate>
+            <label class="field" for="adShop">
+              <span class="field-label">가게 이름 <em>*</em></span>
+              <input id="adShop" class="text-input" type="text" maxlength="30" placeholder="예) 거두리 손칼국수" required>
+              <span class="field-error" id="adShopErr" hidden></span>
+            </label>
+            <label class="field" for="adMessage">
+              <span class="field-label">한 줄 광고 문구 <em>*</em> <span class="counter" id="adMessageCount">0/60</span></span>
+              <input id="adMessage" class="text-input" type="text" maxlength="60" placeholder="예) 배달 라이더 식사 10% 할인" required>
+              <span class="field-error" id="adMessageErr" hidden></span>
+            </label>
+            <div class="field-row">
+              <label class="field" for="adRegion">
+                <span class="field-label">지역</span>
+                <input id="adRegion" class="text-input" type="text" maxlength="20" placeholder="예) 수원시 (비우면 전국)">
+                <span class="field-error" id="adRegionErr" hidden></span>
+              </label>
+              <label class="field" for="adContact">
+                <span class="field-label">연락처 (승인 안내용)</span>
+                <input id="adContact" class="text-input" type="text" maxlength="40" inputmode="tel" placeholder="전화번호·카톡 ID">
+                <span class="field-error" id="adContactErr" hidden></span>
+              </label>
+            </div>
+            <label class="check" for="adContactPublic">
+              <input id="adContactPublic" type="checkbox">
+              <span>연락처를 배너 상세에 공개 (체크 안 하면 관리자만 볼 수 있어요)</span>
+            </label>
+            <label class="field" for="adLink">
+              <span class="field-label">클릭 링크 (선택 · https/http만)</span>
+              <input id="adLink" class="text-input" type="url" maxlength="300" placeholder="https://..." inputmode="url" autocapitalize="off" spellcheck="false">
+              <span class="field-error" id="adLinkErr" hidden></span>
+            </label>
+            <div class="field-row">
+              <label class="field" for="adStart">
+                <span class="field-label">게시 시작일</span>
+                <input id="adStart" class="text-input" type="date">
+                <span class="field-error" id="adStartErr" hidden></span>
+              </label>
+              <label class="field" for="adEnd">
+                <span class="field-label">게시 종료일</span>
+                <input id="adEnd" class="text-input" type="date">
+                <span class="field-error" id="adEndErr" hidden></span>
+              </label>
+            </div>
+            <p class="hint">결제 기능은 없어요. 담당자가 연락처로 안내드리고, 무통장 입금 확인 후 관리자 화면에서 <strong>승인</strong>을 누르면 노출됩니다.</p>
+            <div class="row">
+              <button id="adSubmitBtn" class="btn btn-primary btn-block" type="submit">광고 등록 신청</button>
+            </div>
+            <p id="adFormNote" class="form-note" role="status" hidden></p>
+          </form>
+        </div>
+
+        <!-- 관리자 승인 -->
+        <div id="adAdminPane" class="ad-pane" hidden>
+          <div id="adminDemoNotice" class="notice notice-quiet" hidden>체험 모드 (이 기기에만 저장) — Supabase를 연결하면 여러 기기에서 실제로 신청·승인·노출돼요.</div>
+
+          <form id="adminLoginForm" class="card form-card" autocomplete="on" hidden>
+            <h3 class="card-title">관리자 로그인 (Supabase Auth)</h3>
+            <p class="hint">Supabase 대시보드에서 만든 관리자 이메일·비밀번호로 로그인하세요. 비밀번호는 앱에 저장되지 않아요.</p>
+            <label class="field" for="adminEmail">
+              <span class="field-label">관리자 이메일</span>
+              <input id="adminEmail" class="text-input" type="email" autocomplete="username" placeholder="owner@example.com" autocapitalize="off" spellcheck="false">
+            </label>
+            <label class="field" for="adminPassword">
+              <span class="field-label">비밀번호</span>
+              <input id="adminPassword" class="text-input" type="password" autocomplete="current-password" placeholder="비밀번호">
+            </label>
+            <div class="row">
+              <button id="adminLoginBtn" class="btn btn-primary btn-block" type="submit">로그인</button>
+            </div>
+            <p id="adminLoginNote" class="form-note" role="status" hidden></p>
+          </form>
+
+          <div id="adminSessionBar" class="admin-session" hidden>
+            <span id="adminWho" class="hint"></span>
+            <button id="adminLogoutBtn" class="btn btn-ghost btn-small" type="button">로그아웃</button>
+          </div>
+
+          <div id="adminList" class="admin-list"></div>
+          <p id="adminEmpty" class="empty-state" hidden>신청된 광고가 없어요.</p>
+
+          <div class="row" id="adminRefreshRow">
+            <button id="adminRefreshBtn" class="btn btn-ghost btn-block" type="button">목록 새로고침</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────────────────── 탭 5: 설정 ───────────────────────── -->
+      <section id="tab-settings" class="tab-panel" data-tab="settings" aria-label="설정" hidden>
+        <h2 class="panel-title">설정</h2>
+
+        <!-- v2.15.0 🔄 최신 버전 업데이트 — 설정 탭 맨 위 · 누르면 캐시만 비우고 새 버전으로 새로고침(메모·비번·정산·사진은 그대로) -->
+        <div class="card update-card" id="updateCard">
+          <h3 class="card-title">🔄 최신 버전 업데이트</h3>
+          <p class="hint">새 버전이 나왔을 때 여기를 누르면 저장된 메모·비밀번호·정산·사진은 그대로 두고 앱만 최신 버전으로 새로고침해요.</p>
+          <button id="appUpdateBtn" class="btn btn-primary btn-block" type="button">🔄 최신 버전 업데이트</button>
+          <p id="appVersionText" class="hint">현재 버전: v2.17.31</p>
+          <p id="appUpdateStatus" class="hint update-status" role="status"></p>
+          <!-- v2.16.1 💌 친구 초대 — 작고 슬림한 컴팩트 버튼(초대) · 카드 안쪽 아래에 조용히 붙임 -->
+          <div class="invite-inline settings-invite-inline">
+            <p id="settingsInviteSub" class="hint invite-inline-sub">누르면 카톡·문자로 설치 주소를 보내요</p>
+            <button id="settingsInviteBtn" class="btn btn-invite" type="button" aria-label="친구에게 초대 링크 공유">초대</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">기본 지역 (시·군·구)</h3>
+          <p class="hint">동네 이름만 말해도 이 지역을 앞에 붙여 찾아요. 다른 지역 라이더에게 줄 때는 여기만 바꾸면 돼요.</p>
+          <p class="hint">비워 두면 전국 주소 검색 · 모든 지역 긴급 알림을 받아요. 입력하면 같은 지역 긴급 알림만 받아요.</p>
+          <label for="setCity" class="sr-only">기본 지역</label>
+          <input id="setCity" class="text-input" type="text" placeholder="예: 춘천시, 수원시, 강남구" autocapitalize="off" spellcheck="false">
+          <div class="row">
+            <button id="saveCityBtn" class="btn btn-primary" type="button">지역 저장</button>
+          </div>
+        </div>
+
+        <!-- v2.17.18 🧹 행안부 도로명주소 승인키(confmKey) 카드 — 사장님 요청으로 일반 라이더에게 숨김(hidden). 승인키는 Cloudflare Worker(weathered-sound-9975)에 보관 · DOM/기능은 유지 -->
+        <div class="card" id="jusoKeyCard" hidden>
+          <h3 class="card-title">행안부 도로명주소 승인키 (confmKey)</h3>
+          <p class="hint">무료 발급: <strong>business.juso.go.kr</strong> → 주소정보 API 연계 → 도로명주소 검색 API.
+            키는 이 기기 브라우저(localStorage)에만 저장돼요.</p>
+          <div class="input-row">
+            <label for="setKey" class="sr-only">승인키</label>
+            <input id="setKey" class="text-input" type="password" placeholder="승인키 붙여넣기" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button id="toggleKeyBtn" class="btn btn-ghost" type="button">보기</button>
+          </div>
+          <div class="row">
+            <button id="saveKeyBtn" class="btn btn-primary" type="button">키 저장</button>
+          </div>
+          <p class="hint">개인 테스트는 승인키를 바로 넣어도 되고(행안부 API가 브라우저 직접 호출 허용),
+            여러 라이더에게 배포할 때는 승인키를 숨기는 무료 프록시를 두세요.
+            Netlify Function(<code>netlify/functions/juso.js</code>) 또는 Cloudflare Worker(<code>proxy/cloudflare-worker.js</code>)를 쓰면
+            라이더는 승인키를 몰라도 됩니다. 비워 두어도 같은 주소의 <code>/.netlify/functions/juso</code> 를 자동으로 먼저 시도해요.</p>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">프록시 주소 (선택)</h3>
+          <p class="hint">공용 배포용 프록시 주소를 넣으면 승인키 대신 이 주소로 조회해요. 비워 두면 같은 주소의 <code>/.netlify/functions/juso</code> 를 자동으로 시도하고, 그것도 없으면 내장 예시로 보여줘요.</p>
+          <label for="setProxy" class="sr-only">프록시 주소</label>
+          <input id="setProxy" class="text-input" type="url" placeholder="https://내-worker.workers.dev" autocapitalize="off" spellcheck="false">
+          <div class="row">
+            <button id="saveProxyBtn" class="btn btn-primary" type="button">프록시 저장</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">음성 읽어 주기</h3>
+          <button id="toggleSpeak" class="switch is-on" type="button" role="switch" aria-checked="true">
+            <span class="switch-knob" aria-hidden="true"></span>
+            <span class="switch-label">자동으로 읽어 주기</span>
+          </button>
+          <p class="hint">말해 주는 속도</p>
+          <div class="seg" id="rateSeg" role="group" aria-label="말하기 속도">
+            <button type="button" class="seg-btn" data-rate="0.9">0.9x 천천히</button>
+            <button type="button" class="seg-btn" data-rate="1.0">1.0x 보통</button>
+            <button type="button" class="seg-btn" data-rate="1.15">1.15x 빠르게</button>
+          </div>
+          <div class="row">
+            <button id="testSpeakBtn" class="btn btn-ghost" type="button">소리 테스트</button>
+          </div>
+          <!-- v2.17.19 🎤 음성 인식 팁 — 과장 없이 실제로 도움이 되는 것만 (Web Speech API 는 JS 로 실시간 소음 제거를 끼워 넣을 수 없음) -->
+          <p id="speechMicTip" class="hint">🎤 음성 인식 팁: 오토바이 바람·엔진 소리는 헬멧 블루투스/이어폰 마이크를 쓰시면 훨씬 또렷하게 들려요. 핸들 거치대처럼 폰이 멀면 웹앱에서는 마이크 감도를 직접 올릴 수 없어, 헬멧 블루투스·유선 마이크를 입 가까이에 두면 인식이 훨씬 좋아져요. 내비게이션 안내 소리가 섞여 들어오면 알아서 걸러 내요.</p>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">상단 알림</h3>
+          <p class="hint">새 동네 정보가 올라오면 화면 맨 위에 알림 배너가 4초 동안 내려와요. 원하면 읽어 주기도 함께 해요.</p>
+          <button id="toggleTopBanner" class="switch is-on" type="button" role="switch" aria-checked="true">
+            <span class="switch-knob" aria-hidden="true"></span>
+            <span class="switch-label">상단 알림 배너 받기</span>
+          </button>
+          <button id="toggleNotifyTts" class="switch is-on" type="button" role="switch" aria-checked="true">
+            <span class="switch-knob" aria-hidden="true"></span>
+            <span class="switch-label">새 정보를 소리로도 읽어 주기</span>
+          </button>
+          <p class="hint">아래 버튼은 안드로이드 크롬의 <strong>OS 상단 알림(Web Notification)</strong> 권한을 요청해요. 앱이 화면에 떠 있을 때 새 정보를 OS 알림으로도 띄워요. (다른 앱 위에 뜨는 백그라운드 푸시 알림은 Play 스토어 TWA 전환 후 서버 푸시/FCM 단계에서 붙일 수 있어요.)</p>
+          <div class="row">
+            <button id="osNotifyBtn" class="btn btn-ghost" type="button">OS 상단 알림 받기</button>
+            <button id="testNotifyBtn" class="btn btn-ghost" type="button">알림 시험해 보기</button>
+          </div>
+          <p id="osNotifyStatus" class="hint" role="status"></p>
+        </div>
+
+        <div class="card" id="urgentCard">
+          <h3 class="card-title">🚨 긴급 단속 알림 (v2.13.0)</h3>
+          <p class="hint">다른 라이더가 <strong>긴급 단속 알림</strong>을 올리면 화면 맨 아래 <strong>빨간 긴급 바</strong>가 약 10초 동안 올라오고, 큰 소리로 읽어 드리며 진동이 울려요. 화면 오른쪽 아래 빨간 <strong>🚨</strong> 버튼을 누르고 “온의동 사거리 단속 중”처럼 말하면 바로 긴급 공지를 올릴 수 있어요.</p>
+          <!-- v2.17.14 🚨 긴급 버튼 사용 설명서 열기 -->
+          <button id="urgentGuideOpenBtn" class="btn btn-ghost btn-block urgent-guide-open" type="button" aria-haspopup="dialog" aria-controls="urgentGuideSheet">📖 긴급 버튼 사용 설명서</button>
+          <button id="toggleUrgentSound" class="switch is-on" type="button" role="switch" aria-checked="true">
+            <span class="switch-knob" aria-hidden="true"></span>
+            <span class="switch-label">🚨 긴급 단속 알림 소리</span>
+          </button>
+          <div class="row">
+            <button id="urgentTestBtn" class="btn btn-ghost" type="button">🔊 소리 시험</button>
+          </div>
+          <p class="hint">끄면 빨간 긴급 바만 뜨고 소리·진동은 나지 않아요. ⚠ 이 웹앱은 화면이 꺼지거나 다른 앱 뒤로 완전히 내려가면 새 글 확인과 소리 알림이 끊길 수 있어요(브라우저 제약). 앱 화면이 떠 있을 때는 20~30초 안에 확인하고, 화면으로 돌아오자마자 밀린 긴급 알림도 바로 알려드려요.</p>
+          <p class="hint"><strong>📲 꺼져 있을 때도 긴급 알림 받기 (v2.15.0 · 무료 Web Push)</strong> — 켜 두면 앱이 꺼져 있거나 쿠팡 화면을 보고 있어도 긴급 단속 알림이 폰 상단 알림창으로 와요. 알림창은 누르기 전까지 계속 떠 있고(카톡처럼), <strong>🔊 듣기</strong>를 누르면 앱이 열리며 바로 큰 소리로 읽어 드리고 알림창·빨간 긴급 바는 읽고 나면 사라져요.</p>
+          <button id="settingsPushToggleBtn" class="urgent-toggle push-toggle" type="button" role="switch" aria-checked="false">
+            <span class="urgent-toggle-icon" aria-hidden="true">📲</span>
+            <span class="urgent-toggle-text">꺼져 있을 때도 긴급 알림 받기</span>
+            <span id="settingsPushState" class="urgent-toggle-state">꺼짐</span>
+          </button>
+          <p id="settingsPushHint" class="hint push-hint" role="status">켜면 앱이 꺼져 있어도 긴급 단속 알림을 폰 상단 알림창으로 받아요.</p>
+          <!-- v2.17.6: 알림이 소리 없이 뜰 때 확인할 곳 (안드로이드 알림 채널이 음소거면 소리가 안 들려요) -->
+          <p id="settingsPushSoundHint" class="hint">🔇 알림이 소리 없이 뜨면 폰 설정 → 앱 알림 → 라이더 보이스(크롬)의 알림 소리가 켜져 있는지 확인해 주세요.</p>
+          <!-- v2.17.7: 백그라운드 자동 낭독 vs 완전 종료(브라우저 보안상 불가) 한계 안내 -->
+          <p id="settingsPushBackgroundHint" class="hint">🔔 앱이 백그라운드(다른 앱을 보거나 화면이 꺼져 앱이 살아 있는 상태)일 때는 푸시가 오면 '띵동!'과 음성 멘트가 바로 나와요. 앱을 완전히 종료(탭 닫힘·최근 앱에서 삭제)하면 브라우저 보안상 자동 낭독은 안 되고 알림음과 🔊 듣기로 동작해요.</p>
+        </div>
+
+        <div class="card" id="pinCard">
+          <h3 class="card-title">🔒 시작 비밀번호 (4자리)</h3>
+          <p class="hint">앱을 열 때마다 4자리 비밀번호를 눌러야 들어가요. 비밀번호는 이 기기에만 해시(SHA-256)로 저장되고, 어디에도 보내지 않아요.</p>
+          <p id="pinStatusNote" class="hint" role="status">비밀번호가 정해져 있어요.</p>
+          <button id="pinChangeBtn" class="btn btn-primary" type="button">비밀번호 바꾸기</button>
+          <p class="hint pin-forgot">비밀번호를 잊으면 되돌릴 수 없어요. 그럴 때는 휴대폰 설정에서 이 앱(브라우저)의 사이트 데이터를 지우면 처음 상태(비밀번호 없음)로 돌아가요. ⚠ 그때 저장한 메모·전화번호부·정산 기록도 함께 지워져요.</p>
+        </div>
+
+        <!-- v2.17.6 📱 화면 켜짐 유지(Screen Wake Lock) — 배달 중 화면이 저절로 꺼지지 않게 · 기본 켜짐 · 설정에서 끌 수 있음 -->
+        <div class="card" id="keepScreenCard">
+          <h3 class="card-title">📱 화면 켜짐 유지</h3>
+          <p class="hint">화면이 저절로 꺼지지 않아요. 배터리를 조금 더 써요. (일부 구형·일부 삼성 브라우저는 지원하지 않아요)</p>
+          <button id="toggleKeepScreen" class="switch is-on" type="button" role="switch" aria-checked="true">
+            <span class="switch-knob" aria-hidden="true"></span>
+            <span class="switch-label">📱 화면 켜짐 유지(배달 중 화면 꺼짐 방지)</span>
+          </button>
+          <p id="keepScreenStatus" class="hint" role="status">화면 유지 준비 중…</p>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">📷 후면 단속카메라 알림</h3>
+          <p class="hint">홈 화면의 큰 <strong>📷 후면 카메라 알림</strong> 버튼으로 켜고 꺼요. 켜면 이 기기의 위치(GPS)를 따라가다가 후면 단속카메라 알림 거리(기본 250m) 안에 들어올 때 화면과 소리로 알려드려요. 단방향 카메라는 진행 방향이 맞을 때만 알려 줘요. (진행 방향을 아직 모를 때는 단방향 카메라를 울리지 않아요.) 알림 음성 문구는 “후면 카메라 단속 중입니다. 안전 운전하세요.”(양방향은 “양방향 카메라 단속 중입니다. 안전 운전하세요.”)예요. 위치는 서버로 보내지 않아요.</p>
+          <p id="rearSourceNote" class="hint">내장 목록: 불러오는 중…</p>
+          <p class="hint">⚠ 웹앱이라 화면이 꺼지거나 다른 앱(배민·쿠팡) 뒤로 완전히 내려가면 GPS·음성 알림이 끊길 수 있어요. 내비게이션과 함께 쓰세요. 경찰청 표준데이터에 후면 구분이 빠진 카메라도 있어요.</p>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">메모 · 정산 백업</h3>
+          <p class="hint">폰을 바꿀 때 비밀번호 메모와 정산 기록을 잃지 않도록 파일(JSON)로 저장하고 복원해요.</p>
+          <div class="row">
+            <button id="exportBtn" class="btn btn-primary" type="button">JSON 내보내기</button>
+            <button id="importBtn" class="btn btn-ghost" type="button">가져오기</button>
+            <input id="importFile" type="file" accept="application/json,.json" hidden>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">배너 광고 / 제휴 영역 (선택)</h3>
+          <p class="hint">하단 탭 위에 56px 높이의 조용한 배너 자리를 보여 줘요. 팝업·전면 광고는 없고, 큰 마이크 버튼과 답 카드에서 떨어져 있어 주행 중 잘못 눌리지 않아요. 기본은 꺼짐.</p>
+          <button id="toggleAdSlot" class="switch" type="button" role="switch" aria-checked="false">
+            <span class="switch-knob" aria-hidden="true"></span>
+            <span class="switch-label">하단 배너 자리 보기</span>
+          </button>
+          <p class="hint"><strong>하단 광고 바 (v2.12.0)</strong> — 화면 맨 아래에 가로 광고 바가 15~30초마다 잠깐(8~12초) 위로 떴다가 내려가요. 바의 <strong>×</strong>를 누르면 그 회차는 바로 사라지고, 읽어 주기(TTS) 중 · 시작 화면(비밀번호) 중 · 후면 단속카메라 알림 띠가 떠 있을 때는 나오지 않아요. 바를 누르면 광고 상세(또는 링크)가 열려요.</p>
+          <button id="toggleAdBar" class="switch is-on" type="button" role="switch" aria-checked="true">
+            <span class="switch-knob" aria-hidden="true"></span>
+            <span class="switch-label">하단 광고 바 보기 (수시로 떴다 사라짐)</span>
+          </button>
+          <p class="hint">승인된 광고가 없을 때 보여 줄 내 지역 협찬 문구를 바로 미리 볼 수 있어요. (비워 두면 “광고·제휴 배너 영역” 자리 표시 + 광고 신청 링크)</p>
+          <label for="adSponsorText" class="sr-only">배너 문구</label>
+          <input id="adSponsorText" class="text-input" type="text" maxlength="60" placeholder="예) 동네 오토바이 정비 033-000-0000" autocapitalize="off" spellcheck="false">
+          <label for="adSponsorUrl" class="sr-only">배너 링크 (선택)</label>
+          <input id="adSponsorUrl" class="text-input" type="url" placeholder="링크 주소(선택): https://..." autocapitalize="off" spellcheck="false">
+          <div class="row">
+            <button id="saveAdBtn" class="btn btn-primary" type="button">배너 저장</button>
+          </div>
+          <p class="hint">Google AdSense·카카오 AdFit 또는 지역 협찬 배너 이미지+링크로 바꿔 끼우는 방법은 <code>README_사용법.md</code>에 적어 두었어요.</p>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Supabase 연결 (선택 · 다수 사용자 공유용)</h3>
+          <p class="hint">rider_voice_app의 <code>config.js</code>에 기본 서버(<strong>Rider-voice</strong> Supabase 프로젝트)가 연결돼 있어 모든 라이더 폰이 자동으로 같은 광고·동네 정보방을 써요. 다른 서버를 쓰려면 아래에 Project URL과 Publishable Key를 넣고 <code>Supabase 저장</code>을 누르세요.</p>
+          <p><span id="supaStatusBadge" class="pill pill-quiet">서버 연결 확인 중…</span></p>
+          <label for="setSupaUrl" class="sr-only">Supabase Project URL</label>
+          <input id="setSupaUrl" class="text-input" type="url" placeholder="Project URL: https://xxxx.supabase.co" autocapitalize="off" spellcheck="false">
+          <label for="setSupaKey" class="sr-only">Supabase Anon Key</label>
+          <input id="setSupaKey" class="text-input" type="password" placeholder="Anon Key (anon public)" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div class="row">
+            <button id="saveSupaBtn" class="btn btn-primary" type="button">Supabase 저장</button>
+            <button id="clearSupaBtn" class="btn btn-ghost" type="button">체험 모드로 되돌리기</button>
+          </div>
+          <p class="hint">⚠ Publishable Key(또는 예전 anon key)는 RLS로 보호되는 공개용 키라 브라우저에 넣어도 돼요. <strong>secret·service_role 키는 절대 넣지 마세요</strong>(모든 권한을 가진 비밀 키입니다).</p>
+        </div>
+
+        <div class="card" id="supportCard">
+          <h3 class="card-title">고객센터</h3>
+          <p class="hint">라이더 보이스 쓰시다가 막히거나 궁금한 게 있으면 바로 전화 주세요. 만든 사람이 직접 받아요. (정차 후에 걸어 주세요)</p>
+          <a class="btn btn-primary btn-block" id="supportCallBtn" href="tel:01089575431">전화 걸기 · 010-8957-5431</a>
+          <div class="row">
+            <a class="btn btn-ghost" id="supportSmsBtn" href="sms:01089575431">문자 보내기</a>
+            <button id="supportCopyBtn" class="btn btn-ghost" type="button">번호 복사</button>
+          </div>
+          <p class="hint">이메일로도 문의할 수 있어요.</p>
+          <a class="btn btn-ghost btn-block" id="supportMailBtn" href="mailto:psy851400@gmail.com?subject=%EB%9D%BC%EC%9D%B4%EB%8D%94%20%EB%B3%B4%EC%9D%B4%EC%8A%A4%20%EB%AC%B8%EC%9D%98">이메일 보내기 · Psy851400@gmail.com</a>
+          <div class="row">
+            <button id="supportCopyMailBtn" class="btn btn-ghost" type="button">이메일 주소 복사</button>
+          </div>
+          <p class="hint">전화가 안 되면 문자나 이메일로 남겨 주세요. 확인하는 대로 답을 드려요.</p>
+        </div>
+
+        <div class="card card-about">
+          <h3 class="card-title">안내</h3>
+          <p>주소 데이터 출처: <strong>행정안전부 도로명주소 검색 API</strong> (business.juso.go.kr)</p>
+          <p>승인키·메모·기록·정산은 이 기기의 브라우저(localStorage)에만 저장돼요. 사진은 localStorage(5MB)와 분리된 기기 안 사진 저장소(IndexedDB)에만 저장돼요. 주소를 찾을 때 입력한 주소만 행안부 API로 보내고, 위치 권한은 📷 후면 단속카메라 알림을 켰을 때만 사용해요(위치는 기기 밖으로 보내지 않아요).</p>
+          <p>음성 인식은 브라우저(크롬)의 음성 인식 기능을 이용해요. 이 앱은 자체 서버도, AI 요금도 없이 동작해요. 기본 지역은 비워 두면 전국 주소를 그대로 검색합니다.</p>
+          <p class="hint">라이더 보이스 v2.17.31 · PWA</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- 하단 배너 광고 / 제휴 자리 (기본 꺼짐, 설정에서 켜기) -->
+    <div id="adSlot" class="ad-slot" role="complementary" aria-label="광고·제휴 배너 영역" hidden></div>
+
+    <!-- v2.12.0 하단 광고 바 — 화면 맨 아래(탭 바 바로 위)로 슬라이드 등장 · 8~12초 뒤 자동 숨김 · v2.13.0 긴급 알림이 오면 같은 자리에서 빨간 긴급 바(약 10초) -->
+    <div id="adBar" class="ad-bar" role="complementary" aria-label="하단 광고 바" aria-hidden="true" hidden></div>
+
+    <!-- v2.15.0 🔄 새 버전 안내 배지 — 새 서비스워커가 준비되면 화면 위에 떠서 한 번에 업데이트 -->
+    <button id="updateBadge" class="update-badge" type="button" hidden>🔄 새 버전 있음 — 업데이트</button>
+
+    <!-- v2.15.0 🔊 꺼져 있을 때도 긴급 알림 — 자동재생이 막혔을 때 한 번만 더 눌러 달라는 큰 듣기 배너 -->
+    <div id="urgentPushBanner" class="urgent-push-banner" role="alertdialog" aria-live="assertive" aria-label="긴급 단속 알림 듣기" hidden>
+      <p id="urgentPushBannerText" class="urgent-push-banner-text">🔊 큰 소리로 읽어 드릴게요 — 듣기 버튼을 한 번 눌러 주세요</p>
+      <button id="urgentPushSpeakBtn" class="btn btn-urgent-speak" type="button">🔊 듣기</button>
+      <button id="urgentPushBannerClose" class="urgent-push-banner-close" type="button" aria-label="긴급 듣기 배너 닫기">×</button>
+    </div>
+
+    <!-- v2.13.0 🚨 긴급 단속 알림 버튼 — 어느 화면에서나 항상 보임(시작 비밀번호 화면에서만 숨김) · 한 번 눌러 말하면 바로 긴급 공지 -->
+    <button id="urgentQuickBtn" class="urgent-fab" type="button" aria-label="긴급 단속 알림 말로 올리기" aria-haspopup="dialog" aria-controls="urgentSheet">
+      <span class="urgent-fab-icon" aria-hidden="true">🚨</span>
+      <span class="urgent-fab-label">긴급</span>
+    </button>
+
+    <nav class="tabbar" aria-label="주요 메뉴">
+      <button id="nav-home" class="tab-btn is-active" type="button" data-tab="home" aria-current="page">
+        <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false">
+          <path d="M5 15.5L16 6l11 9.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8 14v11h16V14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M13.5 25v-6h5v6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>
+        </svg>
+        <span>홈</span>
+      </button>
+      <button id="nav-community" class="tab-btn" type="button" data-tab="community">
+        <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false">
+          <path d="M5 8h22v14H14l-6 5v-5H5z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M10 13h12M10 17h8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <span>채팅방</span>
+      </button>
+      <button id="nav-memo" class="tab-btn" type="button" data-tab="memo">
+        <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false">
+          <rect x="5" y="4" width="22" height="24" rx="4" fill="none" stroke="currentColor" stroke-width="2.6"/>
+          <path d="M10 12h12M10 17h12M10 22h8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <span>메모·기록</span>
+      </button>
+      <button id="nav-ad" class="tab-btn" type="button" data-tab="ad">
+        <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false">
+          <path d="M4 11l18-6v22L4 21z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M8 21v6h5v-4M26 13v6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <span>광고</span>
+      </button>
+      <button id="nav-settings" class="tab-btn" type="button" data-tab="settings">
+        <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false">
+          <circle cx="16" cy="16" r="4.2" fill="none" stroke="currentColor" stroke-width="2.6"/>
+          <path d="M16 4v4M16 24v4M4 16h4M24 16h4M7.5 7.5l2.8 2.8M21.7 21.7l2.8 2.8M24.5 7.5l-2.8 2.8M10.3 21.7l-2.8 2.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <span>설정</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 메모 추가/수정 시트 -->
+  <div id="memoDialog" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="memoDialogTitle">
+      <h2 id="memoDialogTitle" class="sheet-title">새 메모</h2>
+      <form id="memoForm" autocomplete="off">
+        <input type="hidden" id="memoEditId">
+        <label class="field" for="memoBuilding">
+          <span class="field-label">건물·가게명 <em>*</em></span>
+          <input id="memoBuilding" class="text-input" type="text" required maxlength="40" placeholder="예) L타워 1차" autocapitalize="off" spellcheck="false">
+        </label>
+        <label class="field" for="memoDong">
+          <span class="field-label">동네</span>
+          <input id="memoDong" class="text-input" type="text" maxlength="30" placeholder="예) 근화동" autocapitalize="off" spellcheck="false">
+        </label>
+        <label class="field" for="memoTag">
+          <span class="field-label">태그 (여러 개 가능 · 콤마로 구분)</span>
+          <input id="memoTag" class="text-input" type="text" maxlength="60" list="tagList" placeholder="공동현관">
+          <datalist id="tagList">
+            <option value="공동현관"></option>
+            <option value="주차단속"></option>
+            <option value="일방통행"></option>
+            <option value="엘리베이터"></option>
+            <option value="개조심"></option>
+            <option value="진입주의"></option>
+            <option value="야간쉼터"></option>
+            <option value="24시화장실"></option>
+            <option value="24시주유소"></option>
+          </datalist>
+        </label>
+        <div class="chips tag-chips" id="memoTagChips" role="group" aria-label="태그 빠른 선택"></div>
+        <label class="field" for="memoText">
+          <span class="field-label">비밀번호·메모 <em>*</em></span>
+          <textarea id="memoText" class="text-input textarea" rows="3" required maxlength="200" placeholder="예) 공동현관 비밀번호: ##2580"></textarea>
+        </label>
+        <div class="field">
+          <span class="field-label">사진 (선택 · 1장 · 이 기기에만 저장)</span>
+          <input id="memoPhotoInput" class="sr-only" type="file" accept="image/*" capture="environment">
+          <div class="photo-row">
+            <button id="memoPhotoBtn" class="btn btn-ghost" type="button">📷 사진 찍기 / 첨부</button>
+            <button id="memoPhotoRemoveBtn" class="btn btn-danger btn-small" type="button" hidden>사진 지우기</button>
+          </div>
+          <div id="memoPhotoPreview" class="photo-preview" hidden>
+            <img id="memoPhotoImg" class="photo-thumb" alt="메모 사진 미리보기">
+          </div>
+          <p id="memoPhotoNote" class="hint" role="status"></p>
+        </div>
+        <div class="sheet-actions">
+          <button id="memoCancelBtn" class="btn btn-ghost" type="button">취소</button>
+          <button id="memoSaveBtn" class="btn btn-primary" type="submit">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 배너 광고 상세 시트 -->
+  <div id="adDetailDialog" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="adDetailTitle">
+      <div class="ad-detail-head">
+        <span class="ad-badge">광고</span>
+        <h2 id="adDetailTitle" class="sheet-title"></h2>
+      </div>
+      <p id="adDetailMessage" class="ad-detail-msg"></p>
+      <p id="adDetailMeta" class="hint"></p>
+      <p id="adDetailContact" class="ad-detail-contact" hidden></p>
+      <div class="sheet-actions">
+        <button id="adDetailClose" class="btn btn-ghost" type="button">닫기</button>
+        <a id="adDetailLink" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" hidden>링크 열기</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 정산 사진 OCR (v2.8.0) — 사진·읽은 글자는 저장하지 않고 숫자만 확인 후 기록 -->
+  <input id="ocrFileInput" class="sr-only" type="file" accept="image/*">
+  <div id="ocrConfirmCard" class="sheet-backdrop" hidden>
+    <div class="sheet ocr-sheet" role="dialog" aria-modal="true" aria-labelledby="ocrConfirmTitle">
+      <h2 id="ocrConfirmTitle" class="sheet-title">📷 정산 사진으로 기록</h2>
+      <p id="ocrStatus" class="ocr-status" role="status" aria-live="polite"></p>
+      <p class="hint ocr-privacy">사진과 읽은 글자는 저장하거나 보내지 않아요. 확인한 숫자만 이 기기에 기록돼요.</p>
+      <div class="ocr-field">
+        <span class="field-label">플랫폼</span>
+        <div class="seg ocr-platform-seg" id="ocrPlatformSeg" role="group" aria-label="플랫폼 선택">
+          <button type="button" class="seg-btn is-active" data-platform="쿠팡이츠" aria-pressed="true">쿠팡이츠</button>
+          <button type="button" class="seg-btn" data-platform="배민" aria-pressed="false">배민커넥트</button>
+          <button type="button" class="seg-btn" data-platform="기타" aria-pressed="false">기타</button>
+        </div>
+      </div>
+      <div class="field-row ocr-row">
+        <label class="field" for="ocrDate">
+          <span class="field-label">날짜</span>
+          <input id="ocrDate" class="text-input" type="date">
+        </label>
+        <label class="field" for="ocrCount">
+          <span class="field-label">배달 건수</span>
+          <input id="ocrCount" class="text-input" type="number" inputmode="numeric" min="1" max="500" step="1" placeholder="예) 23">
+        </label>
+      </div>
+      <label class="field ocr-amount-field" for="ocrAmount">
+        <span class="field-label">총 매출 (원) <em>*</em></span>
+        <input id="ocrAmount" class="text-input text-input-big" type="number" inputmode="numeric" min="1" step="100" placeholder="예) 101735">
+      </label>
+      <div class="ocr-preview" role="status" aria-live="polite">
+        <span class="ocr-preview-k">건당 평균</span>
+        <strong id="ocrAvgPreview" class="ocr-preview-v">-</strong>
+        <span id="ocrPointsNote" class="ocr-points" hidden></span>
+      </div>
+      <p id="ocrErr" class="form-note is-error" role="status" hidden></p>
+      <div class="sheet-actions">
+        <button id="ocrCancelBtn" class="btn btn-ghost" type="button">취소</button>
+        <button id="ocrSaveBtn" class="btn btn-primary" type="button">배달 기록에 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 사진 크게 보기 모달 -->
+  <div id="photoDialog" class="sheet-backdrop" hidden>
+    <div class="sheet photo-sheet" role="dialog" aria-modal="true" aria-labelledby="photoDialogTitle">
+      <h2 id="photoDialogTitle" class="sheet-title">사진</h2>
+      <img id="photoDialogImg" class="photo-large" alt="첨부 사진 크게 보기">
+      <div class="sheet-actions">
+        <button id="photoDialogClose" class="btn btn-ghost" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📞 전화 걸기 확인 카드 (v2.9.0) — 브라우저가 자동으로 전화를 못 걸면 큰 버튼 한 번 누르면 걸림 -->
+  <div id="callConfirmCard" class="sheet-backdrop" hidden>
+    <div class="sheet call-sheet" role="dialog" aria-modal="true" aria-labelledby="callConfirmTitle">
+      <h2 id="callConfirmTitle" class="sheet-title">📞 전화 걸기</h2>
+      <p id="callConfirmName" class="call-confirm-name"></p>
+      <p id="callConfirmNumber" class="call-confirm-number"></p>
+      <p id="callConfirmHint" class="hint">브라우저가 자동으로 전화를 걸지 못하면, 아래 큰 버튼을 한 번 눌러 주세요.</p>
+      <a id="callConfirmLink" class="btn btn-primary btn-block btn-call-big" href="tel:">📞 전화 걸기</a>
+      <div id="callCandidates" class="call-candidates" hidden></div>
+      <div class="sheet-actions">
+        <button id="callConfirmClose" class="btn btn-ghost" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v2.13.0 🚨 긴급 단속 알림 — 한 번 눌러 말하면 확인 버튼 없이 바로 올림 (별도 작성 화면 없음 · v2.17.26: 직접 입력 칸 제거, 동그란 🎤 말하기 버튼) -->
+  <div id="urgentSheet" class="sheet-backdrop" hidden>
+    <div class="sheet urgent-sheet" role="dialog" aria-modal="true" aria-labelledby="urgentSheetTitle">
+      <h2 id="urgentSheetTitle" class="sheet-title">🚨 긴급 단속 알림</h2>
+      <p id="urgentQuickStatus" class="urgent-quick-status" role="status" aria-live="polite">어디서 단속 중인지 말씀해 주세요</p>
+      <!-- v2.17.25: 실패 원인 확정용 초간단 진단 한 줄 — 잘 안 들렸어요 / 오류 / 내비 소리 상태일 때만 표시, 평소 듣는 중·성공·닫기에는 숨김 -->
+      <p id="urgentQuickDiag" class="urgent-quick-diag" hidden></p>
+      <!-- v2.17.30: 긴급 마이크 실시간 단계 한 줄 — getUserMedia 없이 SpeechRecognition 내장 이벤트(오디오/소리/음성)로 “들리는지”를 바로 보여 준다: 🎤 마이크 준비 중… → 👂 소리 들림! → 🗣️ 말 알아듣는 중… -->
+      <p id="urgentListenStage" class="urgent-listen-stage" role="status" aria-live="polite" hidden></p>
+      <p id="urgentQuickExample" class="hint urgent-quick-example">예: 온의동 사거리 단속 중</p>
+      <p id="urgentQuickPreview" class="urgent-quick-preview" hidden></p>
+      <p id="urgentQuickHeard" class="urgent-quick-heard" role="status" aria-live="polite" hidden></p>
+      <!-- v2.17.26 🎤 눌러서 말하기 — 직접 입력 칸·'이대로' 버튼 제거(18:46 "그 아래 칸에 직접 적어 주세요. 이거 없애 버려. 적을 시간이 어디 있어?" · "직접 적는 칸도 다 없애야지.") 그 자리에 누르면 말로 다시 시작하는 동그란 원형 버튼(18:4x "동그랗게 해서. 동그랗게. 해서 올려.") -->
+      <div class="urgent-quick-speak-row">
+        <button id="urgentQuickSpeakBtn" class="urgent-quick-speak-btn" type="button" aria-label="눌러서 말하기" aria-pressed="false">
+          <span class="urgent-quick-speak-icon" aria-hidden="true">🎤</span>
+          <span id="urgentQuickSpeakLabel" class="urgent-quick-speak-label">말하기</span>
+        </button>
+      </div>
+      <p id="urgentQuickNote" class="hint">30분 뒤 자동 만료 · 30초에 1번만 올릴 수 있어요. 🛵 꼭 정차 후에 눌러 주세요.</p>
+      <!-- v2.17.14 🚨 긴급 버튼 사용 설명서 열기 — 긴급 시트 안의 작은 버튼 -->
+      <div class="urgent-guide-link-row">
+        <button id="urgentQuickGuideBtn" class="btn btn-ghost btn-small urgent-guide-link" type="button" aria-haspopup="dialog" aria-controls="urgentGuideSheet">❓ 사용 방법</button>
+      </div>
+      <!-- v2.17.24: 빨간 확인 버튼(#urgentQuickConfirm) 제거 — 취소 · 다시 말하기 2버튼만 한 줄로 넓게 -->
+      <div class="sheet-actions urgent-quick-actions">
+        <button id="urgentQuickCancel" class="btn btn-ghost" type="button">취소</button>
+        <button id="urgentQuickRetry" class="btn btn-ghost" type="button">다시 말하기</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- v2.17.14 🚨 긴급 버튼 사용 설명서 — 긴급 시트 `❓ 사용 방법`(#urgentQuickGuideBtn) · 설정 카드 `📖 긴급 버튼 사용 설명서`(#urgentGuideOpenBtn) 에서 열림 · 바깥 터치/×/ESC 로 닫기 · 🔴 들어 보기(#urgentGuideSpeak)는 speak() 로 읽어 줌 · 평소 글씨 크기의 차분한 목록(큰 강조·색 박스 없음) -->
+  <div id="urgentGuideSheet" class="sheet-backdrop" hidden>
+    <div class="sheet urgent-guide-sheet" role="dialog" aria-modal="true" aria-labelledby="urgentGuideTitle">
+      <div class="inbox-head">
+        <h2 id="urgentGuideTitle" class="sheet-title">🚨 긴급 버튼 사용 설명서</h2>
+        <button id="urgentGuideClose" class="inbox-close" type="button" aria-label="긴급 버튼 사용 설명서 닫기">×</button>
+      </div>
+      <div id="urgentGuideBody" class="urgent-guide-body">
+        <p>긴급 버튼은 지금 이 근처에서 단속 중이라는 것을 같은 지역 라이더들에게 바로 알리는 버튼이에요.</p>
+
+        <h3>버튼은 어디에 있나요</h3>
+        <ul>
+          <li>앱 화면 오른쪽 아래에 빨간색 🚨 긴급 버튼이 있어요. 시작 비밀번호 화면을 뺀 어느 화면에서나 볼 수 있어요.</li>
+          <li>시작 비밀번호 화면에서는 키패드 7 아래(0 왼쪽)에 빨간색 🚨 긴급 버튼이 있어요. 비밀번호를 풀지 않아도 바로 열려요.</li>
+        </ul>
+
+        <h3>누르면 어떻게 되나요</h3>
+        <ul>
+          <li>긴급 버튼을 누르면 “어디서 단속 중인지 말씀해 주세요”라고 나오고 마이크가 켜져요.</li>
+          <li>“온의동 사거리 단속 중”처럼 말씀해 주세요. 말을 마치고 2초쯤 조용하면 알아서 멈춰요. 다시 말해야 하면 “다시 말하기” 버튼이나 시트 가운데 동그란 “🎤 말하기” 버튼을 누르면 돼요.</li>
+          <li>확인 버튼은 없어요. 장소가 분명히 들리면 “올릴까요?” 묻지 않고 말 끝나자마자 바로 올라가고, “○○ 단속 중, 올렸습니다.”라고 알려 드려요. (장소가 없거나 잡음이면 안 올라가요.)</li>
+          <li>장소가 없거나 주변 소리(내비 안내 등)만 들렸으면 올라가지 않아요. “다시 말하기” 버튼이나 동그란 “🎤 말하기” 버튼을 눌러 다시 말씀해 주세요.</li>
+          <li>시트 가운데 동그란 “🎤 말하기” 버튼(눌러서 말하기)을 누르면 마이크가 다시 켜져 말로 다시 올릴 수 있어요. 장소가 분명히 들리면 확인 버튼 없이 바로 올라가고, “○○ 단속 중, 올렸습니다.”라고 알려 드려요.</li>
+          <li>30초 제한 중에는 화면 위에 남은 시간이 1초마다 표시돼요(예: 약 25초 뒤에 다시). 0초가 지나면 “지금 바로 말씀해 주세요.”로 바뀌어요.</li>
+          <li>헬멧 블루투스/이어폰 마이크를 쓰시면 바람·엔진 소리 속에서도 말이 훨씬 또렷하게 들려요. 핸들 거치대처럼 폰이 멀면 웹앱에서는 마이크 감도를 직접 올릴 수 없어, 헬멧 블루투스·유선 마이크를 입 가까이에 두면 인식이 훨씬 좋아져요.</li>
+        </ul>
+
+        <h3>어디로 전달되나요</h3>
+        <ul>
+          <li>올리면 같은 지역(설정의 기본 지역) 라이더들의 폰으로 전달돼요. 예를 들어 기본 지역이 춘천이면 춘천 지역 라이더에게 가요.</li>
+          <li>받는 라이더 폰에서는 ‘띵동!’ 소리 뒤에 “긴급 단속 알림! ○○에서 단속 중입니다. 지금 확인하세요.”라고 큰 소리로 읽어 주고, 진동이 울리고, 화면 아래에 빨간 긴급 바가 떠요. 받은 알림은 🔔 알림함에도 남아요.</li>
+          <li>앱이 백그라운드(다른 앱을 보거나 화면이 꺼져 앱이 살아 있는 상태)여도 ‘띵동!’과 음성 멘트가 바로 나와요.</li>
+          <li>앱이 꺼져 있을 때는 설정에서 ‘꺼져 있을 때도 긴급 알림 받기’를 켜 둔 폰에 폰 상단 알림창으로 와요. 알림창을 누르거나 ‘🔊 듣기’를 누르면 앱이 열리면서 바로 큰 소리로 읽어 줘요. 앱을 완전히 종료한 상태에서는 브라우저 보안상 자동 낭독은 안 되고 알림음과 🔊 듣기로 동작해요.</li>
+        </ul>
+
+        <h3>얼마 동안, 몇 번까지</h3>
+        <ul>
+          <li>긴급 알림은 올린 뒤 30분이 지나면 자동으로 만료돼요. 만료된 글은 ‘긴급 만료’로 표시되고 더 이상 큰 소리로 알리지 않아요.</li>
+          <li>한 기기에서는 30초에 1번만 올릴 수 있어요. 제한 시간이 남아 있으면 화면 위에 남은 시간이 1초마다 표시돼요.</li>
+        </ul>
+
+        <h3>꼭 지켜 주세요</h3>
+        <ul>
+          <li>운전 중에는 누르지 말고 꼭 정차한 뒤에 눌러 주세요.</li>
+          <li>실제로 단속 중일 때만 올려 주세요. 어디서 단속 중인지 장소를 꼭 넣어 주세요. 장소가 없으면 올라가지 않아요.</li>
+          <li>거짓이나 장난으로 올리면 같은 지역 라이더들에게 피해가 가요. 정말 필요한 알림에만 써 주세요.</li>
+        </ul>
+
+        <h3>받는 방법</h3>
+        <ul>
+          <li>설정 → 🚨 긴급 단속 알림에서 ‘꺼져 있을 때도 긴급 알림 받기’를 한 번만 켜 두면 계속 받아요.</li>
+          <li>같은 곳에서 ‘🚨 긴급 단속 알림 소리’를 켜고 끌 수 있고, ‘🔊 소리 시험’으로 미리 들어 볼 수 있어요.</li>
+          <li>정보방에 글을 올릴 때 ‘긴급으로 올리기 (이번 글만)’를 켜서 올려도 긴급으로 전달돼요.</li>
+        </ul>
+      </div>
+      <div class="sheet-actions urgent-guide-actions">
+        <button id="urgentGuideSpeak" class="btn btn-ghost" type="button">🔊 들어 보기</button>
+        <button id="urgentGuideDone" class="btn btn-ghost" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v2.16.5 🔔 알림함 — 받은 긴급·공지 알림 모아보기 · 🔊 다시 듣기 · 삭제 · v2.17.12 🗑️ 전체 삭제(한 번 누르면 바로) · 전체/긴급/공지 필터 -->
+  <div id="inboxSheet" class="sheet-backdrop" hidden>
+    <div class="sheet inbox-sheet" role="dialog" aria-modal="true" aria-labelledby="inboxSheetTitle">
+      <div class="inbox-head">
+        <h2 id="inboxSheetTitle" class="sheet-title">🔔 알림함</h2>
+        <button id="inboxCloseBtn" class="inbox-close" type="button" aria-label="알림함 닫기">×</button>
+      </div>
+      <p id="inboxSummary" class="hint inbox-summary" role="status">받은 알림이 없어요.</p>
+      <div class="inbox-tools">
+        <div class="chips inbox-filters" id="inboxFilters" role="group" aria-label="알림 종류">
+          <button class="chip is-active" type="button" data-inboxfilter="all" aria-pressed="true">전체</button>
+          <button class="chip" type="button" data-inboxfilter="urgent" aria-pressed="false">🚨 긴급</button>
+          <button class="chip" type="button" data-inboxfilter="notice" aria-pressed="false">📢 공지</button>
+        </div>
+        <button id="inboxClearAll" class="btn btn-danger btn-small inbox-clear" type="button" aria-label="받은 알림 전체 삭제">🗑️ 전체 삭제</button>
+      </div>
+      <div id="inboxList" class="inbox-list"></div>
+      <p id="inboxEmpty" class="empty-state inbox-empty" hidden>아직 받은 긴급 알림이 없어요.</p>
+      <div class="sheet-actions">
+        <button id="inboxDoneBtn" class="btn btn-ghost" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v2.16.0 🗺️ 오늘의 동선 보기 — v2.17.17 실제 도로 지도(OpenStreetMap 무료 타일 · © OpenStreetMap contributors) 위 경로 · 확대/축소/맞춤 · ▶ 재생 · 📸 PNG 저장 -->
+  <div id="trackSheet" class="sheet-backdrop" hidden>
+    <div class="sheet track-sheet" role="dialog" aria-modal="true" aria-labelledby="trackSheetTitle">
+      <h2 id="trackSheetTitle" class="sheet-title">🗺️ 오늘 동선</h2>
+      <p id="trackDateLabel" class="hint track-date"></p>
+      <!-- v2.17.17 🗺️ 실제 지도 확대(+)/축소(−)/자동 맞춤 — 한 줄 · 각 버튼 min-height 44px -->
+      <div class="track-map-bar">
+        <span id="trackZoomLabel" class="track-zoom-label">지도 자동 맞춤</span>
+        <div class="track-zoom-btns" role="group" aria-label="지도 확대·축소">
+          <button id="trackZoomOut" class="btn btn-ghost track-zoom-btn" type="button" aria-label="지도 축소">−</button>
+          <button id="trackZoomIn" class="btn btn-ghost track-zoom-btn" type="button" aria-label="지도 확대">+</button>
+          <button id="trackZoomFit" class="btn btn-ghost track-zoom-btn track-zoom-fit" type="button" aria-label="지도 자동 맞춤">맞춤</button>
+        </div>
+      </div>
+      <div class="track-canvas-wrap">
+        <canvas id="trackCanvas" class="track-canvas" width="640" height="440" role="img" aria-label="오늘 이동 경로 지도 그림(OpenStreetMap)"></canvas>
+      </div>
+      <p id="trackEmpty" class="delivery-empty" hidden>아직 오늘 기록한 동선이 없어요. 아래 <strong>▶ 동선 기록 시작</strong>을 누르거나 후면 카메라 알림을 켜 두면 지나간 길을 모아 드려요.</p>
+      <div class="track-stats" role="group" aria-label="오늘 동선 요약">
+        <div class="delivery-stat">
+          <span class="delivery-k">이동 거리</span>
+          <strong id="trackDistance" class="delivery-v">0m</strong>
+        </div>
+        <div class="delivery-stat">
+          <span class="delivery-k">기록 시간</span>
+          <strong id="trackDuration" class="delivery-v">0분</strong>
+        </div>
+        <div class="delivery-stat">
+          <span class="delivery-k">배달 건수</span>
+          <strong id="trackDeliveries" class="delivery-v">0건</strong>
+        </div>
+      </div>
+      <p id="trackStatusLine" class="track-status hint" role="status" aria-live="polite"></p>
+      <div class="track-actions">
+        <button id="trackPlayBtn" class="btn btn-primary" type="button">▶ 재생</button>
+        <button id="trackSaveImgBtn" class="btn btn-ghost" type="button">📸 이미지로 저장</button>
+      </div>
+      <div class="track-actions">
+        <button id="trackRecordBtn" class="btn btn-ghost" type="button" aria-pressed="false">▶ 동선 기록 시작</button>
+        <button id="trackClearBtn" class="btn btn-danger" type="button">오늘 동선 지우기</button>
+      </div>
+      <p id="trackNote" class="hint track-note">⚠ 앱이 화면에 떠 있는 동안에만 위치를 모아요(화면이 꺼지거나 다른 앱 뒤로 가면 멈춤). 집 근처 출발·도착 구간이 담길 수 있으니 공유할 때는 가까운 사람에게만 보여 주세요.</p>
+      <div class="sheet-actions">
+        <button id="trackCloseBtn" class="btn btn-ghost" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./config.js"></script>
+  <script src="./parser.js"></script>
+  <script src="./extras.js"></script>
+  <script src="./ads.js"></script>
+  <script src="./photos.js"></script>
+  <script src="./cloud.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
