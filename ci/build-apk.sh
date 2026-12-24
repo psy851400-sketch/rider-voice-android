@@ -53,6 +53,17 @@ curl -fsSL -o android/gradle/wrapper/gradle-wrapper.jar \
 echo "2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
 chmod +x android/gradlew
 
+echo "== [3b/8] Android SDK 패키지 확인 =="
+SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/platforms/android-35" ]; then
+  echo "SDK OK: ${SDK_ROOT} (platforms/android-35)"
+elif command -v sdkmanager >/dev/null 2>&1; then
+  echo "sdkmanager 로 누락 패키지 설치: platforms;android-35 · build-tools;35.0.0 · platform-tools"
+  sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools" < /dev/null | tail -n 5
+else
+  echo "sdkmanager 없음 / SDK 경로 불명 (SDK_ROOT=${SDK_ROOT:-unset}) — 계속 진행"
+fi
+
 echo "== [4/8] 서명키 구성 =="
 if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
   printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 -d > android/keystore.jks
