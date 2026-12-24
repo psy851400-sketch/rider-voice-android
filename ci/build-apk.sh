@@ -23,6 +23,22 @@ REPO="${GITHUB_REPOSITORY:-psy851400-sketch/rider-voice-android}"
 RUN_NUMBER="${GITHUB_RUN_NUMBER:-local}"
 export GH_TOKEN="${GH_TOKEN:?GH_TOKEN 이 필요합니다 (Actions: \${{ github.token }})}"
 
+echo "=== artifact file-command 진단 ==="
+for v in GITHUB_ARTIFACTS GITHUB_ARTIFACTS_LIST; do
+  f="${!v:-}"
+  echo "--- $v = $f"
+  if [ -f "$f" ]; then
+    echo "size=$(wc -c < "$f")"
+    head -c 1500 "$f" || true
+    echo
+  elif [ -d "$f" ]; then
+    ls -la "$f" || true
+  else
+    echo "(파일도 디렉터리도 아님)"
+  fi
+done
+echo "=== end artifact 진단 ==="
+
 echo "== [1/8] 번들 웹자산 확인 =="
 VERSION=$(python3 - <<'PY'
 import re, pathlib
@@ -160,10 +176,13 @@ if [ -z "$REL_ID" ]; then
   if [ -n "$ART" ]; then
     case "$ART" in
       /*)
-        mkdir -p "$ART"
-        cp dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk" apk-signing-info.txt "$ART/" 2>/dev/null || true
-        ls -la "$ART" || true
-        if [ -f "$ART/rider-voice-debug.apk" ]; then PUBLISHED="artifact"; fi
+        if [ -d "$ART" ]; then
+          cp dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk" apk-signing-info.txt "$ART/" 2>/dev/null || true
+          ls -la "$ART" || true
+          if [ -f "$ART/rider-voice-debug.apk" ]; then PUBLISHED="artifact"; fi
+        else
+          echo "GITHUB_ARTIFACTS 는 디렉터리가 아니라 파일: $ART"
+        fi
         ;;
       http*)
         u1=$(curl -sS -o artup.log -w '%{http_code}' -T dist/rider-voice-debug.apk "${ART}/rider-voice-debug.apk" || echo 000)
