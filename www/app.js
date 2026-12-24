@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.17.31)
+ * 라이더 보이스 - app.js (v2.17.32)
+ * v2.17.32: 🔧 APK 1차 실기기 수리 — 🔙 안드로이드 뒤로 가기 훅 window.__rvHandleBack(① 열린 시트·모달 하나 닫기 closed → ② 홈이 아닌 탭이면 홈으로 home → ③ 홈이면 exit(moveTaskToBack)) · 큰 글씨 레이아웃: 하단 탭 바·광고/긴급 바 실제 높이를 재서 --tabbar-h·--adbar-h·--urgentbar-h 갱신(syncBottomBarVars · ResizeObserver · resize) · 정적 캐시 v66 · SW_APP_VERSION = 'v2.17.32'
  * v2.17.31: 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 (2026-12-24 21:57 사장님 잠금 화면 사진 제보: 빨간 긴급 바가 화면 하단 키패드 7·8·9 · 긴급·0·⌫ 를 가림 · "이 화면에서 그, 음성 인식하고 어, 확인 버튼을 누르면 비밀번호 영자 2개가 쳐져. 고쳐야 돼." — '화곡 사거리 단속 중' 올리기 성공 제보와 함께)
  *          · 잠금 화면 위 긴급 바(#adBar.is-urgent.is-over-splash)는 styles.css 에서 화면 맨 위(오토바이 그림 영역)에 표시 — 흰 비밀번호 패널·숫자 키패드와 겹침 0px · 잠금 해제하면 하단 정상 자리로 복귀(hideSplash 에서 is-over-splash 제거)
  *          · 터치 관통(ghost click) 원천 차단: 긴급 바 `확인`·`×`·본문 클릭 핸들러에 e.preventDefault() + e.stopPropagation() + splashKeypadGuardUntil = Date.now() + SPLASH_KEYPAD_GUARD_MS(450) · dismissUrgentAlert()·closeUrgentSheet()(잠금 화면 위)에서도 같은 가드 설정 · onSplashKeypadClick() 맨 위에서 가드 중이면 preventDefault·stopPropagation 후 무시 → `확인` 바로 뒤 `0` 버튼으로 탭이 새어 비밀번호에 0 이 찍히던 문제 차단(가드 450ms 뒤에는 정상 입력)
@@ -293,7 +294,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.17.31';
+  var APP_VERSION = 'v2.17.32';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -12660,6 +12661,99 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * v2.17.32 🔙 안드로이드 뒤로 가기 · 하단 바 높이 동기화
+   * ------------------------------------------------------------------ */
+
+  // MainActivity 가 Android 뒤로 가기 버튼을 누를 때 호출한다: window.__rvHandleBack()
+  //  ① 열려 있는 시트·모달·오버레이가 있으면 그것만 닫고 'closed'
+  //  ② 현재 탭이 홈이 아니면 홈 탭으로 옮기고 'home'
+  //  ③ 홈이면 'exit' — Android 는 앱을 종료하지 않고 백그라운드로 내린다(moveTaskToBack)
+  function rvHandleBack() {
+    var sp = $('splash');
+    var splashShown = !!(sp && !sp.hidden && !(sp.classList && sp.classList.contains('is-leaving')));
+    if (splashShown) {
+      // 설정 탭에서 비밀번호 바꾸기로 다시 연 잠금 화면이면 원래대로 되돌린다
+      if (pin.fromSettings) { cancelPinChange(); return 'closed'; }
+      return 'exit';
+    }
+    var sheets = [
+      ['urgentGuideSheet', closeUrgentGuide],
+      ['urgentSheet', closeUrgentSheet],
+      ['inboxSheet', closeInbox],
+      ['trackSheet', closeTrackSheet],
+      ['memoDialog', closeMemoDialog],
+      ['adDetailDialog', closeAdDetail],
+      ['ocrConfirmCard', closeOcrConfirm],
+      ['photoDialog', closePhotoModal],
+      ['callConfirmCard', hideCallConfirm]
+    ];
+    for (var i = 0; i < sheets.length; i++) {
+      var el = $(sheets[i][0]);
+      if (el && !el.hidden) {
+        try { sheets[i][1](); } catch (e) {}
+        return 'closed';
+      }
+    }
+    var rear = $('rearAlertOverlay');
+    if (rear && !rear.hidden) { hideRearAlert(); return 'closed'; }
+    var topN = $('topNotifyBanner');
+    if (topN && !topN.hidden) { hideTopNotification(); return 'closed'; }
+    if (state.activeTab !== 'home') { switchTab('home'); return 'home'; }
+    return 'exit';
+  }
+  try { window.__rvHandleBack = rvHandleBack; } catch (e) {}
+
+  // v2.17.32: Android WebView 는 시스템 글자 크기를 textZoom(1.3~1.5)으로 키운다 — 탭 바·하단 바가
+  //           내용만큼 높아지면 CSS 변수(--tabbar-h · --adbar-h · --urgentbar-h)를 실제 높이로 맞춰
+  //           본문 아래 여백과 🚨 긴급 버튼 위치가 겹치지 않게 한다.
+  var _bottomSyncTimer = null;
+  function syncBottomBarVars() {
+    try {
+      var root = document.documentElement;
+      if (!root || !root.style || !root.style.setProperty) return;
+      if (typeof window === 'undefined' || !window.getComputedStyle) return;
+      var tab = document.querySelector('.tabbar');
+      if (tab && tab.getBoundingClientRect) {
+        var tcs = window.getComputedStyle(tab);
+        var tpb = tcs ? (parseFloat(tcs.paddingBottom) || 0) : 0;
+        var th = Math.round(tab.getBoundingClientRect().height - tpb);
+        if (th >= 56 && th <= 160) root.style.setProperty('--tabbar-h', th + 'px');
+      }
+      var bar = $('adBar');
+      if (bar && bar.getBoundingClientRect && !bar.hidden) {
+        var bcs = window.getComputedStyle(bar);
+        var bpb = bcs ? (parseFloat(bcs.paddingBottom) || 0) : 0;
+        var bh = Math.round(bar.getBoundingClientRect().height - bpb);
+        if (bh >= 40 && bh <= 220) {
+          root.style.setProperty('--adbar-h', Math.max(54, bh) + 'px');
+          if (bar.classList && bar.classList.contains('is-urgent')) root.style.setProperty('--urgentbar-h', Math.max(84, bh) + 'px');
+        }
+      }
+    } catch (e) {}
+  }
+  function scheduleBottomBarSync() {
+    try {
+      if (_bottomSyncTimer) clearTimeout(_bottomSyncTimer);
+      _bottomSyncTimer = setTimeout(function () { _bottomSyncTimer = null; syncBottomBarVars(); }, 40);
+    } catch (e) {}
+  }
+  function watchBottomBars() {
+    try {
+      scheduleBottomBarSync();
+      if (window.addEventListener) window.addEventListener('resize', scheduleBottomBarSync);
+      if (typeof document !== 'undefined' && document.fonts && document.fonts.ready && document.fonts.ready.then) {
+        document.fonts.ready.then(scheduleBottomBarSync);
+      }
+      if (typeof ResizeObserver !== 'undefined') {
+        var ro = new ResizeObserver(function () { scheduleBottomBarSync(); });
+        var tabEl = document.querySelector('.tabbar');
+        if (tabEl) ro.observe(tabEl);
+        if ($('adBar')) ro.observe($('adBar'));
+      }
+    } catch (e) {}
+  }
+
+  /* ------------------------------------------------------------------ *
    * 시작
    * ------------------------------------------------------------------ */
 
@@ -12762,6 +12856,9 @@
         }
       } catch (e) {}
     }
+
+    // v2.17.32: 하단 탭 바·긴급 바 높이 동기화(큰 글씨 textZoom 에서도 겹침 0)
+    watchBottomBars();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

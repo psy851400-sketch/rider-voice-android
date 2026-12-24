@@ -1,5 +1,5 @@
 /*!
- * 라이더 보이스 - sw.js (v2.17.31)
+ * 라이더 보이스 - sw.js (v2.17.32)
  * 서비스 워커: HTML·JS·CSS·config.js 는 네트워크 우선(실패 시 캐시) → 항상 최신 버전 즉시 반영.
  * 이미지·아이콘은 캐시 우선, 행안부 API·프록시·Netlify Function 은 네트워크 우선.
  * Supabase 요청은 캐시하지 않고 그대로 네트워크로 보낸다 (실시간 승인 상태·동네 정보방 반영).
@@ -95,14 +95,15 @@
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v60 으로 올림 · SW_APP_VERSION = 'v2.17.26'.
  * v2.17.27: 🛡️ 후면 카메라 47곳 방향·로직 완공 (기하 게이트·25m anchor·45°·25초 기억·정지 10초 리셋·15m 전방검사·쿨다운 제외·41곳 bearingDeg) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js·rear_cameras.json 이 바로 반영되도록 정적 캐시를 v61 로 올림 · SW_APP_VERSION = 'v2.17.27'.
+ * v2.17.32: 🔧 큰 글씨 레이아웃 수리 + 뒤로 가기 훅 — 서버 통신 변경 없음(CSS·app.js 레이아웃/뒤로가기만 변경). 정적 캐시를 v66 으로 올림 · SW_APP_VERSION = 'v2.17.32'.
  * v2.17.31: 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 — 서버 통신 변경 없음(CSS 위치·터치 관통 가드만 변경). 정적 캐시를 v65 로 올림 · SW_APP_VERSION = 'v2.17.31'.
  * v2.17.30: 🎤 긴급 마이크 작은 소리·원거리 발화 보강 — 서버 통신 변경 없음(SpeechRecognition 내장 이벤트·재시도·단계 표시·진단만 변경). 정적 캐시를 v64 로 올림 · SW_APP_VERSION = 'v2.17.30'.
  * v2.17.29: 🛡️ 후면 카메라 역방향 원천 차단(FixA 15m 우회 제거 · FixB 40m 실제 이동방위 veto · FixC 리셋 후 12m 단방향 보류) + 📋 최근 알림 기록(최대 20건 · 카드 안 접힌 details) — 서버 통신 변경 없음. 정적 캐시를 v63 으로 올림 · SW_APP_VERSION = 'v2.17.29'.
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v65';
-var SW_APP_VERSION = 'v2.17.31';
+var CACHE_NAME = 'rider-voice-app-v66';
+var SW_APP_VERSION = 'v2.17.32';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [

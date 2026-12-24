@@ -101,6 +101,38 @@ def main() -> int:
     check(java.lstrip().startswith(f"package {APP_ID};"), "MainActivity package 불일치")
     check("extends BridgeActivity" in java, "BridgeActivity 상속 확인")
 
+    # v2.17.32: 외부 앱(티맵 등) 실행 + 안드로이드 뒤로 가기
+    queries = manifest.findall("queries")
+    check(len(queries) == 1, "Manifest <queries> (Android 11+ 패키지 가시성) 없음")
+    q_pkgs = {p.get(f"{{{ns['android']}}}name") for q in queries for p in q.findall("package")}
+    q_schemes = {d.get(f"{{{ns['android']}}}scheme") for q in queries for d in q.iter("data")}
+    check({"com.skt.tmap.ku", "com.nhn.android.nmap", "net.daum.android.map"} <= q_pkgs,
+          f"<queries> 패키지 누락: {sorted({'com.skt.tmap.ku', 'com.nhn.android.nmap', 'net.daum.android.map'} - q_pkgs)}")
+    need_schemes = {"tmap", "nmap", "kakaomap", "tel", "sms", "mailto", "geo", "intent", "market", "https"}
+    check(need_schemes <= q_schemes, f"<queries> scheme 누락: {sorted(need_schemes - q_schemes)}")
+    notes.append(f"Manifest <queries>: 패키지 {len(q_pkgs)}개 · scheme {len(q_schemes)}개")
+    for needle, msg in [
+        ("new RiderWebViewClient(bridge)", "커스텀 WebViewClient 등록 없음"),
+        ("extends BridgeWebViewClient", "BridgeWebViewClient 확장 없음"),
+        ("super.shouldOverrideUrlLoading(view, request)", "기본 http/https 처리(super) 위임 없음"),
+        ("Intent.parseUri(url, Intent.URI_INTENT_SCHEME)", "intent:// 해석 없음"),
+        ("browser_fallback_url", "intent 브라우저 폴백 없음"),
+        ("market://details?id=", "Play 스토어 폴백 없음"),
+        ("\"tmap\"", "tmap 스킴 처리 없음"), ("\"nmap\"", "nmap 스킴 처리 없음"),
+        ("\"kakaomap\"", "kakaomap 스킴 처리 없음"), ("\"tel\"", "tel: 처리 없음"),
+        ("\"sms\"", "sms: 처리 없음"), ("\"mailto\"", "mailto: 처리 없음"),
+        ("\"geo\"", "geo: 처리 없음"), ("\"market\"", "market: 처리 없음"),
+        ("OnBackPressedCallback", "OnBackPressedCallback 없음"),
+        ("getOnBackPressedDispatcher().addCallback", "뒤로가기 콜백 등록 없음"),
+        ("window.__rvHandleBack", "JS 뒤로가기 훅 호출 없음"),
+        ("moveTaskToBack(true)", "moveTaskToBack(백그라운드) 없음"),
+        ("evaluateJavascript(BACK_JS", "JS 훅 evaluateJavascript 없음"),
+    ]:
+        check(needle in java, f"MainActivity.java: {msg}")
+    # www/app.js 쪽 뒤로가기 훅이 있어야 MainActivity 와 짝이 맞는다
+    app_js_www = (ROOT / "www" / "app.js").read_text(encoding="utf-8")
+    check("window.__rvHandleBack = rvHandleBack;" in app_js_www, "www/app.js 에 뒤로가기 훅(__rvHandleBack) 없음")
+
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
     check(smap.get("app_name") == "라이더 보이스", "app_name")

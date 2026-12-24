@@ -1,10 +1,19 @@
 # 📱 라이더 보이스 안드로이드 APK 프로젝트 (`rider_voice_android`)
 
-라이더 보이스 웹앱(`../rider_voice_app`, v2.17.30)을 **Capacitor 7 껍데기**에 담아 **무료 APK**로 만드는 프로젝트입니다.
+라이더 보이스 웹앱(`../rider_voice_app`, v2.17.32)을 **Capacitor 7 껍데기**에 담아 **무료 APK**로 만드는 프로젝트입니다.
 Play 스토어($25) 없이, GitHub의 **public 저장소 + GitHub Actions(무료)** 에서 APK를 빌드해 Release 링크로 폰에서 바로 받는 구조입니다.
 
-> ⚠️ 이 폴더는 웹앱 원본(`rider_voice_app/`)과 별개다. 원본은 읽기만 하고 절대 수정하지 않는다.
+> ⚠️ 이 폴더는 웹앱 원본(`rider_voice_app/`)과 별개다. 웹앱 수정은 `rider_voice_app/` 에서 하고(테스트 5종 통과) `scripts/copy_web.py` 로 `www/` 에 복사한다.
 > ⚠️ 아직 GitHub에 올리지 않았고, 이 환경(node·java·Android SDK 없음)에서는 실제 빌드를 못 했다. "실기기 검증됨" 아님.
+
+> **v2.17.32 (2026-12-25) — APK 1차 실기기 수리**
+> - `AndroidManifest.xml`: `<queries>` 추가(패키지 `com.skt.tmap.ku`·`com.nhn.android.nmap`·`net.daum.android.map` · scheme `tmap`·`nmap`·`kakaomap`·`tel`·`sms`·`mailto`·`geo`·`intent`·`market`·`https`).
+> - `MainActivity.java`: `BridgeWebViewClient` 를 확장한 `RiderWebViewClient` 를 `bridge.setWebViewClient(...)` 로 등록 —
+>   `intent://`(`Intent.parseUri` → 실행, 실패 시 `browser_fallback_url`/Play 스토어), `tmap://`·`nmap://`·`kakaomap://`·`tel:`·`sms:`·`mailto:`·`geo:`·`market:` 를 외부 앱으로 실행(미설치 시 설치 화면/토스트).
+>   `https://localhost` 앱 페이지·일반 `http/https` 는 `super.shouldOverrideUrlLoading(...)` 로 그대로 Capacitor 에 맡긴다.
+>   Android 뒤로 가기: `getOnBackPressedDispatcher().addCallback(...)` → `webView.evaluateJavascript("window.__rvHandleBack && window.__rvHandleBack()")`
+>   (① 열린 시트·모달 하나 닫기 `closed` → ② 홈이 아닌 탭이면 홈 `home` → ③ 홈이면 `moveTaskToBack(true)`; 700ms 타임아웃 시 `canGoBack()`→`moveTaskToBack`).
+> - `www/` = 웹앱 v2.17.32 (큰 글씨 겹침·잘림 CSS 수리 + `window.__rvHandleBack` + 하단 바 높이 동기화).
 
 ---
 

@@ -1,5 +1,6 @@
 /*!
- * 라이더 음성주소 - extras.js (v2.17.31)
+ * 라이더 음성주소 - extras.js (v2.17.32)
+ *  - v2.17.32 🔧 큰 글씨 레이아웃 수리 + 뒤로 가기 훅 — 계산 로직 변경 없음(버전 표기만 v2.17.32 · mapLinks·tmapApp 그대로)
  *  - v2.17.31 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 — 계산 로직 변경 없음(버전 표기만 v2.17.31 · 후면 카메라·후보 선택 그대로)
  *  - v2.17.30 🎤 긴급 마이크 작은 소리·원거리 발화 보강 — 계산 로직 변경 없음(버전 표기만 v2.17.30 · 후보 선택·내비 문구 제거 그대로)
  *  - v2.17.29 🛡️ 후면 카메라 역방향 원천 차단 + 📋 최근 알림 기록 — FixA: rearCamIsAhead 15m 이내 우회 제거(기하 게이트 항상 적용) · FixB: REAR_TRAVEL_MIN_M=40 · REAR_TRAVEL_MAX_SPEED_MPS=35 · REAR_TRAVEL_MEMORY_MS=20000 · REAR_TRAVEL_MAX_DIFF_DEG=60 실제 이동 방위 veto(nearestRearCamera travelDeg 인자) · FixC: REAR_RESET_HOLD_DIST_M=12 · processRearPosition opts.singleHold(단방향 알림만 보류 · 양방향 유지) · 알림 기록 rearAlertLogEntry/normalizeRearAlertLog/appendRearAlertLog/formatRearAlertLogEntry(REAR_ALERT_LOG_MAX=20) · 카메라 데이터/방향 값 변경 없음 · 정적 캐시 v63

@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.17.31)
+ * 라이더 보이스 - styles.css (v2.17.32)
+ * v2.17.32: 🔧 큰 글씨(Android WebView textZoom 1.3~1.5 · 360~412px) 겹침·잘림 수리 — .brand-sub(기본 지역 줄 + 📱 화면 유지 중·오프라인 배지 · flex-wrap · keep-all)로 헤더 분리 · .home-quick-row grid-template-columns: minmax(0,1fr) + .home-quick 단어 단위 줄바꿈(오른쪽 잘림 0) · .urgent-toggle flex-wrap + .urgent-toggle-text keep-all('때 / 도' 중간 끊김 0) · .rear-toggle keep-all 줄바꿈 · .tabbar height:auto(내용만큼) + JS가 --tabbar-h·--adbar-h·--urgentbar-h 실제 높이로 갱신 · .home-map-bar flex-wrap · .splash 스크롤 허용 · 정적 캐시 v65 → v66 · SW_APP_VERSION = 'v2.17.32'
  * v2.17.31: 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 — `.ad-bar.is-over-splash` 를 하단이 아니라 화면 맨 위(`top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto;`)로 올려 오토바이 그림 영역에만 표시하고 흰 비밀번호 패널·숫자 키패드(1~9·긴급·0·⌫)와 겹침 0px · 위에서 내려오는 등장/위로 올라가는 퇴장(`.ad-bar.is-over-splash` translateY(-110%) → `.is-show` translateY(0)) · `border-bottom: 2px solid #ff9aa2`·아래쪽 그림자·아래 모서리 둥글게 · `body.ad-visible` 여백 규칙보다 우선하도록 `body.ad-visible .ad-bar.is-over-splash` 도 함께 지정 · 잠금 해제 후 일반 화면의 `#adBar.is-urgent` 하단 위치는 그대로 · 정적 캐시 v64 → v65
  * v2.17.30: 🎤 긴급 마이크 작은 소리·원거리 발화 보강 — .urgent-listen-stage(실시간 단계 한 줄: 🎤 마이크 준비 중… → 👂 소리 들림! → 🗣️ 말 알아듣는 중… · is-sound/is-speech/is-quiet 색) 추가 · 나머지 스타일 그대로 · 정적 캐시 v63 → v64
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 — 스타일 변경 없음(버전 표기만 v2.17.28 · 진단 한 줄 .urgent-quick-diag 는 overflow-wrap: anywhere 로 길어진 시도 목록도 줄바꿈) · 정적 캐시 v62
@@ -2791,3 +2792,56 @@ body.ad-visible .ad-bar.is-over-splash {
 .urgent-guide-body ul { margin: 2px 0 0; padding-left: 20px; }
 .urgent-guide-body li { margin: 4px 0; word-break: keep-all; overflow-wrap: anywhere; }
 .urgent-guide-actions { margin-top: 16px; }
+
+/* ───────────────────────── v2.17.32 큰 글씨(Android WebView textZoom 1.3~1.5 · 360~412px) 레이아웃 수리 ───────────────────────── */
+/* 1) 상단 헤더 — 제목(라이더 보이스)과 알림함은 항상 한 줄, 📱 화면 유지 중·오프라인 배지는 '기본 지역' 줄로 내린다 */
+.brand-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 1px; min-width: 0; }
+.brand-sub .status-line { flex: 1 1 auto; min-width: 0; margin: 0; white-space: normal; overflow: visible; text-overflow: clip; word-break: keep-all; overflow-wrap: break-word; line-height: 1.3; }
+.brand-sub .pill { flex: 0 0 auto; min-height: 24px; }
+.topbar { align-items: center; }
+.topbar-actions { flex: 0 0 auto; }
+.brand h1 { white-space: nowrap; }
+
+/* 2) 홈 큰 버튼 2열 — 1fr 은 min-content 때문에 큰 글씨에서 칸이 밀려 오른쪽이 잘린다 → minmax(0,1fr) + 단어 단위 줄바꿈 */
+.home-quick-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.home-quick { min-width: 0; padding: 6px 8px; line-height: 1.15; white-space: normal; word-break: keep-all; overflow-wrap: break-word; }
+.home-quick-text { min-width: 0; }
+.home-map-bar { flex-wrap: wrap; row-gap: 6px; }
+.home-map-btn { flex: 0 0 auto; min-width: max-content; padding: 0 10px; white-space: nowrap; }
+.rear-radius-row { flex-wrap: wrap; row-gap: 6px; }
+.rear-radius-row .seg { flex: 1 1 200px; min-width: 0; }
+.seg-btn { min-width: 0; }
+.seg-4 .seg-btn { padding: 6px 2px; }
+
+/* 3) 긴급·푸시 토글 — '꺼져 있을 때 / 도' 처럼 글자 중간에서 끊기지 않게 keep-all, 상태 배지는 다음 줄로 내려갈 수 있게 wrap */
+.urgent-toggle { flex-wrap: wrap; row-gap: 4px; }
+.urgent-toggle-text { flex: 1 1 140px; min-width: 0; word-break: keep-all; overflow-wrap: break-word; line-height: 1.25; }
+.urgent-toggle-state { margin-left: auto; }
+
+/* 4) 후면 카메라 알림 버튼 — 단어 단위 줄바꿈(글자 잘림 0) + 좌우 여유 */
+.rear-toggle { white-space: normal; word-break: keep-all; overflow-wrap: break-word; line-height: 1.2; padding: 12px 14px; font-size: 19px; }
+
+/* 5) 하단 탭 바 — 높이를 내용에 맞춰 늘리고(app.js 가 --tabbar-h 를 실제 높이로 갱신) 라벨 줄바꿈 허용 */
+.tabbar { height: auto; min-height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); align-items: stretch; }
+.tab-btn { min-height: 56px; padding: 4px 2px; justify-content: center; }
+.tab-btn span { word-break: keep-all; line-height: 1.15; text-align: center; }
+/* 하단 광고·긴급 바도 큰 글씨에서 내용만큼 늘어나게 (JS 가 --adbar-h · --urgentbar-h 를 실제 높이로 갱신) */
+.ad-bar { height: auto; min-height: calc(var(--adbar-h) + env(safe-area-inset-bottom, 0px)); }
+.ad-bar.is-urgent { height: auto; }
+
+/* 6) 시작(잠금) 화면 — 큰 글씨에서 키패드가 화면 밖으로 밀리지 않게 히어로가 먼저 줄고, 그래도 넘치면 스크롤 */
+.splash { overflow-y: auto; }
+.splash-hero { min-height: 110px; }
+
+/* 7) 시작(잠금) 화면 제목·안내도 단어 단위 줄바꿈 · 큰 글씨에서 제목 한 줄 유지 */
+.splash-title { word-break: keep-all; }
+.splash-hint { word-break: keep-all; overflow-wrap: break-word; line-height: 1.25; }
+
+@media (max-width: 430px) {
+  .home-quick { font-size: 15px; }
+  .rear-toggle { font-size: 18px; }
+  .tab-btn { font-size: 12px; }
+  .home-map-btn { font-size: 12px; padding: 0 5px; }
+  .home-map-label { font-size: 12.5px; }
+  .splash-title { font-size: 33px; }
+}
