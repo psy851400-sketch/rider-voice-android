@@ -147,15 +147,45 @@ PY
 fi
 
 if [ -z "$REL_ID" ]; then
-  echo "::error::Release 생성/조회 실패 (HTTP ${code})"
-  head -c 500 rel.json || true
-  exit 1
-fi
-
-curl -sS "${AUTH[@]}" "${REL_API}/${REL_ID}/assets" -o assets.json || true
-for f in dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk"; do
-  name=$(basename "$f")
-  aid=$(python3 - "$name" <<'PY'
+  echo "::warning::REST Release 게시 불가 (HTTP ${code}) — apk-artifact 브랜치 push 로 전환합니다."
+  echo "--- runner env 진단 ---"
+  env | cut -d= -f1 | grep -E '^(ACTIONS|GITHUB|RUNNER)' | sort || true
+  PUBLISHED="branch"
+  TMPB=$(mktemp -d)
+  mkdir -p "$TMPB/dist"
+  cp dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk" "$TMPB/dist/"
+  cp apk-signing-info.txt "$TMPB/" 2>/dev/null || true
+  python3 - "${VERSION}" "${RUN_NUMBER}" <<'PY' > "$TMPB/apk-meta.json"
+import hashlib, json, sys
+v, run = sys.argv[1], sys.argv[2]
+b = open("dist/rider-voice-debug.apk", "rb").read()
+print(json.dumps({"version": v, "run": run, "sha256": hashlib.sha256(b).hexdigest(), "size": len(b)}, ensure_ascii=False))
+PY
+  HDR=$(git config --local --get 'http.https://github.com/.extraheader' || true)
+  if (
+    cd "$TMPB"
+    git init -q -b apk-artifact
+    git config user.name "github-actions[bot]"
+    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+    git add -A
+    git commit -q -m "라이더 보이스 ${VERSION} debug APK (run #${RUN_NUMBER})"
+    if [ -n "$HDR" ]; then
+      git -c "http.https://github.com/.extraheader=${HDR}" push -f "https://github.com/${REPO}.git" HEAD:refs/heads/apk-artifact
+    else
+      git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/apk-artifact
+    fi
+  ); then
+    echo "apk-artifact 브랜치 push 성공"
+  else
+    echo "::error::apk-artifact 브랜치 push 도 실패"
+    exit 1
+  fi
+else
+  PUBLISHED="release"
+  curl -sS "${AUTH[@]}" "${REL_API}/${REL_ID}/assets" -o assets.json || true
+  for f in dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk"; do
+    name=$(basename "$f")
+    aid=$(python3 - "$name" <<'PY'
 import json, sys
 name = sys.argv[1]
 try:
@@ -166,20 +196,21 @@ except Exception:
     pass
 PY
 )
-  if [ -n "$aid" ]; then
-    dc=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE "${AUTH[@]}" "${REL_API}/assets/${aid}")
-    echo "DELETE asset ${name} (${aid}) -> HTTP ${dc}"
-  fi
-  uc=$(curl -sS -o up.json -w '%{http_code}' -X POST "${AUTH[@]}" -H "Content-Type: application/octet-stream" --data-binary @"$f" "${UPLOADS}/repos/${REPO}/releases/${REL_ID}/assets?name=${name}")
-  echo "UPLOAD ${name} -> HTTP ${uc}"
-  if [ "$uc" != "201" ]; then
-    echo "::error::APK 업로드 실패 ${name} (HTTP ${uc})"
-    head -c 500 up.json || true
-    echo
-    exit 1
-  fi
-done
-echo "릴리스 URL: https://github.com/${REPO}/releases/tag/${TAG}"
+    if [ -n "$aid" ]; then
+      dc=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE "${AUTH[@]}" "${REL_API}/assets/${aid}")
+      echo "DELETE asset ${name} (${aid}) -> HTTP ${dc}"
+    fi
+    uc=$(curl -sS -o up.json -w '%{http_code}' -X POST "${AUTH[@]}" -H "Content-Type: application/octet-stream" --data-binary @"$f" "${UPLOADS}/repos/${REPO}/releases/${REL_ID}/assets?name=${name}")
+    echo "UPLOAD ${name} -> HTTP ${uc}"
+    if [ "$uc" != "201" ]; then
+      echo "::error::APK 업로드 실패 ${name} (HTTP ${uc})"
+      head -c 500 up.json || true
+      echo
+      exit 1
+    fi
+  done
+  echo "릴리스 URL: https://github.com/${REPO}/releases/tag/${TAG}"
+fi
 
 echo "== [8/8] Job Summary =="
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
@@ -187,6 +218,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     echo "## 라이더 보이스 ${VERSION} APK 빌드 완료"
     echo ""
     echo "- 서명: ${SIGNED}"
+    echo "- 게시: ${PUBLISHED}"
     echo "- 폰에서 바로 받기: https://github.com/${REPO}/releases/latest/download/rider-voice-debug.apk"
     echo "- Release: https://github.com/${REPO}/releases/tag/${TAG}"
     echo ""
@@ -196,4 +228,8 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   } >> "$GITHUB_STEP_SUMMARY"
 fi
 
-echo "✅ 빌드·Release 완료: ${TAG} (서명: ${SIGNED})"
+if [ "$PUBLISHED" = "release" ]; then
+  echo "✅ 빌드·Release 완료: ${TAG} (서명: ${SIGNED})"
+else
+  echo "✅ 빌드 완료 · APK 를 apk-artifact 브랜치에 올림 (Release 게시는 App 토큰으로 별도 진행 필요)"
+fi
