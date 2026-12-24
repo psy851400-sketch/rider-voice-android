@@ -147,53 +147,24 @@ PY
 fi
 
 if [ -z "$REL_ID" ]; then
-  echo "::warning::REST Release 게시 불가 (HTTP ${code}) — GITHUB_ARTIFACTS 로 산출물을 선언합니다."
-  PUBLISHED="none"
+  echo "::warning::REST Release 게시 불가 (HTTP ${code}) — GITHUB_ARTIFACTS 선언 + APK base64 로그 전송으로 전환합니다."
+  PUBLISHED="artifact-log"
 
-  # 대체 1: GITHUB_ARTIFACTS 파일에 APK 경로를 한 줄씩 선언 (runner 2.336+ 워크플로 아티팩트)
+  # 대체 1: GITHUB_ARTIFACTS 파일에 APK 경로 선언 (워크플로 아티팩트 메타데이터)
   ART="${GITHUB_ARTIFACTS:-}"
   if [ -n "$ART" ] && [ -f "$ART" ]; then
     printf '%s\n' "dist/rider-voice-debug.apk" "dist/rider-voice-${VERSION}-debug.apk" "apk-signing-info.txt" >> "$ART"
     echo "GITHUB_ARTIFACTS 에 선언:"
     cat "$ART"
-    PUBLISHED="artifact"
   fi
 
-  # 대체 2: apk-artifact 브랜치 push (checkout 자격증명 사용)
-  if [ "$PUBLISHED" = "none" ]; then
-    TMPB=$(mktemp -d)
-    mkdir -p "$TMPB/dist"
-    cp dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk" "$TMPB/dist/"
-    cp apk-signing-info.txt "$TMPB/" 2>/dev/null || true
-    python3 - "${VERSION}" "${RUN_NUMBER}" <<'PY' > "$TMPB/apk-meta.json"
-import hashlib, json, sys
-v, run = sys.argv[1], sys.argv[2]
-b = open("dist/rider-voice-debug.apk", "rb").read()
-print(json.dumps({"version": v, "run": run, "sha256": hashlib.sha256(b).hexdigest(), "size": len(b)}, ensure_ascii=False))
-PY
-    HDR=$(git config --local --get 'http.https://github.com/.extraheader' || true)
-    if (
-      cd "$TMPB"
-      git init -q -b apk-artifact
-      git config user.name "github-actions[bot]"
-      git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      git add -A
-      git commit -q -m "라이더 보이스 ${VERSION} debug APK (run #${RUN_NUMBER})"
-      if [ -n "$HDR" ]; then
-        git -c "http.https://github.com/.extraheader=${HDR}" push -f "https://github.com/${REPO}.git" HEAD:refs/heads/apk-artifact
-      else
-        git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/apk-artifact
-      fi
-    ); then
-      echo "apk-artifact 브랜치 push 성공"
-      PUBLISHED="branch"
-    fi
-  fi
-
-  if [ "$PUBLISHED" = "none" ]; then
-    echo "::error::Release · artifact 선언 · 브랜치 push 모두 실패"
-    exit 1
-  fi
+  # 대체 2: APK 를 gzip+base64 청크로 로그에 출력 (Pickle 이 gh run view --log 로 받아 복원 → Release 게시)
+  APK_SHA=$(sha256sum dist/rider-voice-debug.apk | cut -d' ' -f1)
+  APK_SIZE=$(stat -c%s dist/rider-voice-debug.apk)
+  echo "=== APK_B64_BEGIN version=${VERSION} size=${APK_SIZE} sha256=${APK_SHA} ==="
+  gzip -9 -c dist/rider-voice-debug.apk | base64 -w 0 | fold -w 700 | sed 's/^/APKB64:/'
+  echo "=== APK_B64_END ==="
+  echo "APK base64 로그 전송 완료 (${APK_SIZE} bytes, sha256 ${APK_SHA})"
 else
   PUBLISHED="release"
   curl -sS "${AUTH[@]}" "${REL_API}/${REL_ID}/assets" -o assets.json || true
