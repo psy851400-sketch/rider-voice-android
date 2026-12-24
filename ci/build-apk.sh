@@ -116,12 +116,70 @@ cat > release-notes.md <<EOF
 
 주의: 아직 실기기 검증 전이며, 음성 인식·음성 안내·백그라운드 푸시는 다음 단계(네이티브) 작업입니다.
 EOF
-if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
-  gh release upload "$TAG" dist/*.apk -R "$REPO" --clobber
-  gh release edit "$TAG" -R "$REPO" --title "라이더 보이스 ${VERSION} APK" --notes-file release-notes.md --latest
-else
-  gh release create "$TAG" dist/*.apk -R "$REPO" --title "라이더 보이스 ${VERSION} APK" --notes-file release-notes.md --latest
+# gh CLI 가 Actions 토큰으로 401 을 내는 경우가 있어 GitHub REST API(curl) 로 직접 게시한다.
+API="${GITHUB_API_URL:-https://api.github.com}"
+REL_API="${API}/repos/${REPO}/releases"
+UPLOADS="https://uploads.github.com"
+AUTH=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
+echo "GH_TOKEN 길이: ${#GH_TOKEN}"
+
+code=$(curl -sS -o rel.json -w '%{http_code}' "${AUTH[@]}" "${REL_API}/tags/${TAG}" || echo 000)
+echo "GET releases/tags/${TAG} -> HTTP ${code}"
+REL_ID=$(python3 -c "import json;print(json.load(open('rel.json')).get('id',''))" 2>/dev/null || true)
+
+if [ "$code" = "404" ]; then
+  python3 - "${TAG}" "${VERSION}" <<'PY' > rel_payload.json
+import json, sys
+tag, v = sys.argv[1], sys.argv[2]
+print(json.dumps({"tag_name": tag, "name": f"라이더 보이스 {v} APK", "body": open("release-notes.md", encoding="utf-8").read(),
+                  "draft": False, "prerelease": False, "make_latest": "true"}))
+PY
+  code=$(curl -sS -o rel.json -w '%{http_code}' -X POST "${AUTH[@]}" -H "Content-Type: application/json" --data-binary @rel_payload.json "${REL_API}")
+  echo "POST releases -> HTTP ${code}"
+  REL_ID=$(python3 -c "import json;print(json.load(open('rel.json')).get('id',''))" 2>/dev/null || true)
+elif [ "$code" = "200" ] && [ -n "$REL_ID" ]; then
+  python3 - "${VERSION}" <<'PY' > rel_patch.json
+import json, sys
+print(json.dumps({"name": f"라이더 보이스 {sys.argv[1]} APK", "body": open("release-notes.md", encoding="utf-8").read(), "make_latest": "true"}))
+PY
+  pc=$(curl -sS -o rel.json -w '%{http_code}' -X PATCH "${AUTH[@]}" -H "Content-Type: application/json" --data-binary @rel_patch.json "${REL_API}/${REL_ID}")
+  echo "PATCH releases/${REL_ID} -> HTTP ${pc}"
 fi
+
+if [ -z "$REL_ID" ]; then
+  echo "::error::Release 생성/조회 실패 (HTTP ${code})"
+  head -c 500 rel.json || true
+  exit 1
+fi
+
+curl -sS "${AUTH[@]}" "${REL_API}/${REL_ID}/assets" -o assets.json || true
+for f in dist/rider-voice-debug.apk "dist/rider-voice-${VERSION}-debug.apk"; do
+  name=$(basename "$f")
+  aid=$(python3 - "$name" <<'PY'
+import json, sys
+name = sys.argv[1]
+try:
+    for a in json.load(open('assets.json')):
+        if a.get('name') == name:
+            print(a['id']); break
+except Exception:
+    pass
+PY
+)
+  if [ -n "$aid" ]; then
+    dc=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE "${AUTH[@]}" "${REL_API}/assets/${aid}")
+    echo "DELETE asset ${name} (${aid}) -> HTTP ${dc}"
+  fi
+  uc=$(curl -sS -o up.json -w '%{http_code}' -X POST "${AUTH[@]}" -H "Content-Type: application/octet-stream" --data-binary @"$f" "${UPLOADS}/repos/${REPO}/releases/${REL_ID}/assets?name=${name}")
+  echo "UPLOAD ${name} -> HTTP ${uc}"
+  if [ "$uc" != "201" ]; then
+    echo "::error::APK 업로드 실패 ${name} (HTTP ${uc})"
+    head -c 500 up.json || true
+    echo
+    exit 1
+  fi
+done
+echo "릴리스 URL: https://github.com/${REPO}/releases/tag/${TAG}"
 
 echo "== [8/8] Job Summary =="
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

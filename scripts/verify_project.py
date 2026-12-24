@@ -151,9 +151,9 @@ def main() -> int:
         for needle, msg in [
             ("gradlew", "gradlew 호출 없음"), ("assembleDebug", "assembleDebug 없음"),
             ("gradle-wrapper.jar", "wrapper.jar 복원 없음"), ("sha256sum -c", "wrapper.jar 체크섬 확인 없음"),
-            ("apksigner", "apksigner 지문 확인 없음"), ("gh release create", "Release 생성 없음"),
+            ("apksigner", "apksigner 지문 확인 없음"), ("/releases", "Release 게시 없음"),
             ("rider-voice-debug.apk", "고정 파일명 APK 없음"), ("ANDROID_KEYSTORE_BASE64", "고정 서명키 처리 없음"),
-            ("base64 -d", "keystore 복원 없음"), ("--latest", "Release --latest 없음"),
+            ("base64 -d", "keystore 복원 없음"), ("make_latest", "Release latest 지정 없음"),
             ("GITHUB_STEP_SUMMARY", "Job Summary 없음"),
         ]:
             check(needle in bs, f"ci/build-apk.sh: {msg}")
