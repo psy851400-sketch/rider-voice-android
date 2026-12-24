@@ -25,5 +25,5 @@ jobs:
           java-version: "21"
       - uses: android-actions/setup-android@v4
         with:
-          packages: "platform-tools\nplatforms;android-35\nbuild-tools;35.0.0"
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - run: bash ci/build-apk.sh
