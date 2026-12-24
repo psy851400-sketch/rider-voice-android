@@ -81,7 +81,7 @@ cp "$OUT" dist/rider-voice-debug.apk
 cp "$OUT" "dist/rider-voice-${VERSION}-debug.apk"
 sha256sum dist/rider-voice-debug.apk
 
-APKSIGNER="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/build-tools/35.0.0/apksigner"
+APKSIGNER="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}/build-tools/35.0.0/apksigner"
 if [ -x "$APKSIGNER" ]; then
   "$APKSIGNER" verify --print-certs "$OUT" | tee apk-signing-info.txt
 else
