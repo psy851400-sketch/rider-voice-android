@@ -75,6 +75,20 @@ rider_voice_android/
 > `ci/build-apk.sh` 가 자동으로 고정 서명 키로 서명한다(지금은 Secrets 가 없어 Gradle 기본 debug 키로 서명).
 > 아래 §3 의 `gh repo create … --push` 순서는 참고용이며, 현재는 위 구조로 동작한다.
 
+> **2026-12-25 첫 빌드 성공 · Release 게시 방식 (꼭 읽기)**
+> - Actions 러너의 `GITHUB_TOKEN` 은 GitHub API 에 **401 Bad credentials**, `git push` 도 인증 실패라
+>   러너 안에서 `gh release create` / REST / push 가 모두 안 된다(확인함).
+> - 그래서 `ci/build-apk.sh` 는 Release 가 401 이면 ① `GITHUB_ARTIFACTS` 파일에 APK 경로를 선언하고
+>   ② APK 를 gzip+base64 청크(`APKB64:` 줄, `APK_B64_BEGIN/END` 사이)로 **로그에 출력**한다. (`GITHUB_ARTIFACTS`
+>   선언은 메타데이터만 남고 다운로드용 아티팩트 API 에는 안 나타남 — 확인함.)
+> - **Release 게시는 Pickle(App 토큰, contents:write)이 한다:** `python3 ci/publish-from-log.py <run_id>`
+>   → `gh run view <run_id> --log` 에서 APK 복원(sha256·크기 검증) → 릴리스 `v<버전>` 생성/PATCH → `gh release upload --clobber`.
+> - 새 버전 빌드 후: **Actions 초록불 확인 → `python3 ci/publish-from-log.py <run_id>` 한 번** →
+>   `https://github.com/psy851400-sketch/rider-voice-android/releases/latest/download/rider-voice-debug.apk` 갱신.
+> - 첫 결과: run `51641472837`(run #9 · 1m34s · success) → `v2.17.31` · `rider-voice-debug.apk` 5,372,671 bytes ·
+>   SHA-256 `0da4fd…5881` · 서명 Android Debug(`CN=Android Debug`, 인증서 SHA-256 `21760c…71d1`, **임시 debug 키** — 매 실행마다 키가 달라짐).
+>   고정 서명키용으로 생성해 둔 키는 `/workspace/.rider_voice_android_signing/ridervoice-release-20261225_015934.p12`(저장소 밖 백업)에 있으나 Secrets 권한이 없어 아직 등록하지 못했다.
+
 
 GitHub 연결이 아직 안 되어 있다. 연결된 뒤(메인 에이전트가 `gh` 로) 아래 순서대로 하면 첫 APK 가 나온다.
 
