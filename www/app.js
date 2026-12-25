@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.23.0)
+ * 라이더 보이스 - app.js (v2.24.0)
+ * v2.24.0: 🗺️ 오늘 동선 「⛶ 크게 보기」 지도가 화면 가득 — ① 원인: setTrackFullscreen 이 is-track-full 을 시트 카드(#trackSheet > .sheet.track-sheet)가 아니라 바깥 백드롭 #trackSheet 에 붙여 CSS 가 하나도 적용되지 않았고, 캔버스 높이도 자기 비율 높이(wrap.clientHeight)를 읽어 제자리걸음이었다 → 카드에 클래스 · CSS 크게 보기 = fixed inset 0 · height 100dvh · flex 세로 · 지도(.track-canvas-wrap) flex:1 1 0 → 화면 높이의 73~82% 차지 · 제목·날짜·지도 버튼 한 줄(.track-top) · 가로 회전(max-height 480px)에선 제목·날짜 숨김 ② 재생·통계(#trackLower)는 크게 보기에서 #trackLowerToggle(▾ 재생·통계 펼치기 / ▴ 재생·통계 접기 · is-track-lower-open)로 접고 펼침 — 기본 접힘 ③ 캔버스 픽셀 = CSS 상자(clientWidth×clientHeight) × devicePixelRatio(상한 3) · 그리기·제스처·타일 계산은 논리 CSS px(W,H) + ctx.setTransform(dpr) → 흐릿함 수리 · resize/orientationchange 마다 sizeTrackCanvas + 다시 그리기(onTrackViewportResize) ④ 점 0개여도 크게 보기 지도 상자는 화면 가득 + “아직 기록된 동선이 없어요” 표시 ⑤ 일반 화면 여백 약간 축소(.track-sheet 좌우 12px · 지도 바/크게 보기 버튼 6px · 재생 박스 8px)  · ⑥ 🏍️ 심부름 수락 라이더 이름·전화(요청자 화면에만): 설정 🏍️ 내 이름·전화 카드(#riderInfoCard · setRiderName · setRiderPhone · saveRiderInfoBtn) · 수락 확인 상자 #errandRiderNameInput/#errandRiderPhoneInput 에 저장값 미리 채움 · 없을 때만 한 번 묻고 저장(riderNameClean/riderPhoneClean) · accept_errand_request(p_rider_name · p_rider_phone) · 요청자 본인 카드에만 “🏍️ 수락한 라이더: 이름 · 전화”(get_my_errand_contact · requester_token 일치) · 공개 목록 list_errand_requests · parseErrandRequests 는 rider_name/rider_phone 비노출 · ⑦ 🔐 관리자 화면(설정 맨 아래 · #adminSheet · 서버 RPC admin_list_errand_requests · 42501 · 읽기 전용 · 상태 필터 · 요청자/라이더 이름·전화·전화 걸기·시각 · 비밀번호는 메모리에만 · 닫으면 잠금) · ⑧ DB migration_v2240_errand_rider_name.sql· 정적 캐시 v76 · SW_APP_VERSION = 'v2.24.0'
  * v2.23.0: 📍 양방향 후면 카메라 도로 위 판정 — 양방향 카메라 7곳에 도로 축 방위각 axisDeg 신설(OSM 도로 접선 ±35m · bearingDeg 는 null 유지) · 양방향 후보도 카메라 축에서 횡거리 lateral = d×sin(bearingDiffDeg(라이더→카메라, axisDeg)) > REAR_LATERAL_MAX_M(25m) 이면 제외 · 진행 방향을 알면 도로 축 mod 180° 와의 최소 각도가 REAR_BIDIR_HEADING_MAX_DIFF_DEG(60°) 초과면(교차·측면 도로) 제외 · 앞·뒤 양쪽 허용 유지 · axisDeg 없는 양방향은 기존처럼 반경만(폴백) · gw-133 온의사거리 좌표를 2026-12-26 00:34:42~44 기둥 앞 정차 실측 37.8648951,127.7207306 으로 재교정(구 37.8647104,127.720556 에서 25.6m · 단속축 앞쪽 +25.5m · 횡 2.4m) · 단방향 로직 변경 없음 · 정적 캐시 v75
  * v2.22.0: 📍 행촌삼거리(gw-137) 후면 단속카메라 좌표 교정 — 2026-12-25 22:24:09 사장님 현장 폰 GPS 실측 37.8614256,127.7280139 로 바로잡음(표준데이터 J5202 원본 37.8619092,127.7266396 은 교차로 중심 24.2m · 실제 카메라보다 퇴계사거리 쪽으로 132.1m 치우쳐 있었음) · 정적 캐시 v74 · SW_APP_VERSION = 'v2.22.0'
  * v2.21.0: 🔧 온의사거리(gw-133) 우회전 합류 오알림 수리 — ① 후면 카메라 데이터 gw-133 좌표를 강원경찰청 원문 지번(온의동 169-10 · 교차로 남서 64.9m) 기준으로 바로잡음(표준데이터 J4168 좌표는 북동쪽 우묵길 부근 115m 오차) ② extras.js 합류(뒤에서 진입) 차단 게이트(REAR_MERGE_BLOCK_DIST_M = 0 · rearAlongAxisM ≥ 0 이면 차단) — 교차로 옆길에서 우회전해 합류한 라이더는 카메라 하류(남서 65m 뒤)라 알림 0 · 정방향(터미널→KBS) 알림은 그대로 ③ Android RearCameraMonitor.java 같은 게이트·같은 상수 ④ 정적 캐시 v73 · SW_APP_VERSION = 'v2.21.0'
@@ -309,7 +310,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.23.0';
+  var APP_VERSION = 'v2.24.0';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -353,6 +354,8 @@
 
   var DEFAULT_SETTINGS = {
     city: P.DEFAULT_CITY,
+    myName: '',    // v2.24.0 🏍️ 심부름 수락 때 요청자 화면에만 보이는 내 이름
+    myPhone: '',   // v2.24.0 🏍️ 심부름 수락 때 요청자 화면에만 보이는 내 전화번호
     confmKey: '',
     proxyUrl: '',
     autoSpeak: true,
@@ -728,6 +731,12 @@
     errandSeenInit: false,      // 첫 목록은 조용히 기준으로만 저장
     errandMine: null,
     errandRiderPhoneEl: null,   // v2.19.0 수락 1회 확인 상자의 선택 라이더 연락처 입력칸(동적 생성)
+    errandRiderNameEl: null,    // v2.24.0 수락 1회 확인 상자의 라이더 이름 입력칸(동적 생성)
+    adminSecret: '',            // v2.24.0 🔐 관리자 비밀번호 — 메모리에만 둔다(localStorage 저장 안 함)
+    adminUnlocked: false,
+    adminBusy: false,
+    adminRows: [],
+    adminFilter: 'all',         // all | open | accepted | done | cancelled
     errandVoiceListening: false,
     errandRec: null,
     errandGotFinal: false,
@@ -9514,6 +9523,7 @@
     updatePushUI();
     renderRearSource();
     renderPinSettings();
+    updateRiderInfoUI();   // v2.24.0 🏍️ 내 이름·전화 입력칸·상태
   }
 
   function renderPinSettings() {
@@ -9548,6 +9558,53 @@
     syncRegionScopeAfterCityChange();   // v2.17.15: 서비스워커 지역 범위 + 켜 둔 푸시 구독 region 갱신
     updateCityChipsUI();                // v2.18.1: 저장된 지역 칩 강조
     toast('기본 지역을 저장했어요: ' + v);
+  }
+
+  /* ───────────────────────── v2.24.0 🏍️ 내 이름·전화 (심부름 수락 때 요청자 화면에만 보임) ─────────────────────────
+   *  사장님 지시: "앱에 자기 번호를 저장해서 수락할 때 자동으로 그 전화번호가 뜨게 … 누가 어떤 사람이 그 수락을 했는지는
+   *  알아야 될 거 아니야." + "사용자 이름하고 핸드폰 번호, 이렇게 뜨게." + "그 대신 요청자 화면에만 떠야 돼."
+   *  · 설정(#setRiderName · #setRiderPhone · #saveRiderInfoBtn)에 한 번 저장 → 수락 확인 상자에 자동으로 채워진다.
+   *  · 저장값이 없을 때만 수락 확인 상자에서 한 번 묻고, 그때 적은 이름·번호를 저장해 다음부터 자동으로 채운다.
+   *  · 서버에는 accept_errand_request(p_rider_name · p_rider_phone)로만 보내고, 공개 목록에는 절대 안 보인다.
+   */
+  function riderNameClean(raw) {
+    var s = String(raw == null ? '' : raw).replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
+    return s.length > 30 ? s.slice(0, 30) : s;
+  }
+
+  function riderPhoneClean(raw) {
+    var s = String(raw == null ? '' : raw).trim();
+    var digits = s.replace(/[^0-9]/g, '');
+    if (digits.length < 9 || digits.length > 15) return '';
+    return X.formatPhone(digits);
+  }
+
+  function myRiderName() { return riderNameClean((state.settings && state.settings.myName) || ''); }
+  function myRiderPhone() { return riderPhoneClean((state.settings && state.settings.myPhone) || ''); }
+
+  function updateRiderInfoUI() {
+    var nm = $('setRiderName'), ph = $('setRiderPhone'), st = $('riderInfoStatus');
+    var name = myRiderName(), phone = myRiderPhone();
+    if (nm) nm.value = name;
+    if (ph) ph.value = phone;
+    if (st) {
+      if (name || phone) st.textContent = '저장됨: ' + (name || '(이름 없음)') + (phone ? ' · ' + phone : '') + ' — 심부름 수락 때 요청자 화면에만 자동으로 보여요.';
+      else st.textContent = '아직 저장된 내 정보가 없어요. 수락할 때 한 번 적으면 여기에 저장돼요.';
+    }
+  }
+
+  function saveRiderInfoSetting() {
+    var nmIn = $('setRiderName'), phIn = $('setRiderPhone');
+    var name = riderNameClean(nmIn ? nmIn.value : '');
+    var rawPhone = phIn ? String(phIn.value || '').trim() : '';
+    var phone = rawPhone ? riderPhoneClean(rawPhone) : '';
+    if (rawPhone && !phone) { toast('전화번호를 다시 확인해 주세요 (예: 010-1234-5678)'); return false; }
+    state.settings.myName = name;
+    state.settings.myPhone = phone;
+    saveSettings();
+    updateRiderInfoUI();
+    toast((name || phone) ? '내 이름·전화번호를 저장했어요' : '내 이름·전화번호를 비웠어요');
+    return true;
   }
 
   /* ───────────────────────── v2.18.1: 설정 기본 지역 원탭 버튼 · 📍 내 위치로 자동 맞추기 ─────────────────────────
@@ -11928,6 +11985,7 @@
   var trackRedrawQueued = false;
   var trackPlaySpeed = 1;
   var trackFullscreen = false;
+  var trackCanvasDpr = 1;   // v2.24.0: 캔버스 픽셀에 반영한 devicePixelRatio (1 = CSS px 그대로 · 모바일 dpr 2~3 → 선명)
   var TRACK_CANVAS_W = 640, TRACK_CANVAS_H = 440;
   var TRACK_DOUBLE_TAP_MS = 320;
   var TRACK_DOUBLE_TAP_DIST = 32;
@@ -11940,6 +11998,102 @@
   function resetTrackView() {
     trackZoomOverride = null;
     trackPan = { x: 0, y: 0 };
+  }
+
+  /* ── v2.24.0 🗺️ 지도 캔버스 크기 — CSS 표시 크기 × devicePixelRatio ──
+     · 예전(setTrackFullscreen)에는 wrap.clientHeight(캔버스 자기 비율에서 나온 높이)를 그대로 읽어
+       크게 보기를 켜도 캔버스가 640:440 작은 상자에 머물렀고, 픽셀도 CSS px 그대로라 흐릿했다.
+     · 이제 CSS 가 크게 보기에서 지도 상자의 높이(100dvh − 머리·아래 버튼)를 정하고,
+       여기서는 layout(clientWidth × clientHeight)을 읽어 devicePixelRatio 를 곱한 픽셀을 잡는다.
+       그리기는 CSS 논리 픽셀 좌표(W,H) + ctx.setTransform(dpr) 으로 해서 선·글씨 크기는 그대로. */
+  function trackDevicePixelRatio() {
+    var d = 1;
+    try { d = Number(typeof window !== 'undefined' && window.devicePixelRatio) || 1; } catch (e) { d = 1; }
+    if (!isFinite(d) || d < 1) d = 1;
+    if (d > 3) d = 3;   // 메모리 보호 상한
+    return d;
+  }
+
+  /** 캔버스의 논리(CSS px) 크기 — 그리기·제스처·타일 계산이 모두 이 W,H 를 쓴다. */
+  function trackCanvasSize() {
+    var cv = $('trackCanvas');
+    var dpr = trackCanvasDpr || 1;
+    if (!cv) return { W: TRACK_CANVAS_W, H: TRACK_CANVAS_H, dpr: dpr };
+    var pw = Number(cv.width), ph = Number(cv.height);
+    var W = (pw > 0) ? pw / dpr : TRACK_CANVAS_W;
+    var H = (ph > 0) ? ph / dpr : TRACK_CANVAS_H;
+    return { W: W, H: H, dpr: dpr };
+  }
+
+  /** 레이아웃에서 보이는 캔버스 상자(CSS px)를 재서 캔버스 픽셀(width/height 속성)을 맞춘다.
+      @returns 바뀐 경우 true */
+  function sizeTrackCanvas(force) {
+    var cv = $('trackCanvas');
+    if (!cv) return false;
+    var wrap = cv.parentNode;
+    var dpr = trackDevicePixelRatio();
+    var cw = wrap ? Number(wrap.clientWidth) : 0;
+    var ch = wrap ? Number(wrap.clientHeight) : 0;
+    var W = 0, H = 0;
+    if (cw > 0) {
+      W = cw;
+      if (trackFullscreen && ch > 0) H = ch;                                         // 크게 보기: 상자 전체
+      else H = Math.max(1, Math.round(W * TRACK_CANVAS_H / TRACK_CANVAS_W));           // 일반: 640:440 비율(CSS aspect-ratio 와 일치)
+    } else {
+      W = TRACK_CANVAS_W; H = TRACK_CANVAS_H;   // 레이아웃을 잴 수 없을 때(가짜 DOM 테스트 등)
+    }
+    var pw = Math.max(1, Math.round(W * dpr));
+    var ph = Math.max(1, Math.round(H * dpr));
+    var changed = Number(cv.width) !== pw || Number(cv.height) !== ph || trackCanvasDpr !== dpr;
+    if (changed || force) {
+      cv.width = pw;
+      cv.height = ph;
+      trackCanvasDpr = dpr;
+    }
+    return changed;
+  }
+
+  /** 크게 보기에서 지도를 덮는 시트 카드는 `#trackSheet > .sheet.track-sheet` 다.
+      (예전 코드는 바깥 백드롭 #trackSheet 에 is-track-full 을 붙여 CSS 가 하나도 적용되지 않았다 — v2.24.0 수리) */
+  function trackSheetCardEl() {
+    var sh = $('trackSheet');
+    if (!sh) return null;
+    if (sh.classList && sh.classList.contains('track-sheet')) return sh;
+    if (typeof document !== 'undefined' && document.querySelectorAll) {
+      var cards = document.querySelectorAll('#trackSheet .track-sheet');
+      if (cards && cards.length) return cards[0];
+    }
+    return sh;
+  }
+
+  function setTrackLowerOpen(open) {
+    var card = trackSheetCardEl();
+    var want = !!open;
+    var tg = $('trackLowerToggle');
+    if (card && card.classList) card.classList.toggle('is-track-lower-open', want && trackFullscreen);
+    if (tg) {
+      tg.setAttribute('aria-expanded', (want && trackFullscreen) ? 'true' : 'false');
+      tg.textContent = (want && trackFullscreen) ? '▴ 재생·통계 접기' : '▾ 재생·통계 펼치기';
+    }
+    sizeTrackCanvas(false);
+    var pts = trackTodayPoints();
+    if (pts.length) drawTrackCanvas(pts, state.trackPlayIndex >= 0 ? state.trackPlayIndex : undefined);
+  }
+
+  function toggleTrackLower() {
+    var card = trackSheetCardEl();
+    var nowOpen = !!(card && card.classList && card.classList.contains('is-track-lower-open'));
+    setTrackLowerOpen(!nowOpen);
+  }
+
+  /** 화면 회전·창 크기 변경·큰 글씨 변경 때 캔버스를 다시 잡고 타일·경로를 다시 그린다. */
+  function onTrackViewportResize() {
+    var sh = $('trackSheet');
+    if (!sh || sh.hidden) return;
+    var changed = sizeTrackCanvas(false);
+    if (!changed) return;
+    var pts = trackTodayPoints();
+    if (pts.length || trackFullscreen) drawTrackCanvas(pts, state.trackPlayIndex >= 0 ? state.trackPlayIndex : undefined);
   }
 
   function clearFailedTrackTiles() {
@@ -11982,7 +12136,8 @@
   function trackTileIsNeeded(key, z) {
     var cv = $('trackCanvas');
     if (!cv) return false;
-    var W = Number(cv.width) || TRACK_CANVAS_W, H = Number(cv.height) || TRACK_CANVAS_H;
+    var tsz = trackCanvasSize();
+    var W = tsz.W, H = tsz.H;
     var pts = trackTodayPoints();
     if (!pts.length) return false;
     var view = computeTrackView(pts, W, H);
@@ -12153,7 +12308,9 @@
     var ctx = null;
     try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; }
     if (!ctx || typeof ctx.beginPath !== 'function') return;   // 테스트 가짜 DOM 등 캔버스 미지원
-    var W = Number(cv.width) || TRACK_CANVAS_W, H = Number(cv.height) || TRACK_CANVAS_H;
+    var sz = trackCanvasSize();   // v2.24.0: 논리(CSS px) 크기 — 픽셀은 devicePixelRatio 만큼 더 높다
+    var W = sz.W, H = sz.H;
+    if (typeof ctx.setTransform === 'function') { try { ctx.setTransform(sz.dpr, 0, 0, sz.dpr, 0, 0); } catch (e) {} }
     var pts = Array.isArray(points) ? points : [];
     // 바탕: 밝은 흰색 + 옅은 격자 (지도 타일이 안 받아질 때의 폴백 배경)
     ctx.fillStyle = '#ffffff';
@@ -12229,7 +12386,8 @@
   /** v2.20.0: 화면의 (anchorX, anchorY) 지점을 고정한 채 newZoom 으로 확대/축소한다. anchor 가 없으면 화면 중심 유지. */
   function applyTrackZoomAt(newZoom, anchorX, anchorY) {
     var cv = $('trackCanvas');
-    var W = cv ? (Number(cv.width) || TRACK_CANVAS_W) : TRACK_CANVAS_W, H = cv ? (Number(cv.height) || TRACK_CANVAS_H) : TRACK_CANVAS_H;
+    var sz = trackCanvasSize();
+    var W = sz.W, H = sz.H;
     var pts = trackTodayPoints();
     if (!pts.length) return false;
     var curView = (trackView && trackView.zoom) ? trackView : computeTrackView(pts, W, H);
@@ -12254,7 +12412,8 @@
 
   function zoomTrackBy(delta) {
     var cv = $('trackCanvas');
-    var W = cv ? (Number(cv.width) || TRACK_CANVAS_W) : TRACK_CANVAS_W, H = cv ? (Number(cv.height) || TRACK_CANVAS_H) : TRACK_CANVAS_H;
+    var sz = trackCanvasSize();
+    var W = sz.W, H = sz.H;
     var pts = trackTodayPoints();
     if (!pts.length) return;
     var cur = (trackView && trackView.zoom) ? trackView.zoom : X.trackAutoZoom(pts, W, H);
@@ -12266,7 +12425,8 @@
     var pts = trackTodayPoints();
     if (!pts.length) return;
     var cv = $('trackCanvas');
-    var W = cv ? (Number(cv.width) || TRACK_CANVAS_W) : TRACK_CANVAS_W, H = cv ? (Number(cv.height) || TRACK_CANVAS_H) : TRACK_CANVAS_H;
+    var sz = trackCanvasSize();
+    var W = sz.W, H = sz.H;
     var view = computeTrackView(pts, W, H);
     var world = trackWorldSize(view.zoom);
     var nx = view.cx + (Number(dx) || 0), ny = view.cy + (Number(dy) || 0);
@@ -12285,28 +12445,28 @@
   }
 
   function setTrackFullscreen(on) {
-    var sh = $('trackSheet');
+    var card = trackSheetCardEl();
     var cv = $('trackCanvas');
     var want = !!on;
     trackFullscreen = want;
-    if (sh && sh.classList) sh.classList.toggle('is-track-full', want);
+    if (card && card.classList) {
+      card.classList.toggle('is-track-full', want);
+      if (!want) card.classList.remove('is-track-lower-open');   // 나올 때는 재생·통계 접힘으로 되돌림
+    }
     var b = $('trackFullBtn');
     if (b) { b.textContent = want ? '⤢ 원래대로' : '⛶ 크게 보기'; b.setAttribute('aria-pressed', want ? 'true' : 'false'); }
-    if (cv) {
-      try {
-        var wrap = cv.parentNode;
-        var w = (want && wrap && Number(wrap.clientWidth) > 0) ? Math.round(Number(wrap.clientWidth)) : TRACK_CANVAS_W;
-        var h = TRACK_CANVAS_H;
-        if (want) {
-          if (wrap && Number(wrap.clientHeight) > 0) h = Math.round(Number(wrap.clientHeight));
-          else if (typeof window !== 'undefined' && Number(window.innerHeight) > 0) h = Math.max(240, Math.round(Number(window.innerHeight) - 200));
-        }
-        cv.width = w; cv.height = h;
-      } catch (e) {}
+    var tg = $('trackLowerToggle');
+    if (tg) {
+      tg.hidden = !want;
+      tg.setAttribute('aria-expanded', 'false');
+      tg.textContent = '▾ 재생·통계 펼치기';
     }
     if (want) { trackPan = { x: 0, y: 0 }; } else { resetTrackView(); }
+    sizeTrackCanvas(true);   // v2.24.0: 바뀐 레이아웃에서 캔버스 픽셀을 다시 잡는다(전에는 자기 높이를 읽어 제자리걸음)
     var pts = trackTodayPoints();
-    if (pts.length) drawTrackCanvas(pts, state.trackPlayIndex >= 0 ? state.trackPlayIndex : undefined);
+    if (cv) cv.hidden = pts.length === 0 && !want;   // 크게 보기에선 점 0개여도 안내 그림을 화면 가득 보여 준다
+    if ($('trackEmpty')) $('trackEmpty').hidden = pts.length > 0 || want;
+    if (pts.length || want) drawTrackCanvas(pts, state.trackPlayIndex >= 0 ? state.trackPlayIndex : undefined);
   }
 
   function toggleTrackFullscreen() { setTrackFullscreen(!trackFullscreen); }
@@ -12589,8 +12749,9 @@
     if ($('trackDistance')) $('trackDistance').textContent = formatTrackDistance(st.distanceM);
     if ($('trackDuration')) $('trackDuration').textContent = X.formatTrackDuration(st.durationMs);
     if ($('trackDeliveries')) $('trackDeliveries').textContent = summary.count + '건';
-    if ($('trackEmpty')) $('trackEmpty').hidden = pts.length > 0;
-    if ($('trackCanvas')) $('trackCanvas').hidden = pts.length === 0;
+    if ($('trackEmpty')) $('trackEmpty').hidden = pts.length > 0 || trackFullscreen;
+    if ($('trackCanvas')) $('trackCanvas').hidden = pts.length === 0 && !trackFullscreen;
+    sizeTrackCanvas(false);   // v2.24.0: 열려 있는 시트의 실제 폭으로 캔버스 픽셀(× devicePixelRatio)을 맞춘다
     if ($('trackPlayBtn')) $('trackPlayBtn').disabled = pts.length < 2;
     if ($('trackSaveImgBtn')) $('trackSaveImgBtn').disabled = pts.length === 0;
     if ($('trackClearBtn')) $('trackClearBtn').disabled = pts.length === 0;
@@ -12731,6 +12892,12 @@
     if ($('trackZoomOut')) $('trackZoomOut').addEventListener('click', function () { zoomTrackBy(-1); });
     if ($('trackZoomFit')) $('trackZoomFit').addEventListener('click', fitTrackZoom);
     if ($('trackFullBtn')) $('trackFullBtn').addEventListener('click', toggleTrackFullscreen);
+    if ($('trackLowerToggle')) $('trackLowerToggle').addEventListener('click', toggleTrackLower);
+    // v2.24.0: 화면 회전·창 크기 변경 → 지도 캔버스 크기 다시 잡고 타일·경로 다시 그리기
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', onTrackViewportResize);
+      window.addEventListener('orientationchange', onTrackViewportResize);
+    }
     if ($('trackSpeedSeg')) $('trackSpeedSeg').addEventListener('click', function (ev) {
       var t = ev.target;
       while (t && t !== this && (!t.classList || !t.classList.contains('seg-btn'))) t = t.parentNode;
@@ -13024,6 +13191,42 @@
     if ($('errandVoiceBtn')) $('errandVoiceBtn').addEventListener('click', startErrandVoice);
     if ($('errandPostForm')) $('errandPostForm').addEventListener('submit', submitErrandRequest);
     if ($('errandList')) $('errandList').addEventListener('click', onErrandListClick);
+    // v2.24.0 🔐 관리자 화면 — 설정 맨 아래 열기 · 비밀번호 확인 · 상태 필터 · 새로고침 · 잠금 · 닫기
+    if ($('adminOpenBtn')) $('adminOpenBtn').addEventListener('click', adminOpenSheet);
+    if ($('adminCloseBtn')) $('adminCloseBtn').addEventListener('click', adminCloseSheet);
+    if ($('adminSheet')) $('adminSheet').addEventListener('click', function (ev) { if (ev.target === this) adminCloseSheet(); });
+    if ($('adminPwBtn')) $('adminPwBtn').addEventListener('click', adminUnlock);
+    if ($('adminPwInput')) $('adminPwInput').addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.keyCode !== 13)) return;
+      if (ev.preventDefault) ev.preventDefault();
+      adminUnlock();
+    });
+    if ($('adminRefreshBtn')) $('adminRefreshBtn').addEventListener('click', adminRefresh);
+    if ($('adminLockBtn')) $('adminLockBtn').addEventListener('click', adminLockPanel);
+    if ($('adminFilter')) {
+      $('adminFilter').addEventListener('click', function (ev) {
+        var t = ev.target;
+        while (t && t !== this && (!t.getAttribute || t.getAttribute('data-afilter') === null)) t = t.parentNode;
+        if (!t || t === this) return;
+        var f = t.getAttribute('data-afilter') || 'all';
+        state.adminFilter = ['all', 'open', 'accepted', 'done', 'cancelled'].indexOf(f) >= 0 ? f : 'all';
+        adminRenderList();
+      });
+    }
+    // v2.24.0 🏍️ 내 이름·전화 저장 (설정)
+    if ($('saveRiderInfoBtn')) $('saveRiderInfoBtn').addEventListener('click', saveRiderInfoSetting);
+    if ($('setRiderName')) $('setRiderName').addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.keyCode !== 13)) return;
+      if (ev.preventDefault) ev.preventDefault();
+      saveRiderInfoSetting();
+      if (typeof this.blur === 'function') { try { this.blur(); } catch (e) {} }
+    });
+    if ($('setRiderPhone')) $('setRiderPhone').addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.keyCode !== 13)) return;
+      if (ev.preventDefault) ev.preventDefault();
+      saveRiderInfoSetting();
+      if (typeof this.blur === 'function') { try { this.blur(); } catch (e) {} }
+    });
     // v2.16.5 🔔 알림함 — 채팅방 🔔 · 닫기 · 필터(전체/긴급/공지) · 전체 비우기
     // v2.19.1: 헤더 원형 🔔(#inboxBtn)은 알림 받기/끄기 전원 스위치 (한 번 탭 = 토글 · 길게 누르기 600ms = 🔔 알림함)
     bindInboxSwitchButton();
@@ -14272,14 +14475,21 @@
       if (prec.phone) pbox.appendChild(errandEl('p', 'errand-contact', '📞 내 연락처: ' + prec.phone));
       if (prec.pickup_detail) pbox.appendChild(errandEl('p', 'errand-detail-line', '📍 출발: ' + prec.pickup_detail));
       if (prec.dropoff_detail) pbox.appendChild(errandEl('p', 'errand-detail-line', '📍 도착: ' + prec.dropoff_detail));
-      if (e.status === 'accepted' && prec.rider_phone) {
-        pbox.appendChild(errandEl('p', 'errand-contact', '🏍️ 라이더 연락처: ' + prec.rider_phone));
-        var ract = errandEl('div', 'errand-actions');
-        ract.appendChild(errandAnchor('📞 라이더에게 전화', 'tel:' + errandPhoneDigits(prec.rider_phone), 'errand-action-btn is-call', '', e.id));
-        ract.appendChild(errandAnchor('💬 문자', 'sms:' + errandPhoneDigits(prec.rider_phone), 'errand-action-btn is-sms', '', e.id));
-        pbox.appendChild(ract);
+      if (e.status === 'accepted' && (prec.rider_name || prec.rider_phone)) {
+        // v2.24.0: 요청자 화면에만 보이는 수락 라이더 이름·전화 (이름 없으면 번호만 · 번호 없으면 이름만)
+        var riderLine = '🏍️ 수락한 라이더: ';
+        if (prec.rider_name) riderLine += prec.rider_name;
+        if (prec.rider_name && prec.rider_phone) riderLine += ' · ';
+        if (prec.rider_phone) riderLine += prec.rider_phone;
+        pbox.appendChild(errandEl('p', 'errand-contact', riderLine));
+        if (prec.rider_phone) {
+          var ract = errandEl('div', 'errand-actions');
+          ract.appendChild(errandAnchor('📞 라이더에게 전화', 'tel:' + errandPhoneDigits(prec.rider_phone), 'errand-action-btn is-call', '', e.id));
+          ract.appendChild(errandAnchor('💬 문자', 'sms:' + errandPhoneDigits(prec.rider_phone), 'errand-action-btn is-sms', '', e.id));
+          pbox.appendChild(ract);
+        }
       } else if (e.status === 'accepted') {
-        pbox.appendChild(errandEl('p', 'hint errand-rider-note', '라이더가 수락했어요. 라이더가 연락처를 남기면 여기에 보여요.'));
+        pbox.appendChild(errandEl('p', 'hint errand-rider-note', '라이더가 수락했어요. 라이더가 이름·연락처를 남기면 여기에 보여요.'));
       }
       var pact = errandEl('div', 'errand-actions');
       var cancelBtn = errandEl('button', 'btn btn-danger errand-action-btn is-cancel', '❌ 요청 취소');
@@ -14296,6 +14506,17 @@
       if (state.errandAcceptConfirmId === e.id) {
         var conf = errandEl('div', 'errand-confirm');
         conf.appendChild(errandEl('p', 'errand-confirm-text', '수락하면 요청자 연락처와 상세 주소가 보이고 직접 전화할 수 있어요.'));
+        // v2.24.0: 내 이름 · 전화번호 — 저장해 둔 값이 있으면 미리 채워 두고, 없을 때만 여기서 한 번 물어보고 저장한다
+        var rn = document.createElement('input');
+        rn.id = 'errandRiderNameInput';
+        rn.className = 'text-input errand-rider-name';
+        rn.type = 'text';
+        rn.maxLength = 30;
+        rn.setAttribute('maxlength', '30');
+        rn.setAttribute('placeholder', '내 이름 (요청자에게 보여요)');
+        rn.value = myRiderName();
+        state.errandRiderNameEl = rn;
+        conf.appendChild(rn);
         var rp = document.createElement('input');
         rp.id = 'errandRiderPhoneInput';
         rp.className = 'text-input errand-rider-phone';
@@ -14304,6 +14525,7 @@
         rp.setAttribute('maxlength', '30');
         rp.setAttribute('inputmode', 'tel');
         rp.setAttribute('placeholder', '내 연락처 (선택) — 요청자가 확인해요');
+        rp.value = myRiderPhone();
         state.errandRiderPhoneEl = rp;
         conf.appendChild(rp);
         var crow = errandEl('div', 'errand-confirm-actions');
@@ -14458,7 +14680,7 @@
     for (var j = 0; j < list.length && contacts.length < 3; j++) {
       var row = list[j];
       var pr = mine.posted[row.id];
-      if (pr && row.status === 'accepted' && !pr.rider_phone) contacts.push(row.id);
+      if (pr && row.status === 'accepted' && !pr.rider_phone && !pr.rider_name) contacts.push(row.id);
     }
     for (var k = 0; k < contacts.length; k++) {
       var cid = contacts[k];
@@ -14468,7 +14690,9 @@
       var cres = await supaFetch(creq);
       if (cres.ok && Array.isArray(cres.json) && cres.json.length) {
         var rphone = String(cres.json[0].rider_phone || '').trim();
-        if (rphone && prec) { prec.rider_phone = rphone; changed = true; }
+        var rname = String(cres.json[0].rider_name || '').trim();   // v2.24.0: 요청자 본인 토큰에만 내려오는 라이더 이름
+        if (rphone && prec && !prec.rider_phone) { prec.rider_phone = rphone; changed = true; }
+        if (rname && prec && !prec.rider_name) { prec.rider_name = rname; changed = true; }
       }
     }
     if (changed) saveErrandMine();
@@ -14491,10 +14715,22 @@
     var e = errandFindById(id);
     if (!e) return;
     if (!cloudConfigured()) { toast('서버 연결 후에 수락할 수 있어요.'); return; }
+    var riderNameEl = state.errandRiderNameEl;
     var riderPhoneEl = state.errandRiderPhoneEl;
-    var riderPhone = String((riderPhoneEl && riderPhoneEl.value) || '').trim();
+    var riderName = riderNameClean(riderNameEl ? riderNameEl.value : '');
+    var rawPhone = String((riderPhoneEl && riderPhoneEl.value) || '').trim();
+    var riderPhone = rawPhone ? riderPhoneClean(rawPhone) : '';
+    if (rawPhone && !riderPhone) { toast('전화번호를 다시 확인해 주세요 (예: 010-1234-5678)'); return; }   // 잘못된 번호면 확인 상자를 그대로 둔다
     state.errandRiderPhoneEl = null;
-    var req = C.acceptErrandRequest(cloudConfig(), id, errandRiderToken(), riderPhone);
+    state.errandRiderNameEl = null;
+    // v2.24.0: 수락 확인 상자에서 처음 적은 이름·번호는 이 기기에 저장해 다음부터 자동으로 채운다
+    if ((riderName && riderName !== myRiderName()) || (riderPhone && riderPhone !== myRiderPhone())) {
+      state.settings.myName = riderName || myRiderName();
+      state.settings.myPhone = riderPhone || myRiderPhone();
+      saveSettings();
+      updateRiderInfoUI();
+    }
+    var req = C.acceptErrandRequest(cloudConfig(), id, errandRiderToken(), riderPhone, riderName);
     if (!req) return;
     state.errandAcceptConfirmId = '';
     var res = await supaFetch(req);
@@ -14845,6 +15081,180 @@
     stopErrandVoice();
   }
 
+  /* ───────────────────────── v2.24.0 🔐 관리자 화면 (읽기 전용 심부름 목록) ─────────────────────────
+   *  사장님 지시: "그것도 이거 사업성이라면 필요하지 않을까?", "설정에다 만들까?"
+   *  · 설정 맨 아래 🔐 관리자 → 비밀번호 입력 → 서버 RPC admin_list_errand_requests(p_admin_secret, p_limit) 로 확인.
+   *  · 비밀번호는 앱 코드에 없다. 서버(private_config.admin_secret)가 대조해서 맞으면 목록을, 틀리면 42501 을 돌려준다.
+   *  · 비밀번호는 메모리(state.adminSecret)에만 둔다. localStorage·파일 저장 안 함. 닫거나 잠그면 즉시 버린다.
+   *  · 읽기 전용 — 상태 변경·삭제 없음. 상태 필터(전체·모집중·수락됨·완료·취소).
+   */
+  function adminStatusText(st) {
+    return st === 'open' ? '모집중' : st === 'accepted' ? '수락됨' : st === 'done' ? '완료' : st === 'cancelled' ? '취소' : String(st || '');
+  }
+
+  function adminTimeText(iso) {
+    var t = Date.parse(iso || '');
+    if (!isFinite(t)) return '';
+    var d = new Date(t);
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
+
+  function adminOpenSheet() {
+    var sh = $('adminSheet');
+    if (!sh) return;
+    sh.hidden = false;
+    if ($('adminPwInput')) $('adminPwInput').value = '';
+    if ($('adminPwStatus')) $('adminPwStatus').textContent = '';
+    if (state.adminUnlocked) {
+      if ($('adminAuthBox')) $('adminAuthBox').hidden = true;
+      if ($('adminPanel')) $('adminPanel').hidden = false;
+      adminRenderList();
+    } else {
+      if ($('adminAuthBox')) $('adminAuthBox').hidden = false;
+      if ($('adminPanel')) $('adminPanel').hidden = true;
+    }
+  }
+
+  function adminLockPanel() {
+    state.adminSecret = '';
+    state.adminUnlocked = false;
+    state.adminRows = [];
+    if ($('adminPwInput')) $('adminPwInput').value = '';
+    if ($('adminPwStatus')) $('adminPwStatus').textContent = '';
+    if ($('adminAuthBox')) $('adminAuthBox').hidden = false;
+    if ($('adminPanel')) $('adminPanel').hidden = true;
+    if ($('adminList')) $('adminList').textContent = '';
+  }
+
+  function adminCloseSheet() {
+    var sh = $('adminSheet');
+    if (sh) sh.hidden = true;
+    adminLockPanel();   // 닫으면 비밀번호를 버리고 다시 잠근다
+  }
+
+  async function adminUnlock() {
+    if (state.adminBusy) return;
+    var pw = String(($('adminPwInput') && $('adminPwInput').value) || '').trim();
+    var st = $('adminPwStatus');
+    if (!pw) { if (st) st.textContent = '관리자 비밀번호를 입력해 주세요.'; return; }
+    if (!cloudConfigured()) { if (st) st.textContent = '서버 연결 후에 관리자 화면을 열 수 있어요.'; return; }
+    var req = C.adminListErrandRequestsRequest(cloudConfig(), pw, 100);
+    if (!req) { if (st) st.textContent = '관리자 비밀번호를 입력해 주세요.'; return; }
+    state.adminBusy = true;
+    if (st) st.textContent = '확인 중…';
+    var res = await supaFetch(req);
+    state.adminBusy = false;
+    if (!res.ok) {
+      var code = res.json && (res.json.code || res.json.error_code);
+      var denied = res.status === 401 || res.status === 403 || String(code) === '42501';
+      if (st) st.textContent = denied ? '관리자 비밀번호가 맞지 않아요' : ('열지 못했어요: ' + ((res.json && res.json.message) || C.apiErrorMessage(res.status, res.json)));
+      state.adminSecret = '';
+      state.adminUnlocked = false;
+      return;
+    }
+    state.adminSecret = pw;   // 메모리에만 둔다
+    state.adminUnlocked = true;
+    state.adminRows = C.parseAdminErrandRows(res.json);
+    if ($('adminPwInput')) $('adminPwInput').value = '';
+    if ($('adminAuthBox')) $('adminAuthBox').hidden = true;
+    if ($('adminPanel')) $('adminPanel').hidden = false;
+    adminRenderList();
+  }
+
+  async function adminRefresh() {
+    if (!state.adminUnlocked || !state.adminSecret) return;
+    var req = C.adminListErrandRequestsRequest(cloudConfig(), state.adminSecret, 100);
+    if (!req) return;
+    if ($('adminStatus')) $('adminStatus').textContent = '불러오는 중…';
+    var res = await supaFetch(req);
+    if (!res.ok) {
+      var code = res.json && (res.json.code || res.json.error_code);
+      if (res.status === 401 || res.status === 403 || String(code) === '42501') {
+        adminLockPanel();
+        if ($('adminPwStatus')) $('adminPwStatus').textContent = '관리자 비밀번호가 맞지 않아요';
+        return;
+      }
+      if ($('adminStatus')) $('adminStatus').textContent = '불러오지 못했어요: ' + ((res.json && res.json.message) || C.apiErrorMessage(res.status, res.json));
+      return;
+    }
+    state.adminRows = C.parseAdminErrandRows(res.json);
+    adminRenderList();
+  }
+
+  function adminFilterRows() {
+    var f = state.adminFilter || 'all';
+    var all = state.adminRows || [];
+    if (f === 'all') return all;
+    return all.filter(function (r) { return r && r.status === f; });
+  }
+
+  function adminBuildCard(r) {
+    var card = errandEl('div', 'card admin-card');
+    var head = errandEl('div', 'admin-card-head');
+    head.appendChild(errandEl('span', 'admin-badge is-' + (r.status || 'open'), adminStatusText(r.status)));
+    head.appendChild(errandEl('strong', 'admin-route', (r.pickup || '?') + ' → ' + (r.dropoff || '?')));
+    head.appendChild(errandEl('span', 'admin-fee', X.formatWon(r.fee_krw)));
+    card.appendChild(head);
+    if (r.body) card.appendChild(errandEl('p', 'admin-body', r.body));
+    card.appendChild(errandEl('p', 'hint admin-meta', [r.region, (r.vehicle_type === 'car' ? '🚗 차량' : r.vehicle_type === 'bike' ? '🏍️ 오토바이' : ''), (r.distance_km ? '실거리 ' + Number(r.distance_km).toFixed(1) + 'km' : '')].filter(Boolean).join(' · ')));
+
+    var who = errandEl('div', 'admin-who');
+    var reqLine = '🙋 요청자: ';
+    if (r.phone) reqLine += r.phone; else reqLine += '(연락처 없음)';
+    who.appendChild(errandEl('p', 'admin-line', reqLine));
+    if (r.phone) {
+      var callA = document.createElement('a');
+      callA.className = 'btn btn-ghost btn-small admin-call';
+      callA.setAttribute('href', 'tel:' + errandPhoneDigits(r.phone));
+      callA.textContent = '📞 요청자에게 전화';
+      who.appendChild(callA);
+    }
+    if (r.pickup_detail) who.appendChild(errandEl('p', 'hint admin-line', '📍 출발: ' + r.pickup_detail));
+    if (r.dropoff_detail) who.appendChild(errandEl('p', 'hint admin-line', '📍 도착: ' + r.dropoff_detail));
+    card.appendChild(who);
+
+    var rider = errandEl('div', 'admin-who admin-rider');
+    if (r.rider_name || r.rider_phone) {
+      var rline = '🏍️ 수락 라이더: ' + (r.rider_name || '(이름 없음)') + (r.rider_phone ? ' · ' + r.rider_phone : '');
+      rider.appendChild(errandEl('p', 'admin-line', rline));
+      if (r.rider_phone) {
+        var rcall = document.createElement('a');
+        rcall.className = 'btn btn-ghost btn-small admin-call';
+        rcall.setAttribute('href', 'tel:' + errandPhoneDigits(r.rider_phone));
+        rcall.textContent = '📞 라이더에게 전화';
+        rider.appendChild(rcall);
+      }
+    } else {
+      rider.appendChild(errandEl('p', 'hint admin-line', r.status === 'open' ? '아직 수락한 라이더가 없어요' : '수락 라이더 정보 없음'));
+    }
+    card.appendChild(rider);
+
+    var times = [
+      '올림 ' + adminTimeText(r.created_at),
+      r.accepted_at ? '수락 ' + adminTimeText(r.accepted_at) : '',
+      r.closed_at ? '완료/취소 ' + adminTimeText(r.closed_at) : '',
+      r.expires_at ? '만료 ' + adminTimeText(r.expires_at) : ''
+    ].filter(Boolean).join(' · ');
+    card.appendChild(errandEl('p', 'hint admin-times', times));
+    return card;
+  }
+
+  function adminRenderList() {
+    var box = $('adminList');
+    if (!box) return;
+    box.textContent = '';
+    var rows = adminFilterRows();
+    if ($('adminStatus')) $('adminStatus').textContent = rows.length ? ('심부름 ' + rows.length + '건' + ((state.adminFilter && state.adminFilter !== 'all') ? (' · ' + adminStatusText(state.adminFilter)) : '')) : '심부름이 없어요';
+    for (var i = 0; i < rows.length; i++) box.appendChild(adminBuildCard(rows[i]));
+    var chips = (typeof document !== 'undefined' && document.querySelectorAll) ? document.querySelectorAll('#adminFilter .chip') : [];
+    for (var k = 0; k < chips.length; k++) {
+      var on = chips[k].getAttribute('data-afilter') === (state.adminFilter || 'all');
+      chips[k].classList.toggle('is-active', on);
+      chips[k].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
   /* ── 🎤 말로 할 일 적기 ── */
   function setErrandVoiceUI(on) {
     var b = $('errandVoiceBtn');
@@ -14973,6 +15383,7 @@
       return 'exit';
     }
     var sheets = [
+      ['adminSheet', adminCloseSheet],     // v2.24.0 🔐 관리자 시트 (닫으면 잠금)
       ['errandSheet', closeErrandSheet],   // v2.19.0 🙋 동네 심부름 시트
       ['urgentGuideSheet', closeUrgentGuide],
       ['urgentSheet', closeUrgentSheet],

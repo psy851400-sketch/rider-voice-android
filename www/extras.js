@@ -1,5 +1,6 @@
 /*!
- * 라이더 음성주소 - extras.js (v2.23.0)
+ * 라이더 음성주소 - extras.js (v2.24.0)
+ *  - v2.24.0 🗺️ 동선 지도 크게 보기 수정 — 계산 로직 변경 없음(버전 표기만 v2.24.0 · v2.23.0 양방향 axisDeg 판정 그대로)
  *  - v2.23.0 📍 양방향 후면 카메라 도로 위 판정 — ① 양방향 카메라 7곳에 도로 축 방위각 axisDeg 신설(OSM 도로 접선 ±35m · bearingDeg 는 null 유지): gw-147 공지로 26.8° · gw-148 영서로 73.4° · gw-436 서동로 139.8° · gw-623 강원남부로 14.0° · gw-1117 박수근로 170.2° · gw-1042 창동로 31.0° · gw-853 경강로 77.9° ② rearCamBidirOnRoad(lat, lng, cam, headingDeg, travelDeg) 신설 — 양방향 후보도 카메라 축에서 횡거리 lateral = d×sin(bearingDiffDeg(라이더→카메라, axisDeg)) 가 REAR_LATERAL_MAX_M(25m) 를 넘으면 제외 · 앞·뒤 양쪽 허용 유지 · 진행 방향을 알면(headingDeg 또는 travelDeg) 도로 축 mod 180° 와의 최소 각도가 REAR_BIDIR_HEADING_MAX_DIFF_DEG(60°) 를 넘을 때(교차·측면 도로) 제외 · axisDeg 없는 양방향(사용자 직접 추가 등)은 기존처럼 반경만으로 울림(안전 폴백) ③ 단방향 로직(기하 게이트·합류 차단 게이트·travel veto)은 변경 없음 ④ 웹 extras.js 와 android RearCameraMonitor.java 같은 상수·같은 로직
  *  - v2.22.0 📍 행촌삼거리(gw-137) 카메라 좌표 교정 — 계산 로직 변경 없음(데이터 rear_cameras.json gw-137 좌표만 사장님 현장 실측 37.8614256,127.7280139 로 교정 · 버전 표기만 v2.22.0)
  *  - v2.21.0 🔧 온의사거리(gw-133) 우회전 합류 오알림 수리 — ① rearAlongAxisM() 신설: 카메라 단속 방향 축에서 라이더가 카메라보다 지난 쪽(하류)인지 미터로 계산 (+ = 하류 · - = 접근) ② rearCamIsAhead() 에 합류(뒤에서 진입) 차단 게이트 REAR_MERGE_BLOCK_DIST_M = 0 — alongAxis ≥ 0 이면 카메라를 지나지 않고 단속 도로로 뒤에서 합류한 것으로 보고 차단 (교차로 옆길에서 꺾어 들어와 카메라가 등 뒤인 경우 · 정방향 접근은 그대로 알림) ③ 공용 상수·게이트는 android RearCameraMonitor.java 와 동일 ④ 카메라 데이터 좌표는 gw-133 만 강원경찰청 원문 지번(온의동 169-10) 기준으로 바로잡음(rear_cameras.json meta.notes v2.21.0 참고 · bearingDeg 31.4 유지)

@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - cloud.js (v2.23.0)
+ * 라이더 보이스 - cloud.js (v2.24.0)
+ * v2.24.0: 🗺️ 동선 지도 크게 보기 수정 · 🏍️ acceptErrandRequest 5번째 인자 riderName → p_rider_name · private row rider_name · 🔐 adminListErrandRequestsRequest / parseAdminErrandRows(admin_list_errand_requests · 읽기 전용)
  * v2.23.0: 📍 양방향 카메라 도로 위 판정 + gw-133 재교정 — 서버 통신 로직 변경 없음(버전 표기만 v2.23.0)
  * v2.22.0: 📍 행촌삼거리(gw-137) 카메라 좌표 교정 — 서버 통신 로직 변경 없음(버전 표기만 v2.22.0)
  * v2.21.0: 🔧 온의사거리(gw-133) 우회전 합류 오알림 수리 — 서버 통신 로직 변경 없음(버전 표기만 v2.21.0)
@@ -777,13 +778,15 @@
       phone: '',
       pickup_detail: '',
       dropoff_detail: '',
-      rider_phone: ''
+      rider_phone: '',
+      rider_name: ''
     };
     if (opts && opts.private === true) {
       out.phone = cleanErrandField(row.phone, 30);
       out.pickup_detail = cleanErrandField(row.pickup_detail, 120);
       out.dropoff_detail = cleanErrandField(row.dropoff_detail, 120);
       out.rider_phone = cleanErrandField(row.rider_phone, 30);
+      out.rider_name = cleanErrandField(row.rider_name, 30);   // v2.24.0: 요청자 본인(get_my_errand_contact) 응답에만 들어온다
     }
     return out;
   }
@@ -852,7 +855,7 @@
     };
   }
 
-  function acceptErrandRequest(config, id, riderToken, riderPhone) {
+  function acceptErrandRequest(config, id, riderToken, riderPhone, riderName) {
     var sid = safeId(id);
     var tok = errandToken(riderToken);
     if (!sid || !tok) return null;
@@ -863,7 +866,12 @@
       options: {
         method: 'POST',
         headers: authHeaders(key, null),
-        body: JSON.stringify({ p_id: sid, p_rider_token: tok, p_rider_phone: cleanErrandField(riderPhone, 30) })
+        body: JSON.stringify({
+          p_id: sid,
+          p_rider_token: tok,
+          p_rider_phone: cleanErrandField(riderPhone, 30),
+          p_rider_name: cleanErrandField(riderName, 30)   // v2.24.0: 요청자 화면에만 보이는 수락 라이더 이름
+        })
       }
     };
   }
@@ -902,6 +910,41 @@
       url: base + '/rest/v1/rpc/get_my_errand_contact',
       options: { method: 'POST', headers: authHeaders(key, null), body: JSON.stringify({ p_id: sid, p_requester_token: tok }) }
     };
+  }
+
+  /* ───────────── v2.24.0 🔐 관리자 심부름 목록 (읽기 전용) ─────────────
+   *  · 비밀번호는 서버(private_config.admin_secret)에서만 검증한다. 앱 코드에 비밀번호를 넣지 않는다.
+   *  · 불일치 → 서버가 42501 '관리자 비밀번호가 맞지 않아요' 를 돌려준다.
+   */
+  function adminListErrandRequestsRequest(config, adminSecret, limit) {
+    var sec = String(adminSecret == null ? '' : adminSecret).trim();
+    if (!sec) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    var n = Math.round(Number(limit) || 100);
+    if (n < 1) n = 1;
+    if (n > 200) n = 200;
+    return {
+      url: base + '/rest/v1/rpc/admin_list_errand_requests',
+      options: { method: 'POST', headers: authHeaders(key, null), body: JSON.stringify({ p_admin_secret: sec, p_limit: n }) }
+    };
+  }
+
+  /** 관리자 목록 행 → 관리자 화면용 객체 (비공개 값 포함 — 관리자 화면에서만 읽는다) */
+  function parseAdminErrandRows(json) {
+    var out = [];
+    if (!Array.isArray(json)) return out;
+    for (var i = 0; i < json.length; i++) {
+      var row = json[i];
+      if (!row || typeof row !== 'object') continue;
+      var r = normalizeErrandRow(row, { private: true });
+      if (!r) continue;
+      r.requester_phone = cleanErrandField(row.requester_phone, 30);
+      r.accepted_at = String(row.accepted_at || '');
+      r.closed_at = String(row.closed_at || '');
+      out.push(r);
+    }
+    return out;
   }
 
   function errandGeocodeUrl(query) {
@@ -1002,6 +1045,8 @@
     completeErrandRequest: completeErrandRequest,
     cancelErrandRequest: cancelErrandRequest,
     getMyErrandContactRequest: getMyErrandContactRequest,
+    adminListErrandRequestsRequest: adminListErrandRequestsRequest,
+    parseAdminErrandRows: parseAdminErrandRows,
     errandGeocodeUrl: errandGeocodeUrl,
     parseGeocodeHit: parseGeocodeHit,
     errandOsrmUrl: errandOsrmUrl,

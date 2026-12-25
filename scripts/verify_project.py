@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.23.0';", "www/app.js APP_VERSION 이 v2.23.0 이 아님"),
+        ("var APP_VERSION = 'v2.24.0';", "www/app.js APP_VERSION 이 v2.24.0 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.23.0';" in sw_js_www and "rider-voice-app-v75" in sw_js_www,
-          "www/sw.js 가 v75 / SW_APP_VERSION v2.23.0 이 아님")
+    check("var SW_APP_VERSION = 'v2.24.0';" in sw_js_www and "rider-voice-app-v76" in sw_js_www,
+          "www/sw.js 가 v76 / SW_APP_VERSION v2.24.0 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -427,7 +427,7 @@ def main() -> int:
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.23.0'" in _vg, "android/variables.gradle appVersionName 이 2.23.0 아님")
+    check("appVersionName = '2.24.0'" in _vg, "android/variables.gradle appVersionName 이 2.24.0 아님")
 
     # ── v2.23.0: 📍 양방향 카메라 도로 위 판정(axisDeg · 횡거리 25m · 진행방향 60°) + gw-133 기둥 실측 재교정 ──
     _gw133n = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
@@ -518,7 +518,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.23.0", "www/index.html 현재 버전 v2.23.0 아님"),
+        ("현재 버전: v2.24.0", "www/index.html 현재 버전 v2.24.0 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -542,6 +542,42 @@ def main() -> int:
     check("touch-action: none" in css_www and ".sheet.track-sheet.is-track-full" in css_www
           and ".errand-consent-box" in css_www,
           "www/styles.css 에 v2.20.0 동선 터치/전체화면/동의 체크박스 스타일 없음")
+
+    # ── v2.24.0: 🗺️ 오늘 동선 「⛶ 크게 보기」 지도가 화면 가득 ──
+    #   · 원인: is-track-full 을 카드(.sheet.track-sheet)가 아니라 백드롭에 붙임 + 캔버스 높이를 자기 비율에서 읽음
+    #   · 수정: 카드에 클래스 · flex 레이아웃(100dvh) · 지도 flex:1 · 재생·통계 접기(#trackLowerToggle/#trackLower) · devicePixelRatio 픽셀
+    for needle, msg in [
+        ("id=\"trackLowerToggle\"", "www/index.html 크게 보기 재생·통계 접기 버튼(#trackLowerToggle) 없음"),
+        ("id=\"trackLower\"", "www/index.html #trackLower 없음"),
+        ("<div class=\"track-top\">", "www/index.html .track-top 한 줄 컨트롤 없음"),
+    ]:
+        check(needle in app_html_www, msg)
+    for needle, msg in [
+        ("function trackSheetCardEl()", "www/app.js trackSheetCardEl 없음 (카드 클래스)"),
+        ("card.classList.toggle('is-track-full', want);", "www/app.js 크게 보기가 시트 카드에 is-track-full 을 붙이지 않음"),
+        ("function sizeTrackCanvas(force)", "www/app.js sizeTrackCanvas 없음"),
+        ("function trackDevicePixelRatio()", "www/app.js trackDevicePixelRatio 없음"),
+        ("ctx.setTransform(sz.dpr, 0, 0, sz.dpr, 0, 0)", "www/app.js 캔버스 devicePixelRatio 변환(setTransform) 없음"),
+        ("function setTrackLowerOpen(open)", "www/app.js setTrackLowerOpen 없음"),
+        ("function toggleTrackLower()", "www/app.js toggleTrackLower 없음"),
+        ("function onTrackViewportResize()", "www/app.js onTrackViewportResize 없음"),
+        ("window.addEventListener('resize', onTrackViewportResize);", "www/app.js resize 재그리기 연결 없음"),
+        ("window.addEventListener('orientationchange', onTrackViewportResize);", "www/app.js orientationchange 재그리기 연결 없음"),
+        ("if ($('trackLowerToggle')) $('trackLowerToggle').addEventListener('click', toggleTrackLower);", "www/app.js trackLowerToggle 클릭 연결 없음"),
+    ]:
+        check(needle in app_js_www, msg)
+    for needle, msg in [
+        (".sheet.track-sheet.is-track-full {", "www/styles.css 크게 보기 카드 규칙 없음"),
+        ("height: 100dvh;", "www/styles.css 크게 보기 100dvh 없음"),
+        (".track-sheet.is-track-full .track-canvas-wrap { flex: 1 1 0;", "www/styles.css 크게 보기 지도 flex:1 없음"),
+        (".track-sheet.is-track-full .track-canvas { width: 100%; height: 100%; aspect-ratio: auto; }", "www/styles.css 크게 보기 캔버스 100% 채우기 없음"),
+        (".track-sheet.is-track-full.is-track-lower-open .track-lower {", "www/styles.css 재생·통계 펼침 규칙 없음"),
+        ("@media (max-height: 480px)", "www/styles.css 가로 회전(짧은 높이) 규칙 없음"),
+        (".track-lower-toggle { display: none; }", "www/styles.css 일반 화면에서 접기 버튼 숨김 없음"),
+    ]:
+        check(needle in css_www, msg)
+    check("white-space: nowrap" in css_www and ".track-sheet.is-track-full #trackFullBtn { flex: 0 0 auto;" in css_www,
+          "www/styles.css 크게 보기 한 줄(원래대로 버튼) 규칙 없음")
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
     check(smap.get("app_name") == "라이더 보이스", "app_name")
@@ -631,7 +667,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22300")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22400")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:

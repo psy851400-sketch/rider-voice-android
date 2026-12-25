@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - sw.js (v2.23.0)
+ * 라이더 보이스 - sw.js (v2.24.0)
+ * v2.24.0: 🗺️ 오늘 동선 크게 보기 지도 화면 가득 수정 + 🏍️ 심부름 수락 라이더 이름·전화(요청자 화면에만) + 🔐 관리자 화면 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.24.0) · 정적 자산 캐시를 v76 로 올림 · SW_APP_VERSION = 'v2.24.0'
  * v2.23.0: 📍 양방향 카메라 도로 위 판정 + gw-133 재교정 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.23.0) · 정적 자산 캐시를 v75 로 올림 · SW_APP_VERSION = 'v2.23.0'
  * v2.22.0: 📍 행촌삼거리(gw-137) 카메라 좌표 교정 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.22.0) · 정적 자산 캐시를 v74 로 올림 · SW_APP_VERSION = 'v2.22.0'
  * v2.21.0: 🔧 온의사거리(gw-133) 우회전 합류 오알림 수리 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.21.0) · 정적 자산 캐시를 v73 으로 올림 · SW_APP_VERSION = 'v2.21.0'
@@ -111,8 +112,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v75';
-var SW_APP_VERSION = 'v2.23.0';
+var CACHE_NAME = 'rider-voice-app-v76';
+var SW_APP_VERSION = 'v2.24.0';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [
