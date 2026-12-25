@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - cloud.js (v2.19.0)
+ * 라이더 보이스 - cloud.js (v2.19.1)
+ * v2.19.1: 🔇 후면 카메라 안내 이중 겹침 수리 + 🔔 알림 받기/끄기 스위치 + 🔓 측방 오탐 차단 — 서버 통신 로직 변경 없음(버전 표기만 v2.19.1)
  * v2.19.0: 🙋 동네 심부름 요청·알림 — ① errand_requests RPC 빌더·파서 추가: list_errand_requests(공개 목록 — phone·pickup_detail·dropoff_detail·requester_token·rider_token·rider_phone 없음 · has_* boolean · vehicle_type 만) · create_errand_request(30초 1건 · pickup_detail·dropoff_detail·vehicle_type 포함) · accept_errand_request(성공한 라이더에게만 phone·상세 주소 1회 반환) · complete_errand_request · cancel_errand_request · get_my_errand_contact(요청자만 라이더 연락처) ② 실거리 추천 수고비: estimateErrandFee = 기본 5,000원 + 2km 초과 1km당 1,000원(500원 반올림) ③ Nominatim 검색(errandGeocodeUrl·parseGeocodeHit) → OSRM 도로 실거리(errandOsrmUrl·parseOsrmKm) — 요청자가 버튼을 누를 때만 호출 ④ 차량 필요(car)·오토바이(bike)·무관(any) vehicle_type 정규화
  * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — 서버 통신 변경 없음(버전 표기만 v2.18.1 · 기본 지역은 기존과 같이 push_subscriptions.region 으로 갱신)
  * v2.18.0: 🚀 2단계 네이티브 앱 — 서버 통신 변경 없음(버전 표기만 v2.18.0 · 전경 서비스도 같은 community_posts urgent 조회 규칙 사용)

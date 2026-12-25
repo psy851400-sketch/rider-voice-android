@@ -602,6 +602,8 @@ public class RiderNativePlugin extends Plugin {
         if (call.hasOption("supabaseAnonKey")) e.putString(RiderMonitorService.KEY_SUPA_KEY, String.valueOf(call.getString("supabaseAnonKey", "")).trim());
         if (call.hasOption("rearEnabled")) e.putBoolean(RiderMonitorService.KEY_REAR_ENABLED, Boolean.TRUE.equals(call.getBoolean("rearEnabled", true)));
         if (call.hasOption("urgentEnabled")) e.putBoolean(RiderMonitorService.KEY_URGENT_ENABLED, Boolean.TRUE.equals(call.getBoolean("urgentEnabled", true)));
+        // v2.19.1: 🔔 알림 받기/끄기 마스터 (꺼짐이면 긴급·심부름 알림을 내지 않는다 · 후면 카메라 알림은 별도 rearEnabled)
+        if (call.hasOption("alertsEnabled")) e.putBoolean(RiderMonitorService.KEY_ALERTS_ENABLED, Boolean.TRUE.equals(call.getBoolean("alertsEnabled", true)));
         if (call.hasOption("region")) e.putString(RiderMonitorService.KEY_REGION, String.valueOf(call.getString("region", "")).trim());
         // v2.18.0: 사장님 지시 — 후면 카메라 알림 거리는 300m 고정 (앱이 보낸 radiusM 값과 상관없이 300)
         e.putInt(RiderMonitorService.KEY_RADIUS_M, RearCameraMonitor.DEFAULT_RADIUS_M);
@@ -701,6 +703,7 @@ public class RiderNativePlugin extends Plugin {
         o.put("running", p.getBoolean(RiderMonitorService.KEY_RUNNING, false));
         o.put("rearEnabled", p.getBoolean(RiderMonitorService.KEY_REAR_ENABLED, true));
         o.put("urgentEnabled", p.getBoolean(RiderMonitorService.KEY_URGENT_ENABLED, true));
+        o.put("alertsEnabled", p.getBoolean(RiderMonitorService.KEY_ALERTS_ENABLED, true));   // v2.19.1: 🔔 알림 받기/끄기
         o.put("region", p.getString(RiderMonitorService.KEY_REGION, ""));
         o.put("radiusM", RearCameraMonitor.DEFAULT_RADIUS_M);   // v2.18.0: 300m 고정
         o.put("hasLocationPermission", hasLocationPermission());

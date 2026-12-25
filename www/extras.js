@@ -1,5 +1,6 @@
 /*!
- * 라이더 음성주소 - extras.js (v2.18.0)
+ * 라이더 음성주소 - extras.js (v2.19.1)
+ *  - v2.19.1 🔇 후면 단속카메라 측방 오탐 차단 — ① 기하 게이트 REAR_GEOMETRY_MAX_DIFF_DEG 95° → 60° ② 측방 거리(단속 도로 축에서 옆으로 벗어난 거리) REAR_LATERAL_MAX_M = 25m — lateral = d×sin(geomDiff) 이 25m 초과면 안 울림 (실측 오탐: 네네치킨 퇴계점→gw-137 d=142.9m·geomDiff=74.4°·lateral=137.6m → 0회 · 13:15 좌표 d=190.6m·geomDiff=50.5°·lateral=147.0m → 0회 · 본선 13:11 좌표 d=79.0m·geomDiff=18.2°·lateral=24.7m → 알림 · 시뮬레이션: L=10 47곳 중 8곳 누락(σ8 150/940) · L=20 2곳 누락(σ5 19/940) · L=25 누락 0(σ0)·σ5/σ8 1/940 · 30/35/40 불필요) ③ 웹 extras.js 와 android RearCameraMonitor.java 같은 상수·같은 로직 ④ 기존 v2.17.29 FixA/B/C(역방향 차단)·1방향 점검 47곳 정방향 알림 유지 · 정적 캐시 v70
  *  - v2.18.0 🚀 2단계 네이티브 앱 — 계산 로직 변경 없음(버전 표기만 v2.18.0 · 후면 카메라 규칙은 android RearCameraMonitor.java 에도 이식)
  *  - v2.17.32 🔧 큰 글씨 레이아웃 수리 + 뒤로 가기 훅 — 계산 로직 변경 없음(버전 표기만 v2.17.32 · mapLinks·tmapApp 그대로)
  *  - v2.17.31 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 — 계산 로직 변경 없음(버전 표기만 v2.17.31 · 후면 카메라·후보 선택 그대로)
@@ -1401,7 +1402,8 @@
   var REAR_AHEAD_MIN_DIST_M = 15;          // v2.17.27 값 유지(호환용) — v2.17.29: 15m 이내라도 검사를 건너뛰지 않는다(rearCamIsAhead 참고)
   var REAR_AHEAD_MAX_DIFF_DEG = 95;        // v2.16.6: 카메라 쪽 방위각과 진행 방향이 이보다 크게 다르면 이미 지나친(뒤쪽) 카메라
   var REAR_GEOMETRY_MIN_DIST_M = 15;       // v2.17.27: 이보다 멀고(> 15m) 반경 이내일 때 단방향 카메라 기하 게이트를 반드시 적용
-  var REAR_GEOMETRY_MAX_DIFF_DEG = 95;     // v2.17.27: bearingDiffDeg(라이더→카메라 방위각, 카메라 bearingDeg) ≤ 95° 를 필수 조건으로
+  var REAR_GEOMETRY_MAX_DIFF_DEG = 60;     // v2.19.1: 95 → 60° — bearingDiffDeg(라이더→카메라 방위각, 카메라 bearingDeg) ≤ 60° 를 필수 조건으로 (커브 정방향 실측 최대 40.1° ≤ 60° · 옆 골목 직각 ~90° 차단)
+  var REAR_LATERAL_MAX_M = 25;             // v2.19.1: 측방 거리 상한 — lateral = d×sin(geomDiff). 단속 도로 축에서 옆으로 25m 넘게 벗어나면 안 울림 (사장님 확정 20~25m 중 시뮬레이션으로 25m 채택: 47곳 정방향 누락 0 · σ5/σ8 1/940 · 네네치킨 137.6m·13:15 147.0m 옆 골목 차단 · 본선 13:11 24.7m 통과 · 옆 골목 30/50/80/100m 모두 차단)
   var REAR_HEADING_MAX_ACCURACY_M = 25;    // v2.17.27: 정확도(coords.accuracy)가 이보다 나쁜 좌표는 anchor/heading 갱신에서 제외
   var REAR_STATIONARY_SPEED_MPS = 0.5;     // v2.17.27: 이 속도 미만이면 정지로 봄
   var REAR_STATIONARY_RESET_MS = 10000;    // v2.17.27: 정지(또는 이동 미미)가 10초 이상 이어지면 기억된 방향을 null 로 리셋
@@ -1670,6 +1672,9 @@
     var geomDiff = bearingDiffDeg(toCam, cb);
     if (geomDiff === null) return true;
     if (geomDiff > REAR_GEOMETRY_MAX_DIFF_DEG) return false;
+    // v2.19.1: 측방 거리(단속 도로 축에서 옆으로 벗어난 거리) — 25m 초과면 옆 골목·평행 골목 오탐으로 보고 차단
+    var lateral = d * Math.sin(geomDiff * Math.PI / 180);
+    if (lateral > REAR_LATERAL_MAX_M) return false;
     // 라이더 진행 방향을 알면 그 방향 기준 앞쪽 검사도 함께
     var rider = normalizeHeadingDeg(headingDeg);
     if (rider === null) return true;
@@ -2735,6 +2740,7 @@
     REAR_AHEAD_MAX_DIFF_DEG: REAR_AHEAD_MAX_DIFF_DEG,
     REAR_GEOMETRY_MIN_DIST_M: REAR_GEOMETRY_MIN_DIST_M,
     REAR_GEOMETRY_MAX_DIFF_DEG: REAR_GEOMETRY_MAX_DIFF_DEG,
+    REAR_LATERAL_MAX_M: REAR_LATERAL_MAX_M,
     REAR_HEADING_MAX_ACCURACY_M: REAR_HEADING_MAX_ACCURACY_M,
     REAR_STATIONARY_SPEED_MPS: REAR_STATIONARY_SPEED_MPS,
     REAR_STATIONARY_RESET_MS: REAR_STATIONARY_RESET_MS,

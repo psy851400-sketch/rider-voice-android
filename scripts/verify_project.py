@@ -185,7 +185,8 @@ def main() -> int:
         ]:
             check(needle in service_src, f"RiderMonitorService.java: {msg}")
         for needle, msg in [
-            ("GEOMETRY_MAX_DIFF_DEG = 95.0", "기하 게이트 95° 없음"),
+            ("GEOMETRY_MAX_DIFF_DEG = 60.0", "기하 게이트 60° 없음"),
+            ("LATERAL_MAX_M = 25.0", "측방 게이트 25m 없음"),
             ("HEADING_MAX_DIFF_DEG = 45.0", "heading 허용각 45° 없음"),
             ("TRAVEL_MAX_DIFF_DEG = 60.0", "40m 이동방위 veto 60° 없음"),
             ("TRAVEL_MIN_M = 40.0", "40m 이동 방위 기준 없음"),
@@ -264,12 +265,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.19.0';", "www/app.js APP_VERSION 이 v2.19.0 이 아님"),
+        ("var APP_VERSION = 'v2.19.1';", "www/app.js APP_VERSION 이 v2.19.1 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.19.0';" in sw_js_www and "rider-voice-app-v69" in sw_js_www,
-          "www/sw.js 가 v69 / SW_APP_VERSION v2.19.0 이 아님")
+    check("var SW_APP_VERSION = 'v2.19.1';" in sw_js_www and "rider-voice-app-v70" in sw_js_www,
+          "www/sw.js 가 v70 / SW_APP_VERSION v2.19.1 이 아님")
 
     # v2.19.0: 🙋 동네 심부름 요청·알림 — 웹앱(www) + 네이티브(RiderMonitorService·RiderNativePlugin)
     for needle, msg in [
@@ -336,6 +337,42 @@ def main() -> int:
         ("lastErrandAlertId", "RiderNativePlugin 상태에 lastErrandAlertId 없음"),
     ]:
         check(needle in plugin_src, msg)
+
+    # ── v2.19.1: 🔇 후면 카메라 안내 단일 화자 + 🔓 측방 오탐 차단 + 🔔 알림 받기/끄기 전원 스위치 ──
+    extras_js_www = (ROOT / "www" / "extras.js").read_text(encoding="utf-8")
+    for needle, msg in [
+        ("function nativeRearAlertSpeaker()", "www/app.js 에 nativeRearAlertSpeaker 없음"),
+        ("if (nativeSpeaker) return;   // v2.19.1", "www/app.js fireRearAlert 네이티브 화자 분기 없음"),
+        ("function toggleAlertsMaster()", "www/app.js 에 알림 전원 스위치(toggleAlertsMaster) 없음"),
+        ("function notifySwAlertsSetting()", "www/app.js 에 SW 알림 설정 전달(notifySwAlertsSetting) 없음"),
+        ("alertsEnabled: alertsOn(),", "www/app.js 네이티브 alertsEnabled 전달 없음"),
+    ]:
+        check(needle in app_js_www, msg)
+    check("var REAR_LATERAL_MAX_M = 25;" in extras_js_www and "var REAR_GEOMETRY_MAX_DIFF_DEG = 60;" in extras_js_www
+          and "if (lateral > REAR_LATERAL_MAX_M) return false;" in extras_js_www,
+          "www/extras.js 측방 게이트(REAR_LATERAL_MAX_M 25 · GEOMETRY 60) 없음")
+    for needle, msg in [
+        ('id="inboxBtn" class="inbox-btn is-on" type="button" role="switch"', "www/index.html 헤더 알림 스위치 없음"),
+        ('id="settingsInboxBtn"', "www/index.html 설정 알림함 버튼 없음"),
+        ('id="alertsMasterNote"', "www/index.html 알림 스위치 안내 없음"),
+    ]:
+        check(needle in app_html_www, msg)
+    rear_mon_src = (ANDROID / "app" / "src" / "main" / "java" / "kr" / "ridervoice" / "app" / "RearCameraMonitor.java").read_text(encoding="utf-8")
+    for needle, msg in [
+        ("static final double GEOMETRY_MAX_DIFF_DEG = 60.0;", "RearCameraMonitor 기하 게이트 60° 아님"),
+        ("static final double LATERAL_MAX_M = 25.0;", "RearCameraMonitor 측방 게이트 25m 아님"),
+        ("double lateral = distanceM * Math.sin(Math.toRadians(geomDiff));", "RearCameraMonitor 측방 거리 계산 없음"),
+    ]:
+        check(needle in rear_mon_src, msg)
+    check("private void fireRearAlert(" in service_src and "if (rearMonitor.alertedFromWebSince(alert.cam.id, now - 1500L)) return;" in service_src
+          and "if (appForeground) return;   // 앱이 보일 때는 WebView JS 가 알린다" not in service_src,
+          "RiderMonitorService 후면 알림 appForeground 게이트 제거 안 됨")
+    for needle, msg in [
+        ("KEY_ALERTS_ENABLED", "RiderMonitorService 에 alerts_enabled 키 없음"),
+        ("if (!prefs.getBoolean(KEY_ALERTS_ENABLED, true))", "RiderMonitorService 알림 끄기 게이트 없음"),
+        ("o.put(\"alertsEnabled\"", "RiderNativePlugin 상태에 alertsEnabled 없음"),
+    ]:
+        check(needle in service_src or needle in plugin_src, msg)
 
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}

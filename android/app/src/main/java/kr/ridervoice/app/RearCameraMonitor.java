@@ -39,7 +39,8 @@ final class RearCameraMonitor {
     static final long HEADING_MEMORY_MS = 25000L;      // REAR_HEADING_MEMORY_MS
     static final double AHEAD_MAX_DIFF_DEG = 95.0;     // REAR_AHEAD_MAX_DIFF_DEG
     static final double GEOMETRY_MIN_DIST_M = 15.0;    // REAR_GEOMETRY_MIN_DIST_M (참고용)
-    static final double GEOMETRY_MAX_DIFF_DEG = 95.0;  // REAR_GEOMETRY_MAX_DIFF_DEG
+    static final double GEOMETRY_MAX_DIFF_DEG = 60.0;  // REAR_GEOMETRY_MAX_DIFF_DEG (v2.19.1: 95 → 60°)
+    static final double LATERAL_MAX_M = 25.0;          // REAR_LATERAL_MAX_M (v2.19.1: 측방 거리 d×sin(geomDiff) ≤ 25m — 웹 extras.js 와 동일)
     static final double HEADING_MAX_ACCURACY_M = 25.0; // REAR_HEADING_MAX_ACCURACY_M
     static final double STATIONARY_SPEED_MPS = 0.5;    // REAR_STATIONARY_SPEED_MPS
     static final long STATIONARY_RESET_MS = 10000L;    // REAR_STATIONARY_RESET_MS
@@ -342,7 +343,7 @@ final class RearCameraMonitor {
         return diff != null && diff <= HEADING_MAX_DIFF_DEG;
     }
 
-    /** FixA: 기하 게이트(≤95°) 항상 적용 + 진행 방향 기준 앞쪽(≤95°) 검사. */
+    /** FixA: 기하 게이트(≤60°) + v2.19.1 측방 거리(≤25m) 항상 적용 + 진행 방향 기준 앞쪽(≤95°) 검사. */
     private static boolean isAhead(double lat, double lng, Cam cam, Double headingDeg, double distanceM) {
         if (cam == null) return true;
         if (cam.isBidirectional()) return true;
@@ -354,6 +355,9 @@ final class RearCameraMonitor {
         Double geomDiff = bearingDiff(toCam, cb);
         if (geomDiff == null) return true;
         if (geomDiff > GEOMETRY_MAX_DIFF_DEG) return false;
+        // v2.19.1: 측방 거리(단속 도로 축에서 옆으로 벗어난 거리) — 25m 초과면 옆 골목·평행 골목 오탐으로 보고 차단
+        double lateral = distanceM * Math.sin(Math.toRadians(geomDiff));
+        if (lateral > LATERAL_MAX_M) return false;
         Double rider = normalizeHeading(headingDeg);
         if (rider == null) return true;
         Double diff = bearingDiff(toCam, rider);

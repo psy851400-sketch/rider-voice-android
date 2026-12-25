@@ -64,11 +64,16 @@ import java.util.TimeZone;
  *     로 판정. 접근하면 헤드업 알림(rider_rear 채널) + 진동 + TTS "후면 카메라 단속 중입니다. 안전 운전하세요."(0.9배).
  *  ③ 상시 알림 "라이더 보이스 감시 중" + "중지" 액션 버튼.
  *
- *  ▸ 이중 울림 방지: 앱 화면이 보이는 동안(MainActivity onResume → setAppForeground(true))에는
- *     WebView JS 가 긴급·후면 알림을 맡으므로 서비스는 소리·알림을 내지 않는다.
- *     JS 가 알린 카메라는 notifyRearFromWeb → prefs 쿨다운(rear_alerted_json)을 공유해 다음에 서비스가
- *     화면 꺼짐 상태로 이어받아도 3분 안에 같은 카메라를 다시 울리지 않는다.
- *     JS 가 읽은 긴급 글 id 는 markUrgentSeen → seen_urgent_ids 에 들어가 서비스가 다시 울리지 않는다.
+ *  ▸ 이중 울림 방지 (v2.19.1 개정):
+ *     · 후면 단속카메라 안내의 단일 화자(話者)는 이 서비스다 — 앱이 화면 앞에 있을 때(appForeground=true)에도
+ *       후면 카메라는 서비스가 알림·진동·TTS 를 낸다. 웹(WebView JS)은 배달 중 감시가 켜져 있고 후면 카메라 알림이
+ *       켜져 있으면 웹 TTS·띵동·진동 대신 화면 띠만 표시한다(그래서 두 음성이 겹치지 않는다).
+ *       JS 가 직접 알리는 경우(웹 브라우저 · 감시 꺼짐)에는 notifyRearFromWeb → prefs 쿨다운을 공유해
+ *       다음에 서비스가 이어받아도 3분 안에 같은 카메라를 다시 울리지 않는다.
+ *     · 긴급·동네 심부름은 앱이 화면 앞에 있으면(appForeground=true) WebView JS 가 알린다.
+ *       JS 가 읽은 긴급 글 id 는 markUrgentSeen → seen_urgent_ids 에 들어가 서비스가 다시 울리지 않는다.
+ *  ▸ v2.19.1 🔕 알림 받기/끄기(alertsEnabled=false): 긴급·심부름은 알림·진동·TTS 없이 본 것만 기록한다
+ *     (후면 카메라 알림은 홈 카드 #rearToggleBtn 의 별도 토글로 독립 동작).
  */
 public class RiderMonitorService extends Service {
 
@@ -81,6 +86,7 @@ public class RiderMonitorService extends Service {
     public static final String KEY_SUPA_KEY = "supa_key";
     public static final String KEY_REAR_ENABLED = "rear_enabled";
     public static final String KEY_URGENT_ENABLED = "urgent_enabled";
+    public static final String KEY_ALERTS_ENABLED = "alerts_enabled";   // v2.19.1: 🔔 알림 받기/끄기 마스터 (긴급·심부름 알림만 · 후면 카메라 알림은 별도)
     public static final String KEY_REGION = "region";
     public static final String KEY_RADIUS_M = "radius_m";
     public static final String KEY_RUNNING = "running";
@@ -504,7 +510,8 @@ public class RiderMonitorService extends Service {
                 String alertedJson = rearMonitor.alertedToJson(now);
                 prefs.edit().putString(KEY_REAR_ALERTED, alertedJson).apply();
                 if (alert == null || alert.cam == null) return;
-                if (appForeground) return;   // 앱이 보일 때는 WebView JS 가 알린다 (이중 울림 방지)
+                // v2.19.1: 후면 카메라는 앱이 화면 앞에 있을 때(appForeground)에도 서비스가 단일 화자로 알린다.
+                //   (종전: if (appForeground) return; → 웹과 서비스가 동시에 TTS 를 내 겹쳐 들리던 원인)
                 if (rearMonitor.alertedFromWebSince(alert.cam.id, now - 1500L)) return;
                 fireRearAlert(alert);
             } catch (Exception ignored) {
@@ -636,6 +643,13 @@ public class RiderMonitorService extends Service {
             }
         }
         if (newest == null) return;
+        // v2.19.1: 🔕 알림 받기/끄기 — 꺼짐이면 알림·진동·TTS 없이 '본 것'만 기록해 다시 켜도 밀린 알림이 울리지 않게 한다
+        if (!prefs.getBoolean(KEY_ALERTS_ENABLED, true)) {
+            for (JSONObject p : active) addSeenId(seen, p.optString("id", ""));
+            addSeenId(seen, newest.optString("id", ""));
+            saveSeenUrgentIds(seen);
+            return;
+        }
         if (appForeground) return;   // 앱이 보이면 WebView JS 가 알린다 (JS 가 markUrgentSeen 호출)
 
         // 밀린 글을 무더기로 울리지 않도록: 가장 최신 1건만 울리고 그보다 오래된 활성 글은 조용히 확인 처리
@@ -651,6 +665,7 @@ public class RiderMonitorService extends Service {
 
     private void fireUrgentAlert(JSONObject post) {
         try {
+            if (!prefs.getBoolean(KEY_ALERTS_ENABLED, true)) return;   // v2.19.1: 🔕 알림 끄기
             String id = post.optString("id", "");
             String region = post.optString("region", "");
             String body = post.optString("body", "");
@@ -707,6 +722,13 @@ public class RiderMonitorService extends Service {
             }
         }
         if (newest == null) return;
+        // v2.19.1: 🔕 알림 받기/끄기 — 꺼짐이면 알림·진동·TTS 없이 '본 것'만 기록
+        if (!prefs.getBoolean(KEY_ALERTS_ENABLED, true)) {
+            for (JSONObject p : active) addSeenId(seen, p.optString("id", ""));
+            addSeenId(seen, newest.optString("id", ""));
+            saveSeenIds(KEY_SEEN_ERRAND_IDS, seen);
+            return;
+        }
         if (appForeground) return;   // 앱이 보이면 WebView JS 가 알린다 (JS 가 markErrandSeen 호출)
 
         // 밀린 심부름을 무더기로 울리지 않도록: 가장 최신 1건만 울리고 나머지 활성 글은 조용히 확인 처리
@@ -722,6 +744,7 @@ public class RiderMonitorService extends Service {
 
     private void fireErrandAlert(JSONObject errand) {
         try {
+            if (!prefs.getBoolean(KEY_ALERTS_ENABLED, true)) return;   // v2.19.1: 🔕 알림 끄기
             String id = errand.optString("id", "");
             String region = errand.optString("region", "");
             String pickup = errand.optString("pickup", "");

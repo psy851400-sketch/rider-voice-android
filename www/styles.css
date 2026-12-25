@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.19.0)
+ * 라이더 보이스 - styles.css (v2.19.1)
+ * v2.19.1: 🔇 후면 카메라 안내 이중 겹침 수리(스타일 변경 없음) + 🔔 알림 받기/끄기 전원 스위치 — 헤더 원형 🔔 버튼(#inboxBtn) 꺼짐 상태 .inbox-btn.is-off(회색·흐리게 · 점선 테두리 · 🔕) · 켜짐 .inbox-btn.is-on
  * v2.19.0: 🙋 동네 심부름 — ① 홈 큰 카드 .home-errand-card(#homeErrandBtn · #homeErrandBadge · keep-all) ② #errandSheet 전용 시트(.errand-sheet · .errand-subtabs/.errand-subtab 2개 · .errand-panel) ③ 요청 올리기 폼(.errand-label · .errand-fee-quick · .errand-vehicle-seg · 🔒 .errand-private-box 점선 파란 상자) ④ 심부름 카드(.errand-card · .is-car 주황 테두리 · .errand-badge.is-open/is-accepted/is-vehicle.is-car · .errand-route 19px · .errand-fee 19px · .errand-private · .errand-actions 2열 원탭 버튼 52px · .errand-confirm 1회 확인) ⑤ 목록 도구(.errand-vehicle-filter · .errand-refresh) · 정적 캐시 v69 · SW_APP_VERSION = 'v2.19.0'
  * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — ① 설정 기본 지역 원탭 칩(.city-chips · .city-chip · 52px · word-break: keep-all · flex-wrap: wrap · .chip.is-active 주황 강조 · #detectCityBtn · #cityCard 여백) · ② #tab-settings 하단 여백(🚨 긴급 버튼 64px + 72px — 기본 지역 카드·지역 저장 버튼이 가리지 않게) · ③ 채팅방 안내 글 #communityAdminBar word-break: keep-all · overflow-wrap: break-word ('광/고' 중간 끊김 제거) · 정적 캐시 v68 · SW_APP_VERSION = 'v2.18.1'
  * v2.18.0: 🚀 2단계 네이티브 앱 + 실기기 UI — ⓪ (1000021096 · 사장님 지시 10:45~10:46) 홈 후면 카메라 카드는 제목 + 켜기/끄기 버튼만: #homeRearCard 의 #rearStatusLine(초록 상태 박스)·#rearHeadingLine·.rear-radius-row(알림 거리 200/250/300/500)·#rearLogDetails(최근 알림 기록) display:none !important + hidden (알림 거리는 300m 고정) · ① 검은 토스트 팝업(.toast) 단어 단위 줄바꿈 완전 수리(word-break: keep-all · overflow-wrap: break-word · min-width: min(240px, 80vw) · max-width: min(88vw, 340px) · padding: 14px 18px · line-height: 1.45 · text-align: center) ② 상단 스크롤 '설정' 제목 잘림 수정(html scroll-padding-top: calc(var(--topbar-h, 112px) + 12px) · .panel-title scroll-margin-top · html/.main overflow-anchor: none · syncBottomBarVars 가 --topbar-h 갱신) ③ APK 전용 🔋 배터리 제한 없음 버튼(.native-battery-btn) · 나머지 스타일 그대로 · 정적 캐시 v67
@@ -2689,6 +2690,18 @@ body.ad-visible .ad-bar.is-over-splash {
   -webkit-tap-highlight-color: transparent;
 }
 .inbox-btn:active { transform: scale(0.96); background: var(--card-2); }
+/* v2.19.1 🔔 알림 받기/끄기 전원 스위치 — 꺼짐이면 회색·흐리게(🔕 알림 끄기) · 켜짐이면 기존 🔔 알림 받기 */
+.inbox-btn.is-off {
+  background: var(--card-2, #eef1f5);
+  color: #8a9099;
+  border-color: #c9ced6;
+  border-style: dashed;
+  opacity: 0.78;
+}
+.inbox-btn.is-on {
+  border-color: var(--accent, #ff6b00);
+}
+.inbox-btn.is-off .inbox-btn-icon { filter: grayscale(1); }
 .inbox-btn-icon { font-size: 18px; line-height: 1; }
 .inbox-badge {
   position: absolute;

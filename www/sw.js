@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - sw.js (v2.19.0)
+ * 라이더 보이스 - sw.js (v2.19.1)
+ * v2.19.1: 🔇 후면 카메라 안내 이중 겹침 수리 + 🔔 알림 받기/끄기 전원 스위치 + 🔓 후면 카메라 측방 오탐 차단 — ① push 핸들러가 IndexedDB(rider_voice_sw_kv_v1 / kv · key 'alertsOn')로 알림 받기/끄기를 읽어, 꺼짐(false)이면 알림창(showNotification)·띵동·URGENT_SPEAK 낭독을 모두 내지 않는다(값이 없거나 IDB 미지원이면 켜짐으로 간주) · 앱 message SET_ALERTS 로도 받는다 ② 정적 자산 캐시를 v70 으로 올림 · SW_APP_VERSION = 'v2.19.1'
  * v2.19.0: 🙋 동네 심부름 요청·알림 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.19.0). OSRM 실거리(router.project-osrm.org) 요청은 서비스워커가 가로채지 않고 브라우저가 직접 받게 한다. 정적 캐시를 v69 로 올림 · SW_APP_VERSION = 'v2.19.0'.
  * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.18.1). Nominatim 역지오코딩(nominatim.openstreetmap.org) 요청은 서비스워커가 가로채지 않고 브라우저가 직접 받게 한다. 정적 캐시를 v68 로 올림 · SW_APP_VERSION = 'v2.18.1'.
  * v2.18.0: 🚀 라이더 보이스 2단계 네이티브 앱 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.18.0 · 네이티브 브리지/CSS). 정적 캐시를 v67 로 올림 · SW_APP_VERSION = 'v2.18.0'.
@@ -105,8 +106,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v69';
-var SW_APP_VERSION = 'v2.19.0';
+var CACHE_NAME = 'rider-voice-app-v70';
+var SW_APP_VERSION = 'v2.19.1';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [
@@ -280,6 +281,47 @@ function swSameUrgentRegion(postScope, viewerScope) {
 
 // 앱이 message SET_REGION 으로 알려 주는 이 기기의 기본 지역 범위 (서비스워커가 살아 있는 동안 메모리에 유지 · 재시작되면 '' = 거르지 않음)
 var clientRegionScope = '';
+// v2.19.1 🔔 알림 받기/끄기 — push 시 IndexedDB(rider_voice_sw_kv_v1/kv 'alertsOn')를 읽어 꺼짐이면 알림·띵동·낭독을 모두 내지 않는다
+var SW_KV_DB = 'rider_voice_sw_kv_v1';
+var clientAlertsOn = true;   // 앱 message SET_ALERTS 로 받은 메모리 값 (IndexedDB 를 못 읽을 때 폴백)
+function swReadAlertsOn() {
+  return new Promise(function (resolve) {
+    try {
+      if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') { resolve(clientAlertsOn !== false); return; }
+      var req = indexedDB.open(SW_KV_DB, 1);
+      req.onupgradeneeded = function () { try { if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv'); } catch (e) {} };
+      req.onerror = function () { resolve(clientAlertsOn !== false); };
+      req.onsuccess = function () {
+        try {
+          var db = req.result;
+          if (!db.objectStoreNames.contains('kv')) { try { db.close(); } catch (e) {} resolve(clientAlertsOn !== false); return; }
+          var tx = db.transaction('kv', 'readonly');
+          var g = tx.objectStore('kv').get('alertsOn');
+          g.onsuccess = function () { try { db.close(); } catch (e) {} resolve(g.result === false ? false : true); };
+          g.onerror = function () { try { db.close(); } catch (e) {} resolve(clientAlertsOn !== false); };
+        } catch (e) { resolve(clientAlertsOn !== false); }
+      };
+    } catch (e) { resolve(clientAlertsOn !== false); }
+  });
+}
+function swWriteAlertsOn(on) {
+  try {
+    if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') return;
+    var req = indexedDB.open(SW_KV_DB, 1);
+    req.onupgradeneeded = function () { try { if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv'); } catch (e) {} };
+    req.onerror = function () {};
+    req.onsuccess = function () {
+      try {
+        var db = req.result;
+        if (!db.objectStoreNames.contains('kv')) { try { db.close(); } catch (e) {} return; }
+        var tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(on !== false, 'alertsOn');
+        tx.oncomplete = function () { try { db.close(); } catch (e) {} };
+        tx.onerror = function () { try { db.close(); } catch (e) {} };
+      } catch (e) { try { req.result.close(); } catch (e2) {} }
+    };
+  } catch (e) {}
+}
 
 function pushPayloadFromEvent(event) {
   var data = {};
@@ -337,36 +379,46 @@ self.addEventListener('push', function (event) {
   // v2.17.15: 내 기본 지역 범위와 다른 지역 긴급 푸시는 알림창·낭독 모두 하지 않는다 (이중 방어)
   var pushScope = p.scope ? swRegionScopeOf(p.scope) : swRegionScopeOf(p.region);
   if (!swSameUrgentRegion(pushScope, clientRegionScope)) return;
-  var body = p.body || (p.region ? (p.region + '에서 단속 중입니다.') : '긴급 단속 알림이 도착했어요');
-  // v2.16.3: 같은 글(postId)은 같은 태그 → Database Webhook 과 앱 직접 호출로 푸시가 2번 와도 OS 알림창에서 1개로 합쳐진다.
-  //          renotify: false → 같은 태그로 합쳐질 때 다시 소리·진동을 울리지 않는다.
-  var tag = PUSH_TAG_PREFIX + (p.postId || '');
-  var opts = {
-    body: body,
-    tag: tag,
-    renotify: false,
-    silent: false,                 // v2.17.6: 알림 소리를 끄지 않는다(기본값과 같지만 명시 — 앱이 꺼져 있을 때도 알림 소리가 나게)
-    requireInteraction: true,
-    vibrate: [300, 100, 300, 100, 500],
-    icon: './icon-192.png',
-    badge: './icon-192.png',
-    actions: PUSH_ACTIONS,
-    data: {
-      url: urgentSpeakUrl(p),
-      title: p.title,
-      body: p.body,
-      postId: p.postId,
-      region: p.region,
-      scope: p.scope
-    }
+  // v2.19.1: 🔕 알림 끄기면 알림창·띵동·URGENT_SPEAK 낭독을 모두 내지 않는다 (IndexedDB 에 저장된 앱 설정을 읽는다)
+  var showPush = function (alertsOnNow) {
+    if (!alertsOnNow) return;
+    var body = p.body || (p.region ? (p.region + '에서 단속 중입니다.') : '긴급 단속 알림이 도착했어요');
+    // v2.16.3: 같은 글(postId)은 같은 태그 → Database Webhook 과 앱 직접 호출로 푸시가 2번 와도 OS 알림창에서 1개로 합쳐진다.
+    //          renotify: false → 같은 태그로 합쳐질 때 다시 소리·진동을 울리지 않는다.
+    var tag = PUSH_TAG_PREFIX + (p.postId || '');
+    var opts = {
+      body: body,
+      tag: tag,
+      renotify: false,
+      silent: false,                 // v2.17.6: 알림 소리를 끄지 않는다(기본값과 같지만 명시 — 앱이 꺼져 있을 때도 알림 소리가 나게)
+      requireInteraction: true,
+      vibrate: [300, 100, 300, 100, 500],
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      actions: PUSH_ACTIONS,
+      data: {
+        url: urgentSpeakUrl(p),
+        title: p.title,
+        body: p.body,
+        postId: p.postId,
+        region: p.region,
+        scope: p.scope
+      }
+    };
+    var shown = self.registration.showNotification(p.title, opts);
+    // v2.17.7: 알림창을 띄운 뒤 같은 원본의 열린 창(백그라운드 포함) 모두에 URGENT_SPEAK 를 보낸다.
+    //  notificationclick 과 같은 payload 형태(title, body, postId, region, scope) — 앱이 살아 있으면 알림을 누르지 않아도 바로 읽는다.
+    var speakPayload = { title: p.title, body: p.body, postId: p.postId, region: p.region, scope: p.scope };
+    return Promise.resolve(shown).then(function () {
+      return postUrgentSpeakToClients(speakPayload);
+    }).catch(function () {});
   };
-  var shown = self.registration.showNotification(p.title, opts);
-  // v2.17.7: 알림창을 띄운 뒤 같은 원본의 열린 창(백그라운드 포함) 모두에 URGENT_SPEAK 를 보낸다.
-  //  notificationclick 과 같은 payload 형태(title, body, postId, region, scope) — 앱이 살아 있으면 알림을 누르지 않아도 바로 읽는다.
-  var speakPayload = { title: p.title, body: p.body, postId: p.postId, region: p.region, scope: p.scope };
-  var run = Promise.resolve(shown).then(function () {
-    return postUrgentSpeakToClients(speakPayload);
-  }).catch(function () {});
+  // IndexedDB 를 못 쓰는 환경(시험용 QuickJS 등)은 메모리 값(SET_ALERTS)으로 즉시 판단한다
+  if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') {
+    showPush(clientAlertsOn !== false);
+    return;
+  }
+  var run = swReadAlertsOn().then(showPush).catch(function () {});
   if (event && typeof event.waitUntil === 'function') event.waitUntil(run);
 });
 
@@ -421,6 +473,11 @@ self.addEventListener('message', function (event) {
   // v2.17.15: 앱이 알려 주는 이 기기의 기본 지역 범위 (예: '춘천' · '서울' · '' = 전국/미설정)
   if (d && d.type === 'SET_REGION') {
     clientRegionScope = swRegionScopeOf(String(d.scope || ''));
+  }
+  // v2.19.1: 🔔 알림 받기/끄기 — 앱이 알려 주는 값을 메모리와 IndexedDB 에 둘 다 둔다 (push 핸들러가 읽는다)
+  if (d && d.type === 'SET_ALERTS') {
+    clientAlertsOn = d.on !== false;
+    swWriteAlertsOn(clientAlertsOn);
   }
   // v2.17.13: 앱이 '어느 새 버전인지' 구분해 한 번만 음성 안내할 수 있게 버전을 알려 준다
   if (d && d.type === 'GET_VERSION') {

@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.19.0)
+ * 라이더 보이스 - app.js (v2.19.1)
+ * v2.19.1: 🔇 후면 단속카메라 안내 이중 겹침 수리 + 🔔 알림 받기/끄기 전원 스위치 — ① APK 에서 후면 단속카메라 안내(알림·진동·음성)의 단일 화자(話者) = RiderMonitorService(배달 중 감시 켜짐 + 후면 카메라 알림 켜짐) · 웹 fireRearAlert 는 그때 화면 띠(#rearAlertOverlay)와 기록만 갱신(announceRearAlert·navigator.vibrate·new Notification·notifyRearFromWeb 생략) — 네이티브 감시가 꺼져 있거나 웹(브라우저)이면 기존처럼 웹이 직접 알림 ② 상단 헤더 원형 🔔 버튼(#inboxBtn) = 알림 받기(🔔)/알림 끄기(🔕) 전원 스위치 — 한 번 탭 → state.settings.alertsOn 토글 + 토스트·음성('알림을 껐어요'/'알림을 켰어요') · 꺼짐이면 회색(.is-off) · 길게 누르기(600ms)·채팅방 🔔 버튼(#communityInboxBtn)·설정 🔔 알림함 버튼(#settingsInboxBtn)으로 🔔 알림함 열기 ③ 알림 끄기 = 긴급 단속 알림(띵동·진동·TTS·빨간 긴급 바)·동네 심부름 알림(토스트·TTS)·새 글 상단 배너/OS 알림·Web Push(sw.js IndexedDB rider_voice_sw_kv_v1 alertsOn)·네이티브 감시 서비스(urgent/errand 헤드업·진동·TTS) 모두 조용 · 알림함 기록(inboxRecordPost·inboxSyncFromFeed)은 계속 쌓임 · 후면 단속카메라 알림(#rearToggleBtn)은 별도 토글 그대로(마스터와 독립) ④ 기본값 켜짐(alertsOn: true) · 설정 안내 한 줄 · 정적 캐시 v70 · SW_APP_VERSION = 'v2.19.1'
  * v2.19.0: 🙋 동네 심부름 요청·알림 — ① 홈 큰 카드 #homeErrandBtn → #errandSheet (2개 서브탭: 🙋 심부름 보기 | ✍️ 요청 올리기) ② 요청 올리기: 공개 칸(지역·출발 동·도착 동·할 일·수고비) + 🔒 비공개 칸(출발 상세 주소·도착 상세 주소·연락처 — 수락한 라이더에게만) · 희망 이동수단 칩 3개(상관없음 any · 🏍️ 오토바이 bike · 🚗 차량(큰 짐·많음) car) · 🎤 말로 적기 · 📏 실거리로 수고비 추천(OSRM 무료 도로 실거리 → 기본 5,000원 + 2km 초과 1km당 1,000원 · 500원 반올림) ③ 심부름 보기: 같은 지역(기본 지역/전국) open·accepted 목록 · 🚗 차량 필요/🏍️ 오토바이 배지 · 🚗 차량만 필터 · 🤝 심부름 수락(1회 확인 · 선택 라이더 연락처) → accept_errand_request 반환값(phone·pickup_detail·dropoff_detail)을 localStorage 에 저장 → 🗺️ 출발 티맵 · 🗺️ 도착 티맵(intent:// tmap) · 📞 전화(tel:) · 💬 문자(sms:) · ✅ 완료 · ❌ 요청 취소 · 요청자용 get_my_errand_contact 라이더 연락처 ④ 15초 포그라운드 폴링: 새 같은 지역 open 심부름 → 상단 토스트 + TTS "딩동! 새 심부름 요청이 왔어요…"(차량 필요면 "차량 필요한 심부름이 왔어요!") — 내가 올린 글·본 id 중복 0 · 네이티브 markErrandSeen 공유 ⑤ 뒤로 가기 __rvHandleBack 에 errandSheet 추가 · 정적 캐시 v69 · SW_APP_VERSION = 'v2.19.0'
  * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — ① capacitor.config.json captureInput: false (삼성/Android 한글 IME 조합 입력 수리, 앱 설정) · ② 설정 기본 지역 원탭 버튼(#cityChips · #cityChipsWide 의 .city-chip(data-city) · selectCityChip → #setCity.value → saveCitySetting() → 헤더·notifySwRegionScope·푸시 구독 region·네이티브 updateMonitorConfig 즉시 동기화 + 토스트 · updateCityChipsUI 로 현재 지역 칩 is-active 주황 강조 — regionScopeOf 로 느슨하게 비교해 '춘천'·'강원특별자치도 춘천시' 직접 입력도 '춘천시' 칩 강조) · ③ 📍 내 위치로 자동 맞추기(#detectCityBtn · detectCityByLocation · getCurrentPosition 8초 → reverseGeocodeCity Nominatim HTTPS 8초 타임아웃 accept-language=ko · cityFromReverseGeocode: '강원특별자치도 춘천시' → '춘천시', 광역시·제주는 '서울'·'부산'·'제주' · 실패 시 솔직한 토스트) · ④ #setCity 키보드 Enter → saveCitySetting() + blur() · ⑤ 채팅방 안내 글 #communityAdminBar '광/고' 줄바꿈 keep-all(CSS) · 정적 캐시 v68 · SW_APP_VERSION = 'v2.18.1'
  * v2.18.0: 🚀 라이더 보이스 2단계 네이티브 앱 (Capacitor RiderNative 플러그인 연동) — ① 안드로이드 앱(APK)에서만 window.Capacitor.Plugins.RiderNative 자동 감지(riderNativePlugin · 웹에서는 기존 코드 100% 그대로) ② 네이티브 SpeechRecognizer 어댑터(RiderNativeSpeechRecognition · speechState ready/sound/speech/end · speechRms · speechPartial · speechFinal · speechError · 미지원 시 webkitSpeechRecognition 자동 폴백 · 긴급 말하기·말로 주소 찾기·말해서 올리기·긴급 확인 듣기·정산/전화/정비 음성 전부 적용) ③ 네이티브 TextToSpeech(speakNativeTts · 오디오 포커스 덕킹 · priority rear/urgent/normal · speakStart/speakDone · 실패 시 speechSynthesis 폴백) ④ '꺼져 있을 때도 긴급 알림 받기' 토글 → APK 에서는 '배달 중 감시 (화면 꺼져도 알림)' 전경 서비스(RiderMonitorService) 토글로 동작(startMonitor·stopMonitor·getMonitorStatus·updateMonitorConfig·requestIgnoreBatteryOptimizations · 🔋 배터리 제한 없음 버튼) ⑤ 이중 울림 방지 — 앱이 보일 때는 JS 가 알리고 notifyRearFromWeb(같은 camId 쿨다운 공유)·markUrgentSeen(읽은 긴급 id 공유) 로 서비스와 동기화 ⑥ 탭 전환 시 두 번 scrollTo + --topbar-h 측정(상단 스크롤 제목 잘림 수정) · 정적 캐시 v67 · SW_APP_VERSION = 'v2.18.0'
@@ -303,7 +304,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.19.0';
+  var APP_VERSION = 'v2.19.1';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -356,6 +357,7 @@
     notifyBanner: true,
     notifyTts: true,
     urgentSound: true,
+    alertsOn: true,   // v2.19.1: 🔔 알림 받기/끄기 전원 스위치 (다른 라이더·일반인이 보내는 알림 마스터 · 후면 카메라 알림은 별도)
     osNotify: false,
     keepScreenOn: true,   // v2.17.6: 화면 켜짐 유지(Wake Lock) 기본 켜짐 — 배달 중 화면 꺼짐 방지
     rearAlert: false,
@@ -904,6 +906,7 @@
     state.settings.rearAlert = !!state.settings.rearAlert;
     state.settings.showAdBar = state.settings.showAdBar !== false;
     state.settings.urgentSound = state.settings.urgentSound !== false;
+    state.settings.alertsOn = state.settings.alertsOn !== false;   // v2.19.1: 🔔 알림 받기/끄기 기본 켜짐
     state.settings.keepScreenOn = state.settings.keepScreenOn !== false;   // v2.17.6: 기본 켜짐
 
     var earnings = readJSON(KEYS.earnings, []);
@@ -4130,6 +4133,11 @@
 
   function urgentSoundEnabled() { return state.settings.urgentSound !== false; }
 
+  // v2.19.1 🔔 알림 받기 / 🔕 알림 끄기 — 상단 헤더 원형 🔔 버튼(#inboxBtn)이 "다른 라이더·일반인이 보내는 알림"의 전원 스위치.
+  //  켜짐(alertsOn !== false)이 기본. 꺼짐이면 긴급 단속 알림·동네 심부름 알림·새 글 상단 배너/OS 알림·Web Push·네이티브 감시 서비스가 조용해진다.
+  //  알림함 기록은 계속 쌓이고, 후면 단속카메라 알림(홈 카드 #rearToggleBtn)은 별도 토글로 독립 동작한다.
+  function alertsOn() { return state.settings.alertsOn !== false; }
+
   /* ------------------------------------------------------------------ *
    * 📍 v2.17.15 지역별 긴급 알림 — 공용 지역 범위 키 (앱 · sw.js · 서버 send-urgent-push/index.ts 와 같은 규칙)
    *  · 특별시·광역시·특별자치시는 항상 짧은 광역 이름으로 통일 (서울 강남구 / 서울특별시 / 서울시 송파구 / 서울 · 강남역 → 서울)
@@ -4714,6 +4722,7 @@
     var id = String(post.id || '');
     markUrgentRead(id);        // 같은 글은 한 번만 — 앱을 다시 열어도 다시 안 알린다
     urgent.pendingAfterSplash = false;
+    if (!alertsOn()) { inboxRecordPost(post); return; }   // v2.19.1: 🔕 알림 끄기 — 알림함 기록만 (띵동·진동·음성·빨간 긴급 바 없음)
     showUrgentBar(post);
     if (!urgentSoundEnabled()) return;   // 끄면 빨간 긴급 바만 뜨고 소리·진동은 안 낸다
     try { if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {}
@@ -4899,7 +4908,8 @@
     var cb = $('communityInboxBadge');
     if (cb) { cb.hidden = c.unread <= 0; cb.textContent = label; }
     var ibtn = $('inboxBtn');
-    if (ibtn) ibtn.setAttribute('aria-label', '알림함 열기' + (c.unread ? (' (새 알림 ' + c.unread + '개)') : ''));
+    if (ibtn) ibtn.setAttribute('data-unread', c.unread ? String(c.unread) : '');
+    updateAlertsSwitchUI();
     var sum = $('inboxSummary');
     if (sum) {
       sum.textContent = c.total
@@ -4911,6 +4921,102 @@
       clearBtn.hidden = c.total <= 0;
       clearBtn.textContent = '🗑️ 전체 삭제';
     }
+  }
+
+  // v2.19.1 🔔 알림 받기 / 🔕 알림 끄기 — 상단 헤더 원형 🔔 버튼(#inboxBtn)을 전원 스위치로 바꿈
+  //  한 번 탭 = 켜기/끄기 토글 · 길게 누르기(600ms) = 🔔 알림함 열기 · 채팅방 🔔(#communityInboxBtn) · 설정 🔔 알림함(#settingsInboxBtn) 도 그대로.
+  function updateAlertsSwitchUI() {
+    var on = alertsOn();
+    var btn = $('inboxBtn');
+    if (btn) {
+      btn.classList.toggle('is-on', on);
+      btn.classList.toggle('is-off', !on);
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+      btn.setAttribute('aria-label', on
+        ? '알림 받기 켜짐 — 한 번 탭하면 알림 끄기, 길게 누르면 알림함'
+        : '알림 끄기 꺼짐 — 한 번 탭하면 알림 받기, 길게 누르면 알림함');
+    }
+    var ic = $('inboxBtnIcon');
+    if (ic) ic.textContent = on ? '🔔' : '🔕';
+    var lb = $('inboxBtnLabel');
+    if (lb) lb.textContent = on ? '알림 받기' : '알림 끄기';
+  }
+
+  // 서비스워커(sw.js push)가 읽을 수 있는 IndexedDB 에 알림 켜짐/꺼짐을 써 둔다 (SW 는 localStorage 를 못 읽는다)
+  var SW_KV_DB = 'rider_voice_sw_kv_v1';
+  function writeSwAlertsSetting(on) {
+    try {
+      if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') return;
+      var req = indexedDB.open(SW_KV_DB, 1);
+      req.onupgradeneeded = function () { try { var db = req.result; if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv'); } catch (e) {} };
+      req.onerror = function () {};
+      req.onsuccess = function () {
+        try {
+          var db = req.result;
+          if (!db.objectStoreNames.contains('kv')) { try { db.close(); } catch (e) {} return; }
+          var tx = db.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put(on !== false, 'alertsOn');
+          tx.oncomplete = function () { try { db.close(); } catch (e) {} };
+          tx.onerror = function () { try { db.close(); } catch (e) {} };
+        } catch (e) { try { req.result.close(); } catch (e2) {} }
+      };
+    } catch (e) {}
+  }
+
+  function notifySwAlertsSetting() {
+    try {
+      writeSwAlertsSetting(alertsOn());
+      if (typeof navigator === 'undefined' || !navigator.serviceWorker) return;
+      var on = alertsOn();
+      var send = function (reg) {
+        try { if (reg && reg.active && typeof reg.active.postMessage === 'function') reg.active.postMessage({ type: 'SET_ALERTS', on: on }); } catch (e) {}
+      };
+      if (navigator.serviceWorker.ready && typeof navigator.serviceWorker.ready.then === 'function') {
+        navigator.serviceWorker.ready.then(function (reg) { send(reg); }, function () {});
+      }
+    } catch (e) {}
+  }
+
+  function syncAlertsToBackground() {
+    notifySwAlertsSetting();
+    try { syncNativeMonitorConfig(); } catch (e) {}   // v2.19.1: 네이티브 감시 서비스(RiderMonitorService)에도 알림 켜짐/꺼짐 전달
+  }
+
+  var inboxBtnPressTimer = null;
+  var inboxBtnLongFired = false;
+  function bindInboxSwitchButton() {
+    var btn = $('inboxBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function (ev) {
+      if (inboxBtnLongFired) { inboxBtnLongFired = false; if (ev && ev.preventDefault) ev.preventDefault(); return; }
+      toggleAlertsMaster();
+    });
+    try {
+      btn.addEventListener('pointerdown', function () {
+        inboxBtnLongFired = false;
+        if (inboxBtnPressTimer) { try { clearTimeout(inboxBtnPressTimer); } catch (e) {} }
+        inboxBtnPressTimer = setTimeout(function () {
+          inboxBtnPressTimer = null;
+          inboxBtnLongFired = true;
+          openInbox();
+        }, 600);
+      });
+      var cancelPress = function () { if (inboxBtnPressTimer) { try { clearTimeout(inboxBtnPressTimer); } catch (e) {} inboxBtnPressTimer = null; } };
+      btn.addEventListener('pointerup', cancelPress);
+      btn.addEventListener('pointercancel', cancelPress);
+      btn.addEventListener('pointerleave', cancelPress);
+    } catch (e) {}
+  }
+
+  function toggleAlertsMaster() {
+    state.settings.alertsOn = !alertsOn();
+    saveSettings();
+    updateAlertsSwitchUI();
+    syncAlertsToBackground();
+    var msg = alertsOn() ? '알림을 켰어요' : '알림을 껐어요';
+    if (!alertsOn()) { try { dismissUrgentAlert(); } catch (e) {} }
+    toast(msg);
+    try { speak(msg, { force: true }); } catch (e) {}
   }
 
   // 새 긴급·공지 알림을 알림함에 기록한다 (id/postId 중복 방지 · 최신순 · 최대 100건)
@@ -6548,6 +6654,7 @@
       supabaseAnonKey: String((cc && cc.anonKey) || '').trim(),
       rearEnabled: !!state.settings.rearAlert,
       urgentEnabled: true,
+      alertsEnabled: alertsOn(),   // v2.19.1: 🔔 알림 받기/끄기 마스터 — 꺼짐이면 네이티브 감시 서비스는 긴급·심부름 알림(헤드업·진동·TTS)을 안 내고 본 것만 기록 (후면 카메라 알림은 별도 토글 그대로)
       region: String(state.settings.city || ''),
       radiusM: Number(X.REAR_DEFAULT_RADIUS) || 300   // v2.18.0: 300m 고정
     };
@@ -6920,6 +7027,8 @@
     var forceSpeak = !!(opts && opts.force);
     if (!forceSpeak && urgentSpeakRecentlyDone(pid, nowMs)) return post;
     if (post.id && post.id !== 'push') markUrgentRead(post.id);
+    // v2.19.1: 🔕 알림 끄기 — 알림함 기록만 하고 띵동·진동·음성·빨간 긴급 바는 내지 않는다 (사용자가 직접 "🔊 듣기"를 누른 force 는 예외)
+    if (!alertsOn() && !forceSpeak) { inboxRecordPost(post); urgent.pendingAfterSplash = false; return post; }
     push.bannerPost = post;
     showUrgentBar(post);
     // v2.17.3: 잠금 화면 위에서도 showUrgentBar 는 이미 is-over-splash 로 보인다.
@@ -8281,7 +8390,7 @@
       state.communityLastTopId = id;
       // v2.13.0: 새 글이 긴급 단속 알림이면 작은 상단 알림 대신 아래 긴급 바·큰 소리로 알린다
       var topIsUrgent = urgentIsActive(top) && !state.urgentRead[id];
-      if (!topIsUrgent && state.communityMineId !== id && state.settings.notifyBanner !== false) {
+      if (!topIsUrgent && state.communityMineId !== id && state.settings.notifyBanner !== false && alertsOn()) {
         showTopNotification(top, { source: 'poll' });
       }
     }
@@ -9154,6 +9263,7 @@
 
   function showTopNotification(post, opts) {
     opts = opts || {};
+    if (!alertsOn() && !opts.test) return;   // v2.19.1: 🔕 알림 끄기 — 새 글 상단 배너·OS 알림·낭독 없음
     var el = $('topNotifyBanner');
     if (!el) return;
     var cat = (post && post.category) ? String(post.category) : '동네 정보';
@@ -9181,7 +9291,7 @@
   }
 
   function testTopNotification() {
-    showTopNotification({ category: '단속 주의', region: '알림 시험', body: '(시험) 새 동네 정보가 올라오면 이렇게 위에 알려드려요.' });
+    showTopNotification({ category: '단속 주의', region: '알림 시험', body: '(시험) 새 동네 정보가 올라오면 이렇게 위에 알려드려요.' }, { test: true });
     toast('상단 알림을 시험해 봤어요');
   }
 
@@ -11269,11 +11379,25 @@
     }, REAR_DING_SPEECH_DELAY_MS);
   }
 
+  // v2.19.1 🔇 후면 단속카메라 안내 단일 화자(話者) — APK 에서 네이티브 감시 서비스(RiderMonitorService)가 켜져 있고
+  //  ('배달 중 감시' push.nativeOn) 후면 카메라 알림(state.settings.rearAlert)이 켜져 있으면, 알림·진동·TTS 는 서비스가 맡는다.
+  //  웹(WebView JS)은 화면 알림 띠(#rearAlertOverlay)와 기록만 갱신해 두 음성이 겹쳐 들리지 않게 한다.
+  //  네이티브 감시가 꺼져 있거나 웹(브라우저)이면 기존처럼 웹이 직접 알린다.
+  function nativeRearAlertSpeaker() {
+    if (!riderNativePlugin()) return false;
+    if (!push.nativeOn) return false;
+    if (!state.settings.rearAlert) return false;
+    return true;
+  }
+
   function fireRearAlert(cam, dist) {
     // 후면 단속카메라 알림 띠가 뜨면 하단 광고 바는 잠시 숨기고, 띠가 사라지면 이어서 보여 준다.
     if (adBar.visible) { adBar.pending = true; hideAdBar(); }
+    var nativeSpeaker = nativeRearAlertSpeaker();
     // v2.18.0: APK — 같은 카메라 쿨다운을 전경 서비스와 공유 (화면이 꺼진 뒤 이어받아도 3분 안에 다시 울리지 않음)
-    if (riderNativePlugin() && cam && cam.id) { try { riderNativeCall('notifyRearFromWeb', { camId: String(cam.id) }); } catch (e) {} }
+    // v2.19.1: 네이티브 서비스가 화자일 때는 notifyRearFromWeb 을 부르지 않는다 — 부르면 서비스가 alertedFromWebSince 로 건너뛰어
+    //          아무도 안 울리게 된다. 서비스는 자기 GPS fix 에서 직접 알리고 쿨다운을 기록한다.
+    if (!nativeSpeaker && riderNativePlugin() && cam && cam.id) { try { riderNativeCall('notifyRearFromWeb', { camId: String(cam.id) }); } catch (e) {} }
     var phrase = X.rearAlertPhrase(cam, dist);
     lastRearAlertPhrase = phrase;
     var label = (cam && cam.kind === '양방향') ? '양방향 단속카메라' : '후면 단속카메라';
@@ -11290,6 +11414,7 @@
       rearOverlayTimer = setTimeout(hideRearAlert, REAR_ALERT_SHOW_MS);
     }
     setRearAlertSoundHint(false);   // v2.17.5: 새 알림을 띄울 때는 안내 줄을 일단 숨기고, 잠겨 있을 때만 announceRearAlert 가 다시 켠다
+    if (nativeSpeaker) return;   // v2.19.1: 알림·진동·음성은 네이티브 감시 서비스가 낸다 (웹은 화면 띠·기록만 — 겹침 0)
     try { if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate([250, 120, 250]); } catch (e) {}
     try {
       if (state.settings.osNotify && typeof window.Notification !== 'undefined' && window.Notification && window.Notification.permission === 'granted') {
@@ -12406,7 +12531,10 @@
     if ($('errandVoiceBtn')) $('errandVoiceBtn').addEventListener('click', startErrandVoice);
     if ($('errandPostForm')) $('errandPostForm').addEventListener('submit', submitErrandRequest);
     if ($('errandList')) $('errandList').addEventListener('click', onErrandListClick);
-    if ($('inboxBtn')) $('inboxBtn').addEventListener('click', openInbox);
+    // v2.16.5 🔔 알림함 — 채팅방 🔔 · 닫기 · 필터(전체/긴급/공지) · 전체 비우기
+    // v2.19.1: 헤더 원형 🔔(#inboxBtn)은 알림 받기/끄기 전원 스위치 (한 번 탭 = 토글 · 길게 누르기 600ms = 🔔 알림함)
+    bindInboxSwitchButton();
+    if ($('settingsInboxBtn')) $('settingsInboxBtn').addEventListener('click', openInbox);
     if ($('communityInboxBtn')) $('communityInboxBtn').addEventListener('click', openInbox);
     if ($('inboxCloseBtn')) $('inboxCloseBtn').addEventListener('click', closeInbox);
     if ($('inboxDoneBtn')) $('inboxDoneBtn').addEventListener('click', closeInbox);
@@ -13776,6 +13904,7 @@
     for (var c = 0; c < fresh.length; c++) markErrandSeenId(fresh[c].id, true);
     for (var d = 0; d < list.length; d++) markErrandSeenId(list[d].id, true);
     if (opts && opts.noAlert) return;
+    if (!alertsOn()) return;   // v2.19.1: 🔕 알림 끄기 — 새 심부름이어도 토스트·TTS 없음 (목록·뱃지는 그대로 갱신)
     var msg = errandAlertSpeech(top);
     toast(msg);
     speak(msg, { force: true });
@@ -14477,6 +14606,7 @@
     // v2.15.0: 📲 꺼져 있을 때도 긴급 알림 상태 표시 + 알림(🔊 듣기/딥링크 ?urgent_speak=)으로 열렸으면 바로 큰 소리 낭독
     initPushState();
     notifySwRegionScope();   // v2.17.15: 서비스워커에 현재 기본 지역 범위를 알려 둔다
+    notifySwAlertsSetting();   // v2.19.1: 서비스워커(Web Push)에 알림 받기/끄기 값을 알려 둔다 (IndexedDB + SET_ALERTS)
     consumeUrgentSpeakIfAny();
 
     // 지난번에 켜 둔 후면 단속카메라 알림이 있으면 이어서 위치 추적 (권한은 브라우저가 확인)
