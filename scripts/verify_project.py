@@ -265,12 +265,23 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.19.1';", "www/app.js APP_VERSION 이 v2.19.1 이 아님"),
+        ("var APP_VERSION = 'v2.19.2';", "www/app.js APP_VERSION 이 v2.19.2 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.19.1';" in sw_js_www and "rider-voice-app-v70" in sw_js_www,
-          "www/sw.js 가 v70 / SW_APP_VERSION v2.19.1 이 아님")
+    check("var SW_APP_VERSION = 'v2.19.2';" in sw_js_www and "rider-voice-app-v71" in sw_js_www,
+          "www/sw.js 가 v71 / SW_APP_VERSION v2.19.2 이 아님")
+    # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
+    for needle, msg in [
+        ("var TOP_NOTIFY_MS = 10000;", "www/app.js TOP_NOTIFY_MS = 10000 없음"),
+        ("kind: 'errand', errandCar: car, speechText: msg", "www/app.js 동네 심부름 상단 배너(speechText) 없음"),
+        ("if (kind === 'errand') { openErrandSheet('list'); return; }", "www/app.js 동네 심부름 배너 탭 → errandSheet 연결 없음"),
+    ]:
+        check(needle in app_js_www, msg)
+    css_www = (ROOT / "www" / "styles.css").read_text(encoding="utf-8")
+    check("grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.55fr);" in css_www
+          and ".top-notify.is-errand {" in css_www,
+          "www/styles.css 에 v2.19.2 이동수단 칩 3열 grid / 심부름 배너 스타일 없음")
 
     # v2.19.0: 🙋 동네 심부름 요청·알림 — 웹앱(www) + 네이티브(RiderMonitorService·RiderNativePlugin)
     for needle, msg in [

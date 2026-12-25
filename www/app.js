@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.19.1)
+ * 라이더 보이스 - app.js (v2.19.2)
+ * v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 — ① TOP_NOTIFY_MS 4000 → 10000 (새 동네 정보·동네 심부름 상단 배너 모두 10초 유지 · URGENT_BAR_SHOW_MS = 10000 · REAR_ALERT_SHOW_MS = 12000 그대로 · × 닫기 버튼·탭하면 닫힘 유지) ② maybeAlertNewErrands 가 하단 토스트 대신 showTopNotification(payload, { kind: 'errand', errandCar, speechText: errandAlertSpeech(top), osTag: 'rider-voice-errand' }) 호출 — 배지 🚗 차량 심부름(car) / 🙋 동네 심부름 · 본문 '출발 → 도착 · 수고비 ○원' · 10초 표시 · TTS 는 speechText 로 정확히 1회(rearAlertSpeechSpeaking() 양보 · notifyTts 존중) · 배너 탭 시 kind === 'errand' 면 #errandSheet('🙋 심부름 보기' 탭) 열기, 아니면 정보방 탭 · alertsOn() === false 면 배너·음성·OS 알림 모두 차단 ③ 정적 캐시 v71 · SW_APP_VERSION = 'v2.19.2'
  * v2.19.1: 🔇 후면 단속카메라 안내 이중 겹침 수리 + 🔔 알림 받기/끄기 전원 스위치 — ① APK 에서 후면 단속카메라 안내(알림·진동·음성)의 단일 화자(話者) = RiderMonitorService(배달 중 감시 켜짐 + 후면 카메라 알림 켜짐) · 웹 fireRearAlert 는 그때 화면 띠(#rearAlertOverlay)와 기록만 갱신(announceRearAlert·navigator.vibrate·new Notification·notifyRearFromWeb 생략) — 네이티브 감시가 꺼져 있거나 웹(브라우저)이면 기존처럼 웹이 직접 알림 ② 상단 헤더 원형 🔔 버튼(#inboxBtn) = 알림 받기(🔔)/알림 끄기(🔕) 전원 스위치 — 한 번 탭 → state.settings.alertsOn 토글 + 토스트·음성('알림을 껐어요'/'알림을 켰어요') · 꺼짐이면 회색(.is-off) · 길게 누르기(600ms)·채팅방 🔔 버튼(#communityInboxBtn)·설정 🔔 알림함 버튼(#settingsInboxBtn)으로 🔔 알림함 열기 ③ 알림 끄기 = 긴급 단속 알림(띵동·진동·TTS·빨간 긴급 바)·동네 심부름 알림(토스트·TTS)·새 글 상단 배너/OS 알림·Web Push(sw.js IndexedDB rider_voice_sw_kv_v1 alertsOn)·네이티브 감시 서비스(urgent/errand 헤드업·진동·TTS) 모두 조용 · 알림함 기록(inboxRecordPost·inboxSyncFromFeed)은 계속 쌓임 · 후면 단속카메라 알림(#rearToggleBtn)은 별도 토글 그대로(마스터와 독립) ④ 기본값 켜짐(alertsOn: true) · 설정 안내 한 줄 · 정적 캐시 v70 · SW_APP_VERSION = 'v2.19.1'
  * v2.19.0: 🙋 동네 심부름 요청·알림 — ① 홈 큰 카드 #homeErrandBtn → #errandSheet (2개 서브탭: 🙋 심부름 보기 | ✍️ 요청 올리기) ② 요청 올리기: 공개 칸(지역·출발 동·도착 동·할 일·수고비) + 🔒 비공개 칸(출발 상세 주소·도착 상세 주소·연락처 — 수락한 라이더에게만) · 희망 이동수단 칩 3개(상관없음 any · 🏍️ 오토바이 bike · 🚗 차량(큰 짐·많음) car) · 🎤 말로 적기 · 📏 실거리로 수고비 추천(OSRM 무료 도로 실거리 → 기본 5,000원 + 2km 초과 1km당 1,000원 · 500원 반올림) ③ 심부름 보기: 같은 지역(기본 지역/전국) open·accepted 목록 · 🚗 차량 필요/🏍️ 오토바이 배지 · 🚗 차량만 필터 · 🤝 심부름 수락(1회 확인 · 선택 라이더 연락처) → accept_errand_request 반환값(phone·pickup_detail·dropoff_detail)을 localStorage 에 저장 → 🗺️ 출발 티맵 · 🗺️ 도착 티맵(intent:// tmap) · 📞 전화(tel:) · 💬 문자(sms:) · ✅ 완료 · ❌ 요청 취소 · 요청자용 get_my_errand_contact 라이더 연락처 ④ 15초 포그라운드 폴링: 새 같은 지역 open 심부름 → 상단 토스트 + TTS "딩동! 새 심부름 요청이 왔어요…"(차량 필요면 "차량 필요한 심부름이 왔어요!") — 내가 올린 글·본 id 중복 0 · 네이티브 markErrandSeen 공유 ⑤ 뒤로 가기 __rvHandleBack 에 errandSheet 추가 · 정적 캐시 v69 · SW_APP_VERSION = 'v2.19.0'
  * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — ① capacitor.config.json captureInput: false (삼성/Android 한글 IME 조합 입력 수리, 앱 설정) · ② 설정 기본 지역 원탭 버튼(#cityChips · #cityChipsWide 의 .city-chip(data-city) · selectCityChip → #setCity.value → saveCitySetting() → 헤더·notifySwRegionScope·푸시 구독 region·네이티브 updateMonitorConfig 즉시 동기화 + 토스트 · updateCityChipsUI 로 현재 지역 칩 is-active 주황 강조 — regionScopeOf 로 느슨하게 비교해 '춘천'·'강원특별자치도 춘천시' 직접 입력도 '춘천시' 칩 강조) · ③ 📍 내 위치로 자동 맞추기(#detectCityBtn · detectCityByLocation · getCurrentPosition 8초 → reverseGeocodeCity Nominatim HTTPS 8초 타임아웃 accept-language=ko · cityFromReverseGeocode: '강원특별자치도 춘천시' → '춘천시', 광역시·제주는 '서울'·'부산'·'제주' · 실패 시 솔직한 토스트) · ④ #setCity 키보드 Enter → saveCitySetting() + blur() · ⑤ 채팅방 안내 글 #communityAdminBar '광/고' 줄바꿈 keep-all(CSS) · 정적 캐시 v68 · SW_APP_VERSION = 'v2.18.1'
@@ -292,7 +293,7 @@
   var COMMUNITY_MAX_NICK = 12;
   var COMMUNITY_COMMENT_MAX = 60;
   var COMMUNITY_HIDDEN_MAX = 500;   // v2.17.16: 내 화면에서 지운 글 ID 기억 한도
-  var TOP_NOTIFY_MS = 4000;
+  var TOP_NOTIFY_MS = 10000;   // v2.19.2: 상단 알림 배너 표시 시간 4초 → 10초 (새 동네 정보 · 동네 심부름 상단 배너 공통)
   // v2.13.0: 긴급 단속 알림을 빨리 받으려고 새 글 확인 주기를 60초 → 25초로 줄였다.
   var COMMUNITY_POLL_MS = 25000;
   var URGENT_TTL_MS = 30 * 60 * 1000;        // 긴급 글 자동 만료: 30분
@@ -304,7 +305,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.19.1';
+  var APP_VERSION = 'v2.19.2';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -9266,25 +9267,33 @@
     if (!alertsOn() && !opts.test) return;   // v2.19.1: 🔕 알림 끄기 — 새 글 상단 배너·OS 알림·낭독 없음
     var el = $('topNotifyBanner');
     if (!el) return;
+    var kind = opts.kind ? String(opts.kind) : 'community';   // v2.19.2: 'errand' 면 배너 탭 시 심부름 시트로
     var cat = (post && post.category) ? String(post.category) : '동네 정보';
     var body = (post && post.body) ? String(post.body) : '새 정보가 올라왔어요.';
     var region = (post && post.region) ? String(post.region) : '';
     $('topNotifyBadge').textContent = cat;
     $('topNotifyBody').textContent = (region ? region + ' · ' : '') + body;
+    el.setAttribute('data-kind', kind);
+    el.classList.toggle('is-errand', kind === 'errand');
+    el.classList.toggle('is-errand-car', kind === 'errand' && !!opts.errandCar);
     el.hidden = false;
     el.classList.add('is-show');
     if (notifyTimer) clearTimeout(notifyTimer);
-    notifyTimer = setTimeout(hideTopNotification, TOP_NOTIFY_MS);
+    notifyTimer = setTimeout(hideTopNotification, TOP_NOTIFY_MS);   // v2.19.2: 10초 유지
 
     if (state.settings.notifyTts !== false && !rearAlertSpeechSpeaking()) {   // v2.17.26: 후면 카메라 안내가 말하는 중이면 끊지 않고 양보
-      speak((region ? region + '. ' : '') + cat + '. ' + communitySpeechBody(post), { force: true });
+      // v2.19.2: opts.speechText 가 있으면 그 문구로 정확히 1회만 발화 (동네 심부름 = errandAlertSpeech · opts.skipTts 면 생략)
+      if (!opts.skipTts) {
+        var ttsText = opts.speechText ? String(opts.speechText) : ((region ? region + '. ' : '') + cat + '. ' + communitySpeechBody(post));
+        speak(ttsText, { force: true });
+      }
     }
     try {
       if (state.settings.osNotify && typeof window.Notification !== 'undefined' && window.Notification && window.Notification.permission === 'granted') {
         new window.Notification('라이더 보이스 · ' + cat, {
           body: (region ? region + ' · ' : '') + body,
           icon: './icon-192.png',
-          tag: 'rider-voice-community'
+          tag: opts.osTag || 'rider-voice-community'
         });
       }
     } catch (e) {}
@@ -12624,7 +12633,10 @@
     $('topNotifyClose').addEventListener('click', hideTopNotification);
     $('topNotifyBanner').addEventListener('click', function (ev) {
       if (ev.target === $('topNotifyClose')) return;
+      var kind = $('topNotifyBanner').getAttribute('data-kind') || '';
       hideTopNotification();
+      // v2.19.2: 동네 심부름 배너를 누르면 #errandSheet('🙋 심부름 보기' 탭) 바로 열기 · 동네 정보 배너는 기존대로 정보방 탭
+      if (kind === 'errand') { openErrandSheet('list'); return; }
       switchTab('community');
     });
     $('toggleTopBanner').addEventListener('click', function () {
@@ -13906,8 +13918,13 @@
     if (opts && opts.noAlert) return;
     if (!alertsOn()) return;   // v2.19.1: 🔕 알림 끄기 — 새 심부름이어도 토스트·TTS 없음 (목록·뱃지는 그대로 갱신)
     var msg = errandAlertSpeech(top);
-    toast(msg);
-    speak(msg, { force: true });
+    // v2.19.2: 하단 토스트 대신 상단 큰 배너(#topNotifyBanner)로 10초 표시 — TTS 는 speechText 로 정확히 1회
+    var car = top.vehicle_type === 'car';
+    showTopNotification({
+      category: car ? '🚗 차량 심부름' : '🙋 동네 심부름',
+      region: '',
+      body: String(top.pickup || '') + ' → ' + String(top.dropoff || '') + ' · 수고비 ' + X.formatWon(top.fee_krw || 0)
+    }, { source: 'errand', kind: 'errand', errandCar: car, speechText: msg, osTag: 'rider-voice-errand' });
   }
 
   async function loadErrands(opts) {

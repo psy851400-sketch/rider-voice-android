@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.19.1)
+ * 라이더 보이스 - styles.css (v2.19.2)
+ * v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 작은 줄바꿈 정리 — ① .top-notify.is-errand / .is-errand-car 강조색(파랑/주황 배지) · .top-notify.is-errand .top-notify-body 는 두 줄까지 줄바꿈 허용(keep-all) ② .errand-vehicle-hint · .errand-label · .errand-private-hint · .errand-post-note · .errand-fee-status 에 word-break: keep-all; overflow-wrap: break-word; (단어 중간 끊김 제거) ③ 이동수단 칩 3개(.errand-vehicle-seg)를 3열 grid(0.8fr 1fr 1.55fr)로 정리해 🚗 차량 (큰 짐·많음) 이 두 줄로 깔끔하게 정렬(큰 글씨 textZoom에서도 3줄 찌그러짐 0) · 정적 캐시 v71 · SW_APP_VERSION = 'v2.19.2'
  * v2.19.1: 🔇 후면 카메라 안내 이중 겹침 수리(스타일 변경 없음) + 🔔 알림 받기/끄기 전원 스위치 — 헤더 원형 🔔 버튼(#inboxBtn) 꺼짐 상태 .inbox-btn.is-off(회색·흐리게 · 점선 테두리 · 🔕) · 켜짐 .inbox-btn.is-on
  * v2.19.0: 🙋 동네 심부름 — ① 홈 큰 카드 .home-errand-card(#homeErrandBtn · #homeErrandBadge · keep-all) ② #errandSheet 전용 시트(.errand-sheet · .errand-subtabs/.errand-subtab 2개 · .errand-panel) ③ 요청 올리기 폼(.errand-label · .errand-fee-quick · .errand-vehicle-seg · 🔒 .errand-private-box 점선 파란 상자) ④ 심부름 카드(.errand-card · .is-car 주황 테두리 · .errand-badge.is-open/is-accepted/is-vehicle.is-car · .errand-route 19px · .errand-fee 19px · .errand-private · .errand-actions 2열 원탭 버튼 52px · .errand-confirm 1회 확인) ⑤ 목록 도구(.errand-vehicle-filter · .errand-refresh) · 정적 캐시 v69 · SW_APP_VERSION = 'v2.19.0'
  * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — ① 설정 기본 지역 원탭 칩(.city-chips · .city-chip · 52px · word-break: keep-all · flex-wrap: wrap · .chip.is-active 주황 강조 · #detectCityBtn · #cityCard 여백) · ② #tab-settings 하단 여백(🚨 긴급 버튼 64px + 72px — 기본 지역 카드·지역 저장 버튼이 가리지 않게) · ③ 채팅방 안내 글 #communityAdminBar word-break: keep-all · overflow-wrap: break-word ('광/고' 중간 끊김 제거) · 정적 캐시 v68 · SW_APP_VERSION = 'v2.18.1'
@@ -1011,6 +1012,25 @@ body.ad-visible .toast { bottom: calc(var(--tabbar-h) + var(--ad-h) + 96px + env
   background: var(--card-2);
   color: var(--text-dim);
   font-size: 17px; font-weight: 800;
+}
+/* v2.19.2: 🙋 동네 심부름 상단 배너 — 파랑(🙋 동네 심부름) / 주황(🚗 차량 심부름) 강조 · 본문은 두 줄까지 줄바꿈 */
+.top-notify.is-errand {
+  background: linear-gradient(135deg, #ffffff, #eef4ff);
+  border-color: rgba(37, 99, 235, 0.55);
+}
+.top-notify.is-errand .top-notify-badge { background: #2563eb; color: #ffffff; }
+.top-notify.is-errand.is-errand-car {
+  background: linear-gradient(135deg, #ffffff, #fff3e8);
+  border-color: rgba(234, 88, 12, 0.55);
+}
+.top-notify.is-errand.is-errand-car .top-notify-badge { background: #ea580c; color: #ffffff; }
+.top-notify.is-errand .top-notify-body {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.3;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 /* ───────────────────────── 동네 정보방 ───────────────────────── */
@@ -2959,17 +2979,17 @@ body.ad-visible .ad-bar.is-over-splash {
 .errand-empty { margin: 6px 0; }
 
 .errand-form { display: flex; flex-direction: column; gap: 6px; }
-.errand-label { margin-top: 8px; font-size: 14.5px; font-weight: 900; color: var(--text-dim); word-break: keep-all; }
+.errand-label { margin-top: 8px; font-size: 14.5px; font-weight: 900; color: var(--text-dim); word-break: keep-all; overflow-wrap: break-word; }
 .errand-form .text-input { margin-top: 0; min-height: 52px; font-size: 16px; }
 .errand-body-input { min-height: 74px; resize: vertical; line-height: 1.45; }
 .errand-voice-btn { min-height: 50px; }
 .errand-fee-quick { margin-top: 6px; }
 .errand-fee-chip { min-height: 44px; font-size: 14.5px; }
 .errand-fee-recommend { min-height: 50px; margin-top: 6px; }
-.errand-fee-status { margin: 4px 0 0; min-height: 0; }
-.errand-vehicle-seg { margin-top: 4px; }
-.errand-vehicle-seg .seg-btn { font-size: 14px; padding: 6px 4px; min-height: 50px; word-break: keep-all; line-height: 1.25; }
-.errand-vehicle-hint { margin: 2px 0 0; font-size: 12.5px; }
+.errand-fee-status { margin: 4px 0 0; min-height: 0; word-break: keep-all; overflow-wrap: break-word; }
+.errand-vehicle-seg { margin-top: 4px; display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.55fr); }
+.errand-vehicle-seg .seg-btn { font-size: 13.5px; padding: 6px 4px; min-height: 50px; word-break: keep-all; overflow-wrap: break-word; line-height: 1.25; display: flex; align-items: center; justify-content: center; text-align: center; }
+.errand-vehicle-hint { margin: 2px 0 0; font-size: 12.5px; word-break: keep-all; overflow-wrap: break-word; }
 .errand-private-box {
   margin-top: 10px;
   padding: 12px 12px 10px;
@@ -2981,8 +3001,8 @@ body.ad-visible .ad-bar.is-over-splash {
   gap: 6px;
 }
 .errand-private-box .errand-private-badge { font-size: 14.5px; }
-.errand-private-hint { margin: 2px 0 0; font-size: 12.5px; }
-.errand-post-note { margin: 10px 0 0; font-size: 13px; }
+.errand-private-hint { margin: 2px 0 0; font-size: 12.5px; word-break: keep-all; overflow-wrap: break-word; }
+.errand-post-note { margin: 10px 0 0; font-size: 13px; word-break: keep-all; overflow-wrap: break-word; }
 .errand-submit { min-height: 56px; font-size: 18px; margin-top: 8px; }
 .errand-post-status { margin: 4px 0 0; min-height: 0; font-weight: 800; }
 .errand-post-status:empty { display: none; }
