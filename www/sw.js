@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - sw.js (v2.18.0)
+ * 라이더 보이스 - sw.js (v2.18.1)
+ * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.18.1). Nominatim 역지오코딩(nominatim.openstreetmap.org) 요청은 서비스워커가 가로채지 않고 브라우저가 직접 받게 한다. 정적 캐시를 v68 로 올림 · SW_APP_VERSION = 'v2.18.1'.
  * v2.18.0: 🚀 라이더 보이스 2단계 네이티브 앱 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.18.0 · 네이티브 브리지/CSS). 정적 캐시를 v67 로 올림 · SW_APP_VERSION = 'v2.18.0'.
  * 서비스 워커: HTML·JS·CSS·config.js 는 네트워크 우선(실패 시 캐시) → 항상 최신 버전 즉시 반영.
  * 이미지·아이콘은 캐시 우선, 행안부 API·프록시·Netlify Function 은 네트워크 우선.
@@ -103,8 +104,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v67';
-var SW_APP_VERSION = 'v2.18.0';
+var CACHE_NAME = 'rider-voice-app-v68';
+var SW_APP_VERSION = 'v2.18.1';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [
@@ -449,6 +450,8 @@ self.addEventListener('fetch', function (event) {
 
   // v2.17.17 🗺️ 동선 보기 실제 도로 지도 타일 — 서비스워커가 가로채지 않고 브라우저가 직접 받는다(캐시 저장 안 함)
   if (/^(tile\.openstreetmap\.org|a\.basemaps\.cartocdn\.com|b\.basemaps\.cartocdn\.com|c\.basemaps\.cartocdn\.com|basemaps\.cartocdn\.com)$/i.test(url.hostname)) return;
+  // v2.18.1 📍 내 위치로 자동 맞추기 — Nominatim 역지오코딩은 서비스워커가 가로채지 않는다(브라우저가 직접 요청·캐시 안 함)
+  if (/^nominatim\.openstreetmap\.org$/i.test(url.hostname)) return;
 
   // 행안부 도로명주소 API / 프록시(다른 출처) / Netlify Function → 네트워크 우선
   var isApi = /(^|\.)juso\.go\.kr$/i.test(url.hostname) ||

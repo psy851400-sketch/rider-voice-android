@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.18.0)
+ * 라이더 보이스 - app.js (v2.18.1)
+ * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — ① capacitor.config.json captureInput: false (삼성/Android 한글 IME 조합 입력 수리, 앱 설정) · ② 설정 기본 지역 원탭 버튼(#cityChips · #cityChipsWide 의 .city-chip(data-city) · selectCityChip → #setCity.value → saveCitySetting() → 헤더·notifySwRegionScope·푸시 구독 region·네이티브 updateMonitorConfig 즉시 동기화 + 토스트 · updateCityChipsUI 로 현재 지역 칩 is-active 주황 강조 — regionScopeOf 로 느슨하게 비교해 '춘천'·'강원특별자치도 춘천시' 직접 입력도 '춘천시' 칩 강조) · ③ 📍 내 위치로 자동 맞추기(#detectCityBtn · detectCityByLocation · getCurrentPosition 8초 → reverseGeocodeCity Nominatim HTTPS 8초 타임아웃 accept-language=ko · cityFromReverseGeocode: '강원특별자치도 춘천시' → '춘천시', 광역시·제주는 '서울'·'부산'·'제주' · 실패 시 솔직한 토스트) · ④ #setCity 키보드 Enter → saveCitySetting() + blur() · ⑤ 채팅방 안내 글 #communityAdminBar '광/고' 줄바꿈 keep-all(CSS) · 정적 캐시 v68 · SW_APP_VERSION = 'v2.18.1'
  * v2.18.0: 🚀 라이더 보이스 2단계 네이티브 앱 (Capacitor RiderNative 플러그인 연동) — ① 안드로이드 앱(APK)에서만 window.Capacitor.Plugins.RiderNative 자동 감지(riderNativePlugin · 웹에서는 기존 코드 100% 그대로) ② 네이티브 SpeechRecognizer 어댑터(RiderNativeSpeechRecognition · speechState ready/sound/speech/end · speechRms · speechPartial · speechFinal · speechError · 미지원 시 webkitSpeechRecognition 자동 폴백 · 긴급 말하기·말로 주소 찾기·말해서 올리기·긴급 확인 듣기·정산/전화/정비 음성 전부 적용) ③ 네이티브 TextToSpeech(speakNativeTts · 오디오 포커스 덕킹 · priority rear/urgent/normal · speakStart/speakDone · 실패 시 speechSynthesis 폴백) ④ '꺼져 있을 때도 긴급 알림 받기' 토글 → APK 에서는 '배달 중 감시 (화면 꺼져도 알림)' 전경 서비스(RiderMonitorService) 토글로 동작(startMonitor·stopMonitor·getMonitorStatus·updateMonitorConfig·requestIgnoreBatteryOptimizations · 🔋 배터리 제한 없음 버튼) ⑤ 이중 울림 방지 — 앱이 보일 때는 JS 가 알리고 notifyRearFromWeb(같은 camId 쿨다운 공유)·markUrgentSeen(읽은 긴급 id 공유) 로 서비스와 동기화 ⑥ 탭 전환 시 두 번 scrollTo + --topbar-h 측정(상단 스크롤 제목 잘림 수정) · 정적 캐시 v67 · SW_APP_VERSION = 'v2.18.0'
  * v2.17.32: 🔧 APK 1차 실기기 수리 — 🔙 안드로이드 뒤로 가기 훅 window.__rvHandleBack(① 열린 시트·모달 하나 닫기 closed → ② 홈이 아닌 탭이면 홈으로 home → ③ 홈이면 exit(moveTaskToBack)) · 큰 글씨 레이아웃: 하단 탭 바·광고/긴급 바 실제 높이를 재서 --tabbar-h·--adbar-h·--urgentbar-h 갱신(syncBottomBarVars · ResizeObserver · resize) · 정적 캐시 v66 · SW_APP_VERSION = 'v2.17.32'
  * v2.17.31: 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 (2026-12-24 21:57 사장님 잠금 화면 사진 제보: 빨간 긴급 바가 화면 하단 키패드 7·8·9 · 긴급·0·⌫ 를 가림 · "이 화면에서 그, 음성 인식하고 어, 확인 버튼을 누르면 비밀번호 영자 2개가 쳐져. 고쳐야 돼." — '화곡 사거리 단속 중' 올리기 성공 제보와 함께)
@@ -274,6 +275,7 @@
     pinGuard: 'rider_voice_pin_guard_v1',
     urgentRead: 'rider_voice_urgent_read_v1',
     urgentCooldown: 'rider_voice_urgent_cooldown_v1',
+    urgentDedupe: 'rider_voice_urgent_dedupe_v1',   // v2.18.1: 마지막 긴급 글 { region, body, at } — 같은 곳·같은 문구 30초 중복 방지
     alertInbox: 'rider_voice_alert_inbox_v1',   // v2.16.5: 🔔 알림함 (긴급·공지 모아보기 · 최대 100건 · 최신순)
     rearAlertLog: 'rider_voice_rear_alert_log_v1'   // v2.17.29: 📋 최근 후면 카메라 알림 기록 (최대 20건 · 재발 확정 진단용)
   };
@@ -288,14 +290,15 @@
   // v2.13.0: 긴급 단속 알림을 빨리 받으려고 새 글 확인 주기를 60초 → 25초로 줄였다.
   var COMMUNITY_POLL_MS = 25000;
   var URGENT_TTL_MS = 30 * 60 * 1000;        // 긴급 글 자동 만료: 30분
-  var URGENT_COOLDOWN_MS = 30 * 1000;        // 긴급 글은 30초에 1번만 (같은 기기) — v2.17.22: 2분 → 30초 (v2.14.1: 10분 → 2분)
+  var URGENT_COOLDOWN_MS = 10 * 1000;        // 긴급 글은 10초에 1번만 (같은 기기) — v2.18.1: 30초 → 10초 (v2.17.22: 2분 → 30초)
+  var URGENT_DUPLICATE_WINDOW_MS = 30 * 1000;  // v2.18.1: 같은 region + 같은 body 는 30초 안에 두 번 올릴 수 없다 (알림 폭탄 방지 · 다른 곳·다른 문구는 10초 만에 바로)
   var URGENT_BAR_SHOW_MS = 10000;            // v2.17.10: 하단 빨간 긴급 바가 머무는 시간 — 약 7초 → 약 10초 (글자가 10초 정도 보이게)
   // v2.16.5 🔔 알림함 — 받은 긴급·공지 알림 모아보기 (최대 100건 · 최신순)
   var INBOX_MAX = 100;
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.18.0';
+  var APP_VERSION = 'v2.18.1';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -303,11 +306,11 @@
   var AI_CALL_WAIT_MSG = '이미 전화 부탁했어요. 조금만 기다려 주세요.';
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
-  // v2.16.1 💌 친구 초대 — 새 평생 무료 주소 고정
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev';
+  // v2.16.1 💌 친구 초대 — v2.18.1: 사장님 지시(2026-12-25 11:41 "아니, 안드로이드만 넣어.") 안드로이드 APK 전용 다운로드 링크
+  var INVITE_URL = 'https://github.com/psy851400-sketch/rider-voice-android/releases/latest/download/rider-voice-debug.apk';
   var INVITE_TITLE = '라이더 보이스';
-  // v2.16.5: 사장님 요청 — 카톡으로 보낼 때 군더더기 글자 없이 `설치 방법` 1·2·3번만 + 링크
-  var INVITE_TEXT = '설치 방법\n1. 카톡 링크 → [설치 화면으로 열기]\n2. 크롬 열리면 → [설치]\n3. 앱 열리면 → [꺼져 있을 때도 긴급 알림 받기] → 허용';
+  // v2.18.1: 안드로이드 앱 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
+  var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 링크 → 크롬으로 열기 → 다운로드\n2. 차단 창이 뜨면: 설정 → 돋보기 → 자동 차단 → 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
   var INVITE_COPY_TOAST = '초대 문구가 복사됐어요! 카톡에 붙여 넣으세요.';
   var APP_CACHE_PREFIX = 'rider-voice-app-';
   var PUSH_TAG = 'rider-voice-urgent';
@@ -4065,7 +4068,7 @@
     '긴급 버튼을 누르면 어디서 단속 중인지 말씀해 주세요 하고 나오고 마이크가 켜집니다. 온의동 사거리 단속 중처럼 장소가 분명히 들리면 확인 버튼 없이, 올릴까요 하고 묻지도 않고 말을 마치자마자 바로 올라가고, 온의동 사거리 단속 중, 올렸습니다 하고 알려 드립니다. 장소가 없거나 주변 잡음만 들리면 올라가지 않고, 다시 해야 하면 다시 말하기 버튼이나 시트 가운데 동그란 말하기 버튼을 눌러 다시 말씀하시면 확인 버튼 없이 바로 올라갑니다. 확인 버튼은 없습니다. ' +
     '올리면 같은 지역, 설정의 기본 지역 라이더들의 폰으로 전달됩니다. 예를 들어 기본 지역이 춘천이면 춘천 지역 라이더에게 갑니다. 받는 폰에서는 띵동 소리 뒤에 긴급 단속 알림이라고 큰 소리로 읽어 주고, 진동이 울리고, 화면 아래에 빨간 긴급 바가 뜹니다. 받은 알림은 알림함에도 남습니다. ' +
     '앱이 백그라운드에 있어도 띵동 소리와 음성 멘트가 바로 나옵니다. 앱이 꺼져 있을 때는 설정에서 꺼져 있을 때도 긴급 알림 받기를 켜 둔 폰에 폰 상단 알림창으로 옵니다. 알림창을 누르거나 듣기를 누르면 앱이 열리면서 바로 큰 소리로 읽어 줍니다. ' +
-    '긴급 알림은 삼십 분이 지나면 자동으로 만료되고, 한 기기에서는 삼십 초에 한 번만 올릴 수 있습니다. 제한 시간이 남아 있으면 화면에 남은 시간이 일 초마다 표시됩니다. ' +
+    '긴급 알림은 삼십 분이 지나면 자동으로 만료되고, 한 기기에서는 십 초에 한 번만 올릴 수 있습니다. 같은 곳에서 같은 내용은 삼십 초 안에 두 번 올릴 수 없습니다. 제한 시간이 남아 있으면 화면에 남은 시간이 일 초마다 표시됩니다. ' +
     '운전 중에는 누르지 말고 꼭 정차한 뒤에, 실제로 단속 중일 때만, 장소를 꼭 넣어서 올려 주세요. 거짓이나 장난으로 올리면 같은 지역 라이더들에게 피해가 갑니다. ' +
     '받으려면 설정에서 꺼져 있을 때도 긴급 알림 받기를 한 번만 켜 두면 됩니다.';
   // v2.17.24: 쿨다운이 0초로 끝난 뒤 상태 문구 복원 (v2.17.26: 직접 입력 칸 제거 — 말로만 다시)
@@ -4415,9 +4418,29 @@
     return left > 0 ? left : 0;
   }
   function urgentCooldownMessage(ms) {
-    // v2.17.10: 남은 시간을 초 단위로 안내 — "긴급 알림은 30초에 1번만 올릴 수 있어요 (약 45초 뒤에 다시)" · v2.17.22: 2분 → 30초
+    // v2.18.1: 10초 쿨다운 — 남은 시간을 초 단위로 안내 (v2.17.10: "긴급 알림은 30초에 1번만 올릴 수 있어요 (약 45초 뒤에 다시)" · v2.17.22: 2분 → 30초 → v2.18.1: 10초)
     var sec = Math.max(1, Math.ceil(ms / 1000));
-    return '긴급 알림은 30초에 1번만 올릴 수 있어요 (약 ' + sec + '초 뒤에 다시)';
+    return '긴급 알림은 10초에 1번만 올릴 수 있어요 (약 ' + sec + '초 뒤에 다시)';
+  }
+  // v2.18.1: 같은 지역 + 같은 문구(공백 정리 기준) 는 30초 안에 두 번 올릴 수 없다 — 다른 곳이나 다른 문구는 10초 만에 바로 전송
+  function urgentDedupeText(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  }
+  function urgentDuplicateRemainingMs(region, body) {
+    if (!urgentLastPostedAt()) return 0;   // 이 기기에 기록된 긴급 글이 없으면(처음·초기화) 중복 검사 생략
+    var d = readJSON(KEYS.urgentDedupe, null);
+    if (!d || typeof d !== 'object') return 0;
+    var at = Number(d.at || 0);
+    if (!at || !isFinite(at)) return 0;
+    var left = URGENT_DUPLICATE_WINDOW_MS - (Date.now() - at);
+    if (left <= 0) return 0;
+    if (urgentDedupeText(d.region) !== urgentDedupeText(region)) return 0;
+    if (urgentDedupeText(d.body) !== urgentDedupeText(body)) return 0;
+    return left;
+  }
+  function urgentDuplicateMessage(ms) {
+    var sec = Math.max(1, Math.ceil(ms / 1000));
+    return '같은 긴급 알림을 방금 올렸어요. 약 ' + sec + '초 뒤에 다시 올릴 수 있어요';
   }
   // v2.17.10: 확인 버튼 안 실시간 카운트다운 문구 — 60초 이상 "1분 12초" · 60초 미만 "45초 남음"
   function urgentCooldownLabel(ms) {
@@ -4429,7 +4452,14 @@
     }
     return sec + '초 남음';
   }
-  function recordUrgentPosted() { writeJSON(KEYS.urgentCooldown, Date.now()); }
+  function recordUrgentPosted(place, body) {
+    var now = Date.now();
+    writeJSON(KEYS.urgentCooldown, now);
+    // v2.18.1: 같은 지역 + 같은 문구 30초 중복 방지용 마지막 긴급 글 기록 (높·냥이 없으면 기존처럼 시각만 기록)
+    if (place !== undefined || body !== undefined) {
+      writeJSON(KEYS.urgentDedupe, { region: urgentDedupeText(place), body: urgentDedupeText(body), at: now });
+    }
+  }
 
   function isOwnUrgentPending(p) {
     var so = urgent.ownPending;
@@ -4451,7 +4481,10 @@
   }
   function isServerUrgentRateLimited(res) {
     var msg = cloudCommunityErrorMessage(res);
-    return /1번만 올릴 수 있어요/.test(msg) || /urgent_rate/i.test(msg);   // v2.17.22: 서버 문구가 30초든 구버전 2분·10분이든 같은 안내 문구면 제한으로 인식
+    // v2.17.22: 서버 문구가 30초든 구버전 2분·10분이든 같은 안내 문구면 제한으로 인식
+    // v2.18.1: 서버 10초 쿨다운 + 같은 내용 30초 중복 방지 예외('같은 내용의 긴급 알림은 30초 안에 다시 올릴 수 없어요')도 제한으로 인식
+    return /1번만 올릴 수 있어요/.test(msg) || /urgent_rate/i.test(msg) ||
+      /같은 내용의 긴급 알림|30초 안에 다시 올릴 수 없어요/.test(msg);
   }
 
   // 하단 빨간 긴급 바 그리기 (광고 바 #adBar 를 같은 자리에서 모드만 바꿔 쓴다)
@@ -6216,6 +6249,9 @@
     if (!place) place = info.place;
     place = urgentRegionWithScope(place);   // v2.17.15: 올리는 사람의 기본 지역 범위를 앞에 붙인다
     if (urgentCooldownRemainingMs() > 0) return { ok: false, message: urgentCooldownMessage(urgentCooldownRemainingMs()) };
+    // v2.18.1: 같은 지역 + 같은 문구는 30초 안에 두 번 올릴 수 없다 (10초 쿨다운보다 길게 중복 방지 · 다른 장소·다른 문구는 10초 만에 바로)
+    var dupMs = urgentDuplicateRemainingMs(place, body);
+    if (dupMs > 0) return { ok: false, message: urgentDuplicateMessage(dupMs) };
 
     if (cloudConfigured()) {
       place = urgentRegionWithScope(place);   // v2.17.15: 내 기본 지역 범위를 앞에 붙여 저장 ('온의동 사거리' → '춘천 온의동 사거리')
@@ -6224,7 +6260,10 @@
       var res = await supaFetch(C.insertCommunityPostRequest(cloudConfig(), payload));
       var urgentSaved = true;
       if (!res.ok && isServerUrgentRateLimited(res)) {
-        return { ok: false, message: '긴급 알림은 30초에 1번만 올릴 수 있어요' };
+        if (/같은 내용의 긴급 알림|30초 안에 다시 올릴 수 없어요/.test(cloudCommunityErrorMessage(res))) {
+          return { ok: false, message: cloudCommunityErrorMessage(res) };
+        }
+        return { ok: false, message: '긴급 알림은 10초에 1번만 올릴 수 있어요' };
       }
       if (!res.ok && isMissingUrgentColumn(res)) {
         // 서버에 urgent 컬럼이 아직 없으면: 긴급 표시를 버리고 일반 글로라도 올린다 (앱이 죽지 않게)
@@ -6234,7 +6273,7 @@
         res = await supaFetch(C.insertCommunityPostRequest(cloudConfig(), plain));
       }
       if (!res.ok) return { ok: false, message: '올리지 못했어요: ' + C.apiErrorMessage(res.status, res.json) };
-      recordUrgentPosted();
+      recordUrgentPosted(place, body);
       urgent.ownPending = { body: body, nickname: nickname, at: Date.now() };
       // v2.16.3: Database Webhook 이 안 불리는 경우를 대비해 앱에서도 send-urgent-push 직접 호출 (fire-and-forget)
       if (urgentSaved) sendUrgentPushDirect(urgentPushRecordFromInsert(res, payload, { region: place, body: body, nickname: nickname, scope: senderScope }));
@@ -6260,7 +6299,7 @@
     }
     state.communitySource = 'demo';
     state.communityLastTopId = post.id;
-    recordUrgentPosted();
+    recordUrgentPosted(place, body);
     urgent.ownPending = { body: body, nickname: nickname, at: Date.now() };
     renderCommunity();
     maybeAlertUrgentPost();   // 내가 올린 글이므로 소리 없이 읽음 처리만 된다
@@ -6343,8 +6382,8 @@
     if (hint) {
       var keepNote = ' ※ 받는 알림은 [꺼져 있을 때도 긴급 알림 받기]에서 한 번만 켜 두면 계속 유지돼요.';
       hint.textContent = (on
-        ? '🚨 긴급 켜짐 — 다른 라이더 폰에서 큰 소리로 알려드려요. 장소(어디서 단속 중인지)를 꼭 적어 주세요. 30분 뒤 자동 만료 · 30초에 1번.'
-        : '켜면 다른 라이더 폰에서 큰 소리로 알려드려요. 30분 뒤 자동 만료 · 30초에 1번만 올릴 수 있어요. 장소(어디서 단속 중인지)를 꼭 적어 주세요.') + keepNote;
+        ? '🚨 긴급 켜짐 — 다른 라이더 폰에서 큰 소리로 알려드려요. 장소(어디서 단속 중인지)를 꼭 적어 주세요. 30분 뒤 자동 만료 · 10초에 1번.'
+        : '켜면 다른 라이더 폰에서 큰 소리로 알려드려요. 30분 뒤 자동 만료 · 10초에 1번만 올릴 수 있어요. 장소(어디서 단속 중인지)를 꼭 적어 주세요.') + keepNote;
     }
   }
 
@@ -8820,6 +8859,16 @@
         toast(urgentCooldownMessage(waitMs));
         return;
       }
+      // v2.18.1: 같은 지역 + 같은 문구는 30초 안에 두 번 올릴 수 없다 (10초 쿨다운 · 다른 곳·다른 문구는 10초 만에 바로)
+      var dupBody = (urgentInfo && urgentInfo.ok) ? urgentInfo.body : body;
+      var dupMsForm = urgentDuplicateRemainingMs(region, dupBody);
+      if (dupMsForm > 0) {
+        note.hidden = false;
+        note.className = 'form-note is-error';
+        note.textContent = urgentDuplicateMessage(dupMsForm);
+        toast(urgentDuplicateMessage(dupMsForm));
+        return;
+      }
     }
     var btn = $('communityPostBtn');
     btn.disabled = true;
@@ -8832,7 +8881,9 @@
         if (!res.ok && urgentPost && isServerUrgentRateLimited(res)) {
           note.hidden = false;
           note.className = 'form-note is-error';
-          note.textContent = '긴급 알림은 30초에 1번만 올릴 수 있어요';
+          note.textContent = /같은 내용의 긴급 알림|30초 안에 다시 올릴 수 없어요/.test(cloudCommunityErrorMessage(res))
+            ? cloudCommunityErrorMessage(res)
+            : '긴급 알림은 10초에 1번만 올릴 수 있어요';
           return;
         }
         var urgentSaved = urgentPost;
@@ -8849,7 +8900,7 @@
           return;
         }
         if (urgentPost && urgentSaved) {
-          recordUrgentPosted();
+          recordUrgentPosted(region, dupBody);
           urgent.ownPending = { body: body, nickname: nickname, at: Date.now() };
           state.communityUrgent = false;
           updateCommunityUrgentUI();
@@ -8901,7 +8952,7 @@
       state.communitySource = 'demo';
       state.communityLastTopId = post.id;
       if (urgentPost) {
-        recordUrgentPosted();
+        recordUrgentPosted(region, dupBody);
         urgent.ownPending = { body: body, nickname: nickname, at: Date.now() };
         state.communityUrgent = false;
         updateCommunityUrgentUI();
@@ -9197,6 +9248,7 @@
 
   function renderSettings() {
     $('setCity').value = state.settings.city || '';
+    updateCityChipsUI();   // v2.18.1: 현재 기본 지역 칩 주황 강조
     $('setKey').value = state.settings.confmKey || '';
     $('setProxy').value = state.settings.proxyUrl || '';
     updateSpeakUI();
@@ -9244,6 +9296,7 @@
       renderStatusLine();
       refreshBannerAds();
       syncRegionScopeAfterCityChange();   // v2.17.15: 서비스워커 지역 범위 + 켜 둔 푸시 구독 region 갱신
+      updateCityChipsUI();                // v2.18.1: '전국' 칩 강조
       toast('기본 지역을 비웠어요 (전국 주소 그대로 검색)');
       return;
     }
@@ -9252,7 +9305,155 @@
     renderStatusLine();
     refreshBannerAds();
     syncRegionScopeAfterCityChange();   // v2.17.15: 서비스워커 지역 범위 + 켜 둔 푸시 구독 region 갱신
+    updateCityChipsUI();                // v2.18.1: 저장된 지역 칩 강조
     toast('기본 지역을 저장했어요: ' + v);
+  }
+
+  /* ───────────────────────── v2.18.1: 설정 기본 지역 원탭 버튼 · 📍 내 위치로 자동 맞추기 ─────────────────────────
+   *  사장님 제보(2026-12-25 11:33~11:34): "지역 저장하는 난에 춘천시 이렇게 글씨 쓰니까 잘 안 먹혀."
+   *    → "글자 안 치고 위에처럼 원주시 강릉시 전국버튼 이렇게 해 주면 더 좋겠다."
+   *  · .city-chip(data-city) 한 번 탭 → #setCity.value 반영 → saveCitySetting() (헤더·서비스워커·푸시 구독·
+   *    네이티브 전경 서비스 updateMonitorConfig 까지 즉시 동기화 + 토스트)
+   *  · 현재 저장된 지역과 같은 칩을 is-active(주황) 로 강조 — '춘천' 이나 '강원특별자치도 춘천시' 를
+   *    직접 입력해도 '춘천시' 칩이 켜지도록 regionScopeOf 로 느슨하게 비교한다.
+   *  · 📍 내 위치로 자동 맞추기(#detectCityBtn) → GPS(getCurrentPosition, 8초) → Nominatim 역지오코딩
+   *    (HTTPS · accept-language=ko · 8초 타임아웃) → '강원특별자치도 춘천시' 에서 '춘천시' 만 깔끔히 추출
+   *    → #setCity 에 넣고 saveCitySetting() → 실패하면 솔직한 토스트 안내.
+   *  · #setCity 에서 키보드 Enter → 저장 + blur() (키보드 내림).
+   */
+  var CITY_GEOCODE_TIMEOUT_MS = 8000;
+  var cityDetect = { busy: false };
+
+  function cityChipIsActive(chipValue, city) {
+    var cv = String(chipValue == null ? '' : chipValue).trim();
+    var v = String(city == null ? '' : city).trim();
+    if (!cv) return !v;                        // '전국' 칩 — 기본 지역이 비었을 때만
+    if (!v) return false;
+    if (v === cv) return true;
+    var cs = regionScopeOf(cv);
+    var vs = regionScopeOf(v);
+    if (cs && vs && cs === vs) return true;    // '춘천시' ↔ '춘천' · '서울' ↔ '서울특별시 강남구' → 같은 범위
+    if (cv.length >= 2 && v.indexOf(cv) === 0) return true;   // '경기도' ↔ '경기도 수원시'
+    if (cv.length >= 2 && cv !== '경기도' && v.indexOf(cv.slice(0, -1)) === 0) return true;  // '춘천시' ↔ '춘천 온의동'
+    return false;
+  }
+
+  function updateCityChipsUI() {
+    var chips = (typeof document !== 'undefined' && document.querySelectorAll) ? document.querySelectorAll('.city-chip') : [];
+    if (!chips || !chips.length) return;
+    var city = (state.settings && state.settings.city) || '';
+    for (var i = 0; i < chips.length; i++) {
+      var on = cityChipIsActive(chips[i].getAttribute('data-city'), city);
+      chips[i].classList.toggle('is-active', on);
+      chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function selectCityChip(chip) {
+    if (!chip) return;
+    var v = String(chip.getAttribute('data-city') || '');
+    var input = $('setCity');
+    if (input) input.value = v;
+    saveCitySetting();
+    if (input && typeof input.blur === 'function') { try { input.blur(); } catch (e) {} }
+  }
+
+  // Nominatim(OpenStreetMap) 역지오코딩 응답의 address 에서 시·군·구 이름 하나를 뽑는다.
+  //  '강원특별자치도 춘천시' → '춘천시' · '강원특별자치도 화천군' → '화천군' · '서울특별시 강남구' → '서울' · '부산광역시 해운대구' → '부산'
+  function cityFromReverseGeocode(data) {
+    var a = (data && data.address) || {};
+    var stateName = String(a.state || a.province || a.region || '').trim();
+    var city = String(a.city || a.municipality || a.county || '').trim();
+    var district = String(a.district || a.borough || a.city_district || '').trim();
+    var wide = regionWideOf(stateName) || regionWideOf(city) || '';
+    if (wide) return wide;                // 광역시·특별시·제주특별자치도는 칩 이름과 같은 짧은 이름('서울'·'부산'·'제주')
+    var pick = city || district;
+    if (pick) {
+      var tokens = pick.replace(/\s+/g, ' ').trim().split(' ');
+      for (var i = 0; i < tokens.length; i++) {
+        if (/(시|군)$/.test(tokens[i]) && tokens[i].length >= 2) return tokens[i];
+      }
+      if (tokens.length) return tokens[0];
+    }
+    if (stateName) return stateName;      // 그 밖에는 도 이름이라도 채워 둔다 ('경기도' 등)
+    return '';
+  }
+
+  function reverseGeocodeCity(lat, lng) {
+    if (!isFinite(lat) || !isFinite(lng)) return Promise.resolve({ ok: false });
+    var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&accept-language=ko&lat=' +
+      encodeURIComponent(String(lat)) + '&lon=' + encodeURIComponent(String(lng));
+    var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) { try { controller.abort(); } catch (e) {} } }, CITY_GEOCODE_TIMEOUT_MS);
+    return fetch(url, {
+      method: 'GET',
+      signal: controller ? controller.signal : undefined,
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { 'Accept': 'application/json' }
+    }).then(function (res) {
+      if (!res || !res.ok) return null;
+      return res.json();
+    }).then(function (data) {
+      clearTimeout(timer);
+      if (!data) return { ok: false };
+      return { ok: true, city: cityFromReverseGeocode(data), displayName: String(data.display_name || '') };
+    }, function () {
+      clearTimeout(timer);
+      return { ok: false };
+    });
+  }
+
+  function setCityDetectStatus(msg) {
+    var el = $('detectCityStatus');
+    if (el) el.textContent = String(msg || '');
+  }
+
+  function setCityDetectBusy(on) {
+    cityDetect.busy = !!on;
+    var btn = $('detectCityBtn');
+    if (!btn) return;
+    btn.disabled = !!on;
+    btn.textContent = on ? '📍 내 위치 찾는 중…' : '📍 내 위치로 자동 맞추기';
+  }
+
+  function detectCityByLocation() {
+    if (cityDetect.busy) return;
+    var geo = (typeof navigator !== 'undefined' && navigator.geolocation) ? navigator.geolocation : null;
+    if (!geo || typeof geo.getCurrentPosition !== 'function') {
+      toast('이 기기에서는 위치를 가져올 수 없어요. 위 지역 버튼에서 골라 주세요.');
+      return;
+    }
+    setCityDetectBusy(true);
+    setCityDetectStatus('📍 현재 위치로 동네를 찾는 중이에요…');
+    toast('📍 현재 위치로 동네를 찾는 중이에요…');
+    geo.getCurrentPosition(function (pos) {
+      var c = (pos && pos.coords) || {};
+      reverseGeocodeCity(Number(c.latitude), Number(c.longitude)).then(function (r) {
+        setCityDetectBusy(false);
+        if (!r || !r.ok) {
+          setCityDetectStatus('');
+          toast('위치는 찾았는데 동네 이름을 못 가져왔어요. 잠시 뒤 다시 눌러 주세요.');
+          return;
+        }
+        if (!r.city) {
+          setCityDetectStatus('');
+          toast('현재 위치의 시·군 이름을 찾지 못했어요. 위 지역 버튼에서 골라 주세요.');
+          return;
+        }
+        $('setCity').value = r.city;
+        saveCitySetting();
+        setCityDetectStatus('📍 내 위치 기준: ' + r.city);
+        toast('📍 내 위치로 기본 지역을 맞췄어요: ' + r.city);
+      });
+    }, function (err) {
+      setCityDetectBusy(false);
+      setCityDetectStatus('');
+      var code = err && err.code;
+      if (code === 1) toast('위치 권한이 꺼져 있어요. 위치를 허용하시거나 위 지역 버튼에서 골라 주세요.');
+      else if (code === 3) toast('위치를 잡지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+      else toast('위치를 가져오지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
   }
 
   // v2.17.15: 설정의 기본 지역이 바뀌면 ① 서비스워커에 지역 범위를 알리고(SET_REGION · sw.js 푸시 이중 방어)
@@ -12281,6 +12482,26 @@
 
     // 설정
     $('saveCityBtn').addEventListener('click', saveCitySetting);
+    // v2.18.1: 원탭 지역 버튼 — 한 번 탭하면 바로 저장(이벤트 위임: .city-chip -> selectCityChip)
+    var cityChipWrap = $('cityChips');
+    var cityChipWrapWide = $('cityChipsWide');
+    var onCityChipsClick = function (ev) {
+      var t = ev && ev.target ? ev.target : this;
+      while (t && t !== this && (!t.classList || !t.classList.contains('city-chip'))) t = t.parentNode;
+      if (!t || t === this || !t.classList || !t.classList.contains('city-chip')) return;
+      selectCityChip(t);
+    };
+    if (cityChipWrap) cityChipWrap.addEventListener('click', onCityChipsClick);
+    if (cityChipWrapWide) cityChipWrapWide.addEventListener('click', onCityChipsClick);
+    // v2.18.1: #setCity 에서 키보드 Enter → 저장 + 키보드 내림(blur)
+    $('setCity').addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.keyCode !== 13)) return;
+      if (ev.preventDefault) ev.preventDefault();
+      saveCitySetting();
+      if (typeof this.blur === 'function') { try { this.blur(); } catch (e) {} }
+    });
+    // v2.18.1: 📍 내 위치로 자동 맞추기(GPS → Nominatim 역지오코딩)
+    if ($('detectCityBtn')) $('detectCityBtn').addEventListener('click', detectCityByLocation);
     $('saveKeyBtn').addEventListener('click', saveKeySetting);
     $('toggleKeyBtn').addEventListener('click', function () {
       var input = $('setKey');

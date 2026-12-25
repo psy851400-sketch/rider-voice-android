@@ -55,6 +55,11 @@ def main() -> int:
     json.loads((ROOT / "www" / "manifest.webmanifest").read_text(encoding="utf-8"))
     check(cap["appId"] == APP_ID, f"capacitor.config.json appId != {APP_ID}")
     check(cap["webDir"] == "www", "webDir must be www")
+    # v2.18.1: Android 한글 IME 조합 입력 수리 — captureInput 은 false 여야 한다
+    #  (true 면 WebView 가 입력을 가로채 삼성/갤럭시 한글 키보드 조합 입력이 깨질 수 있음)
+    check(cap.get("android", {}).get("captureInput") is False,
+          "capacitor.config.json android.captureInput 은 false 여야 함 (한글 IME 조합 입력)")
+    notes.append(f"captureInput={cap.get('android', {}).get('captureInput')} (한글 IME 조합 입력)")
     check(pkg["dependencies"]["@capacitor/core"] == pkg["dependencies"]["@capacitor/android"] == "7.6.11", "Capacitor 버전 고정 확인")
     check(pkg["dependencies"]["@capacitor/core"] == pkg["devDependencies"]["@capacitor/cli"], "CLI/Core 버전 불일치")
     notes.append(f"package.json {pkg['name']} {pkg['version']} · Capacitor {pkg['dependencies']['@capacitor/core']}")
@@ -253,6 +258,17 @@ def main() -> int:
     # www/app.js 쪽 뒤로가기 훅이 있어야 MainActivity 와 짝이 맞는다
     app_js_www = (ROOT / "www" / "app.js").read_text(encoding="utf-8")
     check("window.__rvHandleBack = rvHandleBack;" in app_js_www, "www/app.js 에 뒤로가기 훅(__rvHandleBack) 없음")
+    # v2.18.1: 설정 기본 지역 원탭 버튼(전국·춘천시·…·📍 내 위치로 자동 맞추기) + 앱 버전 v2.18.1
+    for needle, msg in [
+        ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
+        ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
+        ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
+        ("var APP_VERSION = 'v2.18.1';", "www/app.js APP_VERSION 이 v2.18.1 이 아님"),
+    ]:
+        check(needle in app_js_www or needle in (ROOT / "www" / "index.html").read_text(encoding="utf-8"), msg)
+    sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
+    check("var SW_APP_VERSION = 'v2.18.1';" in sw_js_www and "rider-voice-app-v68" in sw_js_www,
+          "www/sw.js 가 v68 / SW_APP_VERSION v2.18.1 이 아님")
 
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}

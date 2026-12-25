@@ -1,10 +1,14 @@
 # 📱 라이더 보이스 안드로이드 APK 프로젝트 (`rider_voice_android`)
 
-라이더 보이스 웹앱(`../rider_voice_app`, v2.18.0)을 **Capacitor 7 껍데기 + 커스텀 네이티브 플러그인(RiderNative)** 에 담아 **무료 APK**로 만드는 프로젝트입니다.
+라이더 보이스 웹앱(`../rider_voice_app`, v2.18.1)을 **Capacitor 7 껍데기 + 커스텀 네이티브 플러그인(RiderNative)** 에 담아 **무료 APK**로 만드는 프로젝트입니다.
 Play 스토어($25) 없이, GitHub의 **public 저장소 + GitHub Actions(무료)** 에서 APK를 빌드해 Release 링크로 폰에서 바로 받는 구조입니다.
 
 > ⚠️ 이 폴더는 웹앱 원본(`rider_voice_app/`)과 별개다. 웹앱 수정은 `rider_voice_app/` 에서 하고(테스트 5종 통과) `scripts/copy_web.py` 로 `www/` 에 복사한다.
 > ⚠️ 아직 GitHub에 올리지 않았고, 이 환경(node·java·Android SDK 없음)에서는 실제 빌드를 못 했다. "실기기 검증됨" 아님.
+
+> **v2.18.1 (2026-12-25) — 한글 입력 수리 · 원탭 지역 버튼 · 긴급 10초 쿨다운**
+> - `capacitor.config.json` **`android.captureInput: false`** — 삼성/갤럭시 한글 IME 조합 입력이 깨지던 문제 수리 (`verify_project.py` 가 `captureInput === false` 검사 · Actions `cap sync android` 가 `android/app/src/main/assets/capacitor.config.json` 에 자동 반영).
+> - `www/` = 웹앱 v2.18.1 — 설정 기본 지역 원탭 칩(전국·춘천시·…·제주) · 📍 내 위치로 자동 맞추기(Nominatim 역지오코딩) · `#setCity` Enter 저장 · 긴급 10초 쿨다운 + 같은 곳·같은 문구 30초 중복 방지 · 채팅방 안내 글 `광/고` 줄바꿈 · `초대` 버튼 안드로이드 APK 전용 문구 · 정적 캐시 **v68** · `SW_APP_VERSION = 'v2.18.1'`.
 
 > **v2.18.0 (2026-12-25) — 2단계 네이티브 앱 (Firebase 설정 없는 Foreground Service 버전)**
 > - `java/kr/ridervoice/app/RiderNativePlugin.java` — `@CapacitorPlugin(name = "RiderNative")` 커스텀 로컬 플러그인.

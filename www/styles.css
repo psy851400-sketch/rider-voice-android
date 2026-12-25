@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.18.0)
+ * 라이더 보이스 - styles.css (v2.18.1)
+ * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — ① 설정 기본 지역 원탭 칩(.city-chips · .city-chip · 52px · word-break: keep-all · flex-wrap: wrap · .chip.is-active 주황 강조 · #detectCityBtn · #cityCard 여백) · ② #tab-settings 하단 여백(🚨 긴급 버튼 64px + 72px — 기본 지역 카드·지역 저장 버튼이 가리지 않게) · ③ 채팅방 안내 글 #communityAdminBar word-break: keep-all · overflow-wrap: break-word ('광/고' 중간 끊김 제거) · 정적 캐시 v68 · SW_APP_VERSION = 'v2.18.1'
  * v2.18.0: 🚀 2단계 네이티브 앱 + 실기기 UI — ⓪ (1000021096 · 사장님 지시 10:45~10:46) 홈 후면 카메라 카드는 제목 + 켜기/끄기 버튼만: #homeRearCard 의 #rearStatusLine(초록 상태 박스)·#rearHeadingLine·.rear-radius-row(알림 거리 200/250/300/500)·#rearLogDetails(최근 알림 기록) display:none !important + hidden (알림 거리는 300m 고정) · ① 검은 토스트 팝업(.toast) 단어 단위 줄바꿈 완전 수리(word-break: keep-all · overflow-wrap: break-word · min-width: min(240px, 80vw) · max-width: min(88vw, 340px) · padding: 14px 18px · line-height: 1.45 · text-align: center) ② 상단 스크롤 '설정' 제목 잘림 수정(html scroll-padding-top: calc(var(--topbar-h, 112px) + 12px) · .panel-title scroll-margin-top · html/.main overflow-anchor: none · syncBottomBarVars 가 --topbar-h 갱신) ③ APK 전용 🔋 배터리 제한 없음 버튼(.native-battery-btn) · 나머지 스타일 그대로 · 정적 캐시 v67
  * v2.17.32: 🔧 큰 글씨(Android WebView textZoom 1.3~1.5 · 360~412px) 겹침·잘림 수리 — .brand-sub(기본 지역 줄 + 📱 화면 유지 중·오프라인 배지 · flex-wrap · keep-all)로 헤더 분리 · .home-quick-row grid-template-columns: minmax(0,1fr) + .home-quick 단어 단위 줄바꿈(오른쪽 잘림 0) · .urgent-toggle flex-wrap + .urgent-toggle-text keep-all('때 / 도' 중간 끊김 0) · .rear-toggle keep-all 줄바꿈 · .tabbar height:auto(내용만큼) + JS가 --tabbar-h·--adbar-h·--urgentbar-h 실제 높이로 갱신 · .home-map-bar flex-wrap · .splash 스크롤 허용 · 정적 캐시 v65 → v66 · SW_APP_VERSION = 'v2.17.32'
  * v2.17.31: 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 — `.ad-bar.is-over-splash` 를 하단이 아니라 화면 맨 위(`top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto;`)로 올려 오토바이 그림 영역에만 표시하고 흰 비밀번호 패널·숫자 키패드(1~9·긴급·0·⌫)와 겹침 0px · 위에서 내려오는 등장/위로 올라가는 퇴장(`.ad-bar.is-over-splash` translateY(-110%) → `.is-show` translateY(0)) · `border-bottom: 2px solid #ff9aa2`·아래쪽 그림자·아래 모서리 둥글게 · `body.ad-visible` 여백 규칙보다 우선하도록 `body.ad-visible .ad-bar.is-over-splash` 도 함께 지정 · 잠금 해제 후 일반 화면의 `#adBar.is-urgent` 하단 위치는 그대로 · 정적 캐시 v64 → v65
@@ -2871,3 +2872,52 @@ body.ad-visible .ad-bar.is-over-splash {
 #homeRearCard #rearHeadingLine,
 #homeRearCard .rear-radius-row,
 #homeRearCard #rearLogDetails { display: none; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * v2.18.1 (2026-12-25 11:33~11:34 사장님 실기기 제보)
+ *   "지역 저장하는 난에 춘천시 이렇게 글씨 쓰니까 잘 안 먹혀."
+ *   "글자 안 치고 위에처럼 원주시 강릉시 전국버튼 이렇게 해 주면 더 좋겠다."
+ *   · 설정 → 기본 지역 카드: 글자 안 치고 한 번 탭하는 큼직한 지역 칩(전국·춘천시·원주시·강릉시·
+ *     속초시·화천군 / 서울·경기도·인천·부산·대구·대전·광주·제주) — 단어 단위 줄바꿈(keep-all) + 줄바꿈 허용.
+ *   · 현재 저장된 지역 칩은 기존 .chip.is-active(주황 강조) 그대로 사용.
+ *   · 📍 내 위치로 자동 맞추기(#detectCityBtn) 는 한 줄 전체 폭 버튼.
+ *   · 큰 글씨에서도 기본 지역 카드·지역 저장 버튼이 오른쪽 아래 🚨 긴급 버튼(64px)에 가리지 않게
+ *     설정 탭 아래 여백을 넉넉히 둔다.
+ * ═══════════════════════════════════════════════════════════════════════ */
+.city-chips {
+  margin-top: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.city-chips-wide { margin-top: 8px; }
+.city-chip {
+  min-height: 52px;
+  padding: 8px 16px;
+  font-size: 16px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+.city-card .text-input { margin-top: 12px; }
+.city-save-row { margin-top: 10px; }
+#detectCityBtn {
+  margin-top: 8px;
+  min-height: 52px;
+  font-size: 16px;
+  word-break: keep-all;
+}
+.city-detect-status { min-height: 0; }
+.city-detect-status:empty { display: none; }
+/* 설정 탭 맨 아래까지 스크롤했을 때 · 기본 지역 카드를 화면 위쪽으로 올렸을 때 🚨 버튼에 가리지 않는 여유 */
+#tab-settings {
+  padding-bottom: calc(var(--urgent-fab-size, 64px) + 72px + env(safe-area-inset-bottom, 0px));
+}
+/* 채팅방 안내 글 '[광고 → 관리자 승인]' 이 '광/고' 처럼 중간에서 끊기지 않게 */
+#communityAdminBar {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-height: 1.45;
+}

@@ -9,7 +9,7 @@
   "android": {
     "backgroundColor": "#f4f6fa",
     "allowMixedContent": false,
-    "captureInput": true,
+    "captureInput": false,
     "webContentsDebuggingEnabled": true,
     "resolveServiceWorkerRequests": true
   }
