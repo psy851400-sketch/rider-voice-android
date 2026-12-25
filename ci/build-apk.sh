@@ -53,15 +53,35 @@ curl -fsSL -o android/gradle/wrapper/gradle-wrapper.jar \
 echo "2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
 chmod +x android/gradlew
 
-echo "== [3b/8] Android SDK 패키지 확인 =="
+echo "== [3b/8] Android SDK 패키지 확인 (v2.20.0: API 36 / build-tools 36.0.0) =="
+# 워크플로(.github/workflows/build-apk.yml)는 수정할 수 없어(android-35 를 미리 설치함) —
+# 여기서 API 36 플랫폼과 build-tools 를 sdkmanager 로 보충 설치한다. 이미 있으면 건너뛴다.
 SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/platforms/android-35" ]; then
-  echo "SDK OK: ${SDK_ROOT} (platforms/android-35)"
-elif command -v sdkmanager >/dev/null 2>&1; then
-  echo "sdkmanager 로 누락 패키지 설치: platforms;android-35 · build-tools;35.0.0 · platform-tools"
-  sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools" < /dev/null | tail -n 5
+BT36_DIR=""
+if [ -n "$SDK_ROOT" ]; then
+  if [ -d "$SDK_ROOT/build-tools" ]; then
+    BT36_DIR=$(ls -d "$SDK_ROOT"/build-tools/36.* 2>/dev/null | sort -V | tail -n 1 || true)
+  fi
+fi
+if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/platforms/android-36" ] && [ -n "$BT36_DIR" ]; then
+  echo "SDK OK: ${SDK_ROOT} (platforms/android-36 · $(basename "$BT36_DIR"))"
 else
-  echo "sdkmanager 없음 / SDK 경로 불명 (SDK_ROOT=${SDK_ROOT:-unset}) — 계속 진행"
+  if command -v sdkmanager >/dev/null 2>&1; then
+    echo "sdkmanager 로 누락 패키지 설치: platforms;android-36 · build-tools;36.0.0 · platform-tools (SDK_ROOT=${SDK_ROOT:-unset})"
+    # 라이선스 동의 파일이 없으면 설치가 멈출 수 있어 먼저 동의한다.
+    (yes | sdkmanager --licenses >/dev/null 2>&1) || true
+    sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools" < /dev/null | tail -n 8
+    if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/build-tools" ]; then
+      BT36_DIR=$(ls -d "$SDK_ROOT"/build-tools/36.* 2>/dev/null | sort -V | tail -n 1 || true)
+    fi
+  else
+    echo "::warning::sdkmanager 없음 / SDK 경로 불명 (SDK_ROOT=${SDK_ROOT:-unset}) — API 36 플랫폼이 없으면 아래 Gradle 빌드가 실패합니다"
+  fi
+fi
+if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/platforms/android-36" ]; then
+  echo "API 36 플랫폼 확인: ${SDK_ROOT}/platforms/android-36"
+else
+  echo "::warning::platforms/android-36 이 보이지 않습니다 (설치 실패 또는 경로 불일치) — Gradle 이 SDK 를 직접 받도록 둡니다"
 fi
 
 echo "== [4/8] 서명키 구성 =="
@@ -92,8 +112,11 @@ cp "$OUT" dist/rider-voice-debug.apk
 cp "$OUT" "dist/rider-voice-${VERSION}-debug.apk"
 sha256sum dist/rider-voice-debug.apk
 
-APKSIGNER="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}/build-tools/35.0.0/apksigner"
-if [ -x "$APKSIGNER" ]; then
+APKSIGNER="${BT36_DIR:-${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}/build-tools/35.0.0}/apksigner"
+if [ ! -x "$APKSIGNER" ] && [ -n "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" ]; then
+  APKSIGNER=$(ls "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+fi
+if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
   "$APKSIGNER" verify --print-certs "$OUT" | tee apk-signing-info.txt
 else
   echo "apksigner not found at $APKSIGNER" | tee apk-signing-info.txt

@@ -84,12 +84,21 @@ def main() -> int:
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
     }
     check(required <= perms, f"Manifest 권한 누락: {sorted(required - perms)}")
+    # v2.20.0: 백그라운드 위치 권한 선언 제거 — 앱 화면에서 켠 전경 서비스(FOREGROUND_SERVICE_LOCATION)만 쓴다
+    check("android.permission.ACCESS_BACKGROUND_LOCATION" not in perms,
+          "Manifest 에 ACCESS_BACKGROUND_LOCATION 이 남아 있음 (v2.20.0 에서 제거)")
+    check(manifest_path.read_text(encoding="utf-8").count("ACCESS_BACKGROUND_LOCATION") == 0,
+          "AndroidManifest.xml 어딘가(주석 포함)에 ACCESS_BACKGROUND_LOCATION 문자열이 남아 있음")
     notes.append("Manifest 권한: " + ", ".join(sorted(p.rsplit('.', 1)[-1] for p in perms)))
 
+    app_el_pre = manifest.find("application")
     app_el = manifest.find("application")
+    # v2.20.0: 릴리스 보안 — allowBackup=false (localStorage 전화번호·메모 백업 유출 차단)
+    check(app_el_pre.get(f"{{{ns['android']}}}allowBackup") == "false", "Manifest application allowBackup=false 여야 함")
+    check(str(cap.get("android", {}).get("webContentsDebuggingEnabled")).lower() == "false",
+          "capacitor.config.json webContentsDebuggingEnabled 는 false 여야 함 (릴리스 WebView 디버깅 차단)")
     activity = app_el.find("activity")
     check(activity.get(f"{{{ns['android']}}}name") == ".MainActivity", "activity name")
     check(activity.get(f"{{{ns['android']}}}exported") == "true", "activity exported")
@@ -160,6 +169,8 @@ def main() -> int:
             ("EXTRA_MAX_RESULTS", "EXTRA_MAX_RESULTS 없음"),
             ("SpeechRecognizer.isRecognitionAvailable(", "SpeechRecognizer.isRecognitionAvailable 확인 없음"),
             ("ContextCompat.startForegroundService(", "전경 서비스 시작 없음"),
+            ("public void drainTrackPoints(PluginCall call)", "drainTrackPoints 없음 (v2.20.0 오늘 동선)"),
+            ("RiderMonitorService.drainTrackPointsJson(", "RiderMonitorService.drainTrackPointsJson 호출 없음"),
         ]:
             check(needle in plugin_src, f"RiderNativePlugin.java: {msg}")
         for needle, msg in [
@@ -182,6 +193,13 @@ def main() -> int:
             ("appForeground", "isAppForeground 이중 울림 방지 없음"),
             ("mergeAlertedFromJson(", "웹앱 쿨다운 동기화 없음"),
             ("public static final String PREFS = \"rider_monitor_prefs\"", "prefs 이름 없음"),
+            ('KEY_TRACK_POINTS = "track_points_json"', "백그라운드 동선 저장 키 없음 (v2.20.0)"),
+            ("TRACK_MIN_MOVE_M = 15.0", "동선 최소 이동 15m 없음"),
+            ("TRACK_INTERVAL_MS = 30000L", "동선 30초 간격 없음"),
+            ("TRACK_MAX_POINTS = 1500", "동선 당일 상한 1500점 없음"),
+            ("private void recordTrackPoint(", "recordTrackPoint 없음"),
+            ("recordTrackPoint(rearMonitor.lastAcceptedFix());", "GPS 필터 통과 좌표 → 동선 기록 연결 없음"),
+            ("public static String drainTrackPointsJson(SharedPreferences p)", "drainTrackPointsJson 없음"),
         ]:
             check(needle in service_src, f"RiderMonitorService.java: {msg}")
         for needle, msg in [
@@ -199,6 +217,8 @@ def main() -> int:
             ("computeBearing(", "방위각 계산 없음"),
             ("trackHeading(", "heading 추적 없음"),
             ("acceptFix(", "GPS 튐 필터 없음"),
+            ("Fix lastAcceptedFix()", "lastAcceptedFix 접근자 없음 (v2.20.0)"),
+            ("lastAcceptedFix = accepted;", "acceptFix 통과 좌표 보관 없음 (v2.20.0)"),
         ]:
             check(needle in rear_src, f"RearCameraMonitor.java: {msg}")
         check("AudioFocusRequest" in focus_src and "requestAudioFocus(" in focus_src, "RiderAudioFocus AudioFocusRequest 없음")
@@ -265,12 +285,13 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.19.2';", "www/app.js APP_VERSION 이 v2.19.2 이 아님"),
+        ("var APP_VERSION = 'v2.20.0';", "www/app.js APP_VERSION 이 v2.20.0 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.19.2';" in sw_js_www and "rider-voice-app-v71" in sw_js_www,
-          "www/sw.js 가 v71 / SW_APP_VERSION v2.19.2 이 아님")
+    check("var SW_APP_VERSION = 'v2.20.0';" in sw_js_www and "rider-voice-app-v72" in sw_js_www,
+          "www/sw.js 가 v72 / SW_APP_VERSION v2.20.0 이 아님")
+    check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
         ("var TOP_NOTIFY_MS = 10000;", "www/app.js TOP_NOTIFY_MS = 10000 없음"),
@@ -385,6 +406,74 @@ def main() -> int:
     ]:
         check(needle in service_src or needle in plugin_src, msg)
 
+    # ── v2.20.0: 🚀 구글 플레이 정식 준비 + 🗺️ 오늘 동선 업그레이드 ──
+    privacy_path = ROOT / "www" / "privacy.html"
+    check(privacy_path.is_file(), "www/privacy.html 없음 (v2.20.0 개인정보처리방침·이용약관)")
+    if privacy_path.is_file():
+        pv = privacy_path.read_text(encoding="utf-8")
+        for needle, msg in [
+            ("개인정보처리방침", "privacy.html 제목 없음"),
+            ("이용약관", "privacy.html 이용약관 없음"),
+            ("데이터 삭제", "privacy.html 데이터 삭제 안내 없음"),
+            ("제3자", "privacy.html 제3자 전송 고지 없음"),
+            ("OpenStreetMap", "privacy.html OpenStreetMap 고지 없음"),
+            ("OSRM", "privacy.html OSRM 고지 없음"),
+            ("Nominatim", "privacy.html Nominatim 고지 없음"),
+            ("Supabase", "privacy.html Supabase 고지 없음"),
+            ("행정안전부", "privacy.html 행안부 고지 없음"),
+            ("24시간", "privacy.html 심부름 24시간 자동 파기 없음"),
+            ("데이터 삭제</strong>", "privacy.html 기기 데이터 삭제 방법 없음"),
+            ("[운영자/사업자 이름 입력 필요]", "privacy.html 운영자 자리표시자 없음"),
+            ("[운영자/사업자 이메일 입력 필요]", "privacy.html 이메일 자리표시자 없음"),
+            ("[운영자/사업자 전화번호 입력 필요]", "privacy.html 전화 자리표시자 없음"),
+        ]:
+            check(needle in pv, f"privacy.html: {msg}")
+    extras_www = (ROOT / "www" / "extras.js").read_text(encoding="utf-8")
+    for needle, msg in [
+        ("var TRACK_TILE_MAX_ZOOM = 19;", "www/extras.js TRACK_TILE_MAX_ZOOM 19 아님"),
+        ("function trackTileFallbackRect(", "www/extras.js trackTileFallbackRect 없음"),
+        ("function mergeTrackPoints(", "www/extras.js mergeTrackPoints 없음"),
+        ("function trackPlaybackInfo(", "www/extras.js trackPlaybackInfo 없음"),
+        ("var TRACK_PLAY_SPEEDS = [1, 2, 5];", "www/extras.js TRACK_PLAY_SPEEDS 없음"),
+        ("var TRACK_BG_MAX_POINTS_PER_DAY = 1500;", "www/extras.js TRACK_BG_MAX_POINTS_PER_DAY 1500 없음"),
+    ]:
+        check(needle in extras_www, msg)
+    for needle, msg in [
+        ("id=\"trackFullBtn\"", "www/index.html 크게 보기 버튼 없음"),
+        ("id=\"trackScrub\"", "www/index.html 재생 스크럽 막대 없음"),
+        ("id=\"trackSpeedSeg\"", "www/index.html 재생 배속 버튼 없음"),
+        ("id=\"trackPlayInfo\"", "www/index.html 재생 정보 표시 없음"),
+        ("id=\"trackPlayHint\"", "www/index.html 재생 불가 안내 없음"),
+        ("id=\"trackBgNote\"", "www/index.html 백그라운드 동선 안내 없음"),
+        ("id=\"privacyBtn\"", "www/index.html 설정 개인정보처리방침 버튼 없음"),
+        ("id=\"errandConsent\"", "www/index.html 심부름 개인정보 동의 체크박스 없음"),
+        ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
+        ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
+        ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
+        ("현재 버전: v2.20.0", "www/index.html 현재 버전 v2.20.0 아님"),
+    ]:
+        check(needle in app_html_www, msg)
+    for needle, msg in [
+        ("function bindTrackGestures()", "www/app.js 핀치/드래그/휠 제스처 없음"),
+        ("function applyTrackZoomAt(", "www/app.js 앵커 줌 함수 없음"),
+        ("function toggleTrackFullscreen()", "www/app.js 크게 보기 토글 없음"),
+        ("function setTrackSpeed(", "www/app.js 배속 설정 없음"),
+        ("function onTrackScrubInput()", "www/app.js 스크럽 처리 없음"),
+        ("function drainNativeTrackPoints()", "www/app.js drainNativeTrackPoints 없음"),
+        ('riderNativeCall(\'drainTrackPoints\'', "www/app.js drainTrackPoints 호출 없음"),
+        ("function setupUpdateCardForApk()", "www/app.js APK 업데이트 버튼 분기 없음"),
+        ("function openPrivacyPage(", "www/app.js 개인정보처리방침 열기 없음"),
+        ("2개 이상 기록되면 재생할 수 있어요 — 배달 출발하시면 자동으로 쌓여요", "www/app.js 재생 불가 안내 문구 없음"),
+        ("화면이 꺼져 있어도 오늘 동선이 자동으로 기록돼요", "www/app.js APK 백그라운드 동선 안내 없음"),
+        ("$('errandConsent')", "www/app.js errandConsent 검사 없음"),
+        ("개인정보 수집·이용 및 수락 라이더 제공에 동의해 주세요", "www/app.js 동의 미체크 차단 문구 없음"),
+        ("OCR_LIB_INTEGRITY", "www/app.js OCR SRI 상수 없음"),
+        ("tesseract.js@5.1.1", "www/app.js OCR 버전 고정 5.1.1 아님"),
+    ]:
+        check(needle in app_js_www, msg)
+    check("touch-action: none" in css_www and ".sheet.track-sheet.is-track-full" in css_www
+          and ".errand-consent-box" in css_www,
+          "www/styles.css 에 v2.20.0 동선 터치/전체화면/동의 체크박스 스타일 없음")
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
     check(smap.get("app_name") == "라이더 보이스", "app_name")
@@ -465,8 +554,16 @@ def main() -> int:
     top_gradle = (ANDROID / "build.gradle").read_text(encoding="utf-8")
     check("com.android.tools.build:gradle:8.7.2" in top_gradle, "AGP 8.7.2 확인")
     vars_gradle = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("compileSdkVersion = 35" in vars_gradle and "targetSdkVersion = 35" in vars_gradle, "compileSdk/targetSdk 35")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 35 · minSdk 23 · wrapper.jar 미포함")
+    check("compileSdkVersion = 36" in vars_gradle and "targetSdkVersion = 36" in vars_gradle, "compileSdk/targetSdk 36")
+    # v2.20.0: versionCode 안전 계산(major*10000 + minor*100 + patch → 2.20.0 = 22000) · Google Play 상한(2100000000) 가드
+    check("2100000000" in gradle_app and "major * 10000L + minor * 100L + patch" in gradle_app,
+          "build.gradle versionCode 계산/상한 가드 없음")
+    bs_check = (ROOT / "ci" / "build-apk.sh").read_text(encoding="utf-8")
+    check("platforms;android-36" in bs_check and "build-tools;36.0.0" in bs_check,
+          "ci/build-apk.sh API 36 SDK 설치 없음")
+    check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
+          "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22000")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:

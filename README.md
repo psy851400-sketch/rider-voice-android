@@ -59,7 +59,7 @@ rider_voice_android/
 │   └── workflow-snippet.yml         # 사장님이 GitHub 웹에서 만들 워크플로 원문 (동일 내용)
 └── android/                      # Capacitor 7.6.11 공식 template 기반 네이티브 프로젝트
     ├── gradlew · gradlew.bat · gradle/wrapper/gradle-wrapper.properties   (wrapper.jar 는 커밋 안 함 → CI가 체크섬 확인 후 내려받음)
-    ├── build.gradle (AGP 8.7.2) · settings.gradle · variables.gradle (compileSdk/target 35 · minSdk 23) · gradle.properties
+    ├── build.gradle (AGP 8.7.2) · settings.gradle · variables.gradle (compileSdk/target 36 · minSdk 23 · v2.20.0) · gradle.properties
     └── app/
         ├── build.gradle          # namespace/applicationId kr.ridervoice.app · 버전 자동(www/app.js APP_VERSION) · 서명 설정
         ├── proguard-rules.pro
@@ -203,7 +203,7 @@ https://github.com/<OWNER>/rider-voice-android/releases/latest/download/rider-vo
 | `ACCESS_FINE_LOCATION` · `ACCESS_COARSE_LOCATION` | 후면 단속카메라 · 동선 · 내 위치 (`navigator.geolocation`) | 1단계 |
 | `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS` | 음성 인식. Capacitor WebView `onPermissionRequest(AUDIO_CAPTURE)` 가 **둘 다** 요구 | 1단계(권한 창은 WebView가 요청) |
 | `POST_NOTIFICATIONS` | 긴급·정보방 알림 (Android 13+) | 선언(실제 알림은 2단계) |
-| `ACCESS_BACKGROUND_LOCATION` · `FOREGROUND_SERVICE` · `FOREGROUND_SERVICE_LOCATION` | 2단계 전경 서비스 백그라운드 위치 | 선언만(런타임 요청 안 함) |
+| `FOREGROUND_SERVICE` · `FOREGROUND_SERVICE_LOCATION` | 2단계 전경 서비스 위치(앱 화면에서 사용자가 켠 동안만 · v2.20.0 에서 `ACCESS_BACKGROUND_LOCATION` 선언 제거 — '앱 사용 중 허용' + 전경 서비스로 화면 꺼짐 감시) | 실제 사용(2단계 · 런타임 위치는 앱 화면에서 요청) |
 | `WAKE_LOCK` · `VIBRATE` | 화면 켜짐 유지 · 진동 알림 | 선언(진동은 2단계) |
 
 * `CAMERA` 권한은 **일부러 넣지 않았다.** 앱은 `getUserMedia` 없이 `<input type="file" capture="environment">` 의 시스템 카메라만 쓰는데, `CAMERA` 를 선언하면 파일 선택기 호출 때 별도 런타임 허용이 필요해진다.
@@ -221,7 +221,7 @@ Capacitor WebView 안에서는 **웹 SpeechRecognition(`webkitSpeechRecognition`
    * 웹앱 `app.js` 는 `window.RiderNative.speech.start(...)` 가 있으면 그것을 쓰고, 없으면 기존 Web Speech API 로 폴백(웹 배포는 그대로 유지).
    * 마이크 감도 문제(작은 소리·핸들 거치대 거리)의 근본 해결.
 2. **📍 전경 서비스 백그라운드 위치**
-   * `ForegroundService` + `ACCESS_BACKGROUND_LOCATION` + 알림 채널(낮은 중요도 상시 알림).
+   * `ForegroundService` + `FOREGROUND_SERVICE_LOCATION` + 알림 채널(낮은 중요도 상시 알림). v2.20.0: 백그라운드 위치 권한 없이 전경 서비스로 동작(Play 백그라운드 위치 정책 회피).
    * 화면이 꺼져도 후면 카메라 반경 감시·동선 기록이 계속 돌게. Android 14+ 는 `foregroundServiceType="location"` 과 `FOREGROUND_SERVICE_LOCATION` 필요(이미 선언).
 3. **🔊 `TextToSpeech` 네이티브 음성 안내**
    * `TextToSpeech` 한국어(ko-KR) 엔진으로 띵동·안내 멘트를 네이티브에서 재생. WebView `speechSynthesis` 대체, 화면 꺼짐 상태에서도 낭독 가능.
@@ -235,7 +235,7 @@ Capacitor WebView 안에서는 **웹 SpeechRecognition(`webkitSpeechRecognition`
 
 ## 7. 알려진 리스크 · 미검증
 
-* **실제 빌드 미검증** — 이 환경에 node·java·Android SDK 가 없어 Gradle 빌드를 돌려보지 못했다. 공식 Capacitor 7.6.11 android-template · `@capacitor/android` 7.6.11 소스에서 파일·버전(AGP 8.7.2 · Gradle 8.11.1 · compileSdk 35 · JDK 21)을 그대로 가져왔지만, 첫 CI 실행에서 사소한 수정이 필요할 수 있다.
+* **실제 빌드 미검증** — 이 환경에 node·java·Android SDK 가 없어 Gradle 빌드를 돌려보지 못했다. 공식 Capacitor 7.6.11 android-template · `@capacitor/android` 7.6.11 소스에서 파일·버전(AGP 8.7.2 · Gradle 8.11.1 · compileSdk 35 → 36 · JDK 21)을 그대로 가져왔지만, 첫 CI 실행에서 사소한 수정이 필요할 수 있다.
 * **Service Worker** — Capacitor 7 은 `android.resolveServiceWorkerRequests` 가 기본 true 로 Service Worker 요청도 Capacitor 로컬 서버로 보내준다(7.0 변경: PR #7764). 그래도 WebView SW 동작은 실기기에서 확인이 필요하다. 만약 SW 때문에 첫 화면이 안 뜨면 즉시 폴백: 복사 스크립트 후 `www/app.js` 의 `navigator.serviceWorker.register('./sw.js')` 조건을 Capacitor 안에서 건너뛰게 하거나 `capacitor.config.json` 의 `resolveServiceWorkerRequests: false` + SW 미등록으로 간다.
 * **APK 용량** — www 약 1.3MB + WebView 껍데기. 예상 debug APK 약 3~5MB (실측 전).
 * **WebView 음성 기능** — §6 참고: 1단계에서는 음성 인식·TTS·웹 푸시가 기대대로 안 될 가능성이 높다. 웹 크롬 PWA는 계속 그대로 쓸 수 있다.

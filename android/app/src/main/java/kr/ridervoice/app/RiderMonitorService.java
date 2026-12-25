@@ -102,6 +102,13 @@ public class RiderMonitorService extends Service {
     public static final String KEY_LAST_REAR_ALERT_ID = "last_rear_alert_id";
     public static final String KEY_LAST_REAR_ALERT_AT = "last_rear_alert_at";
     public static final String KEY_START_FAILED_REASON = "start_failed_reason";
+    // v2.20.0 🗺️ 오늘 동선 — 화면이 꺼져 있어도 GPS 를 가볍게 누적 저장(JSON 배열 [[lat,lng,t],...])
+    public static final String KEY_TRACK_POINTS = "track_points_json";
+    public static final String KEY_TRACK_DAY = "track_day";
+    static final double TRACK_MIN_MOVE_M = 15.0;      // 최소 15m 이동 또는
+    static final long TRACK_INTERVAL_MS = 30000L;     // 30초 간격
+    static final int TRACK_MAX_POINTS = 1500;         // 당일 상한
+    private static final Object TRACK_LOCK = new Object();
 
     static final String CHANNEL_MONITOR = "rider_monitor";
     static final String CHANNEL_URGENT = "rider_urgent";
@@ -501,10 +508,13 @@ public class RiderMonitorService extends Service {
         worker.post(() -> {
             try {
                 if (rearMonitor == null) loadRearMonitor();
-                if (rearMonitor == null || rearMonitor.cameraCount() == 0) return;
+                if (rearMonitor == null) return;
                 rearMonitor.mergeAlertedFromJson(prefs.getString(KEY_REAR_ALERTED, ""));
                 double radius = RearCameraMonitor.DEFAULT_RADIUS_M;   // v2.18.0: 300m 고정 (prefs 값 무시)
                 RearCameraMonitor.Alert alert = rearMonitor.onFix(fix, radius);
+                // v2.20.0: GPS 튐 필터(acceptFix)를 통과한 좌표만 오늘 동선에 누적(15m 이동 또는 30초 간격 · 당일 1,500점 상한)
+                recordTrackPoint(rearMonitor.lastAcceptedFix());
+                if (rearMonitor.cameraCount() == 0) return;
                 long now = System.currentTimeMillis();
                 // 쿨다운(웹앱 notifyRearFromWeb 포함) 기록을 prefs 에 반영해 화면 꺼짐 전환에도 이어지게 한다
                 String alertedJson = rearMonitor.alertedToJson(now);
@@ -526,6 +536,74 @@ public class RiderMonitorService extends Service {
             if (json == null) json = readAsset("rear_cameras.json");
             if (json != null) rearMonitor.loadCamerasFromJson(json);
         } catch (Exception ignored) {
+        }
+    }
+
+    /* ───────────────────────── v2.20.0 🗺️ 오늘 동선 백그라운드 기록 ───────────────────────── */
+
+    static String trackDayOf(long t) {
+        try {
+            SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            return f.format(new Date(t));
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** GPS 필터를 통과한 좌표를 15m 이동 또는 30초 간격으로 SharedPreferences 에 누적한다(당일 1,500점 상한). */
+    private void recordTrackPoint(RearCameraMonitor.Fix fix) {
+        if (fix == null) return;
+        try {
+            synchronized (TRACK_LOCK) {
+                long now = fix.timeMs > 0 ? fix.timeMs : System.currentTimeMillis();
+                String day = trackDayOf(now);
+                String storedDay = prefs.getString(KEY_TRACK_DAY, "");
+                JSONArray arr = new JSONArray();
+                if (day.equals(storedDay)) {
+                    try {
+                        arr = new JSONArray(prefs.getString(KEY_TRACK_POINTS, "[]"));
+                    } catch (Exception ignored) {
+                        arr = new JSONArray();
+                    }
+                }
+                if (arr.length() > 0) {
+                    JSONArray last = arr.optJSONArray(arr.length() - 1);
+                    if (last != null && last.length() >= 3) {
+                        double moved = RearCameraMonitor.haversineM(last.optDouble(0), last.optDouble(1), fix.lat, fix.lng);
+                        long dt = now - last.optLong(2, 0L);
+                        if (moved < TRACK_MIN_MOVE_M && dt < TRACK_INTERVAL_MS) return;
+                    }
+                }
+                if (arr.length() >= TRACK_MAX_POINTS) {
+                    JSONArray thinned = new JSONArray();
+                    for (int i = 0; i < arr.length(); i += 2) thinned.put(arr.opt(i));
+                    if (arr.length() > 0 && thinned.length() > 0
+                            && thinned.opt(thinned.length() - 1) != arr.opt(arr.length() - 1)) {
+                        thinned.put(arr.opt(arr.length() - 1));
+                    }
+                    arr = thinned;
+                }
+                JSONArray p = new JSONArray();
+                p.put(Math.round(fix.lat * 1e6) / 1e6);
+                p.put(Math.round(fix.lng * 1e6) / 1e6);
+                p.put(now);
+                arr.put(p);
+                prefs.edit()
+                        .putString(KEY_TRACK_DAY, day)
+                        .putString(KEY_TRACK_POINTS, arr.toString())
+                        .apply();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** v2.20.0: 저장된 백그라운드 동선 좌표를 꺼내고 비운다. 반환은 [[lat,lng,t],...] JSON 문자열. */
+    public static String drainTrackPointsJson(SharedPreferences p) {
+        if (p == null) return "[]";
+        synchronized (TRACK_LOCK) {
+            String json = p.getString(KEY_TRACK_POINTS, "[]");
+            p.edit().remove(KEY_TRACK_POINTS).remove(KEY_TRACK_DAY).apply();
+            return (json == null || json.trim().isEmpty()) ? "[]" : json;
         }
     }
 

@@ -31,6 +31,7 @@ DST = PROJECT_ROOT / "www"
 # APK에 넣을 웹 자산 (상대경로, rider_voice_app 기준)
 WEB_ASSETS = [
     "index.html",
+    "privacy.html",
     "styles.css",
     "config.js",
     "parser.js",

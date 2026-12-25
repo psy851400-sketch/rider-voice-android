@@ -1,5 +1,6 @@
 /*!
- * 라이더 음성주소 - extras.js (v2.19.1)
+ * 라이더 음성주소 - extras.js (v2.20.0)
+ *  - v2.20.0 🗺️ 오늘 동선 — TRACK_TILE_MAX_ZOOM 17 → 19 · trackTileFallbackRect(하위 줌 타일 확대 폴백) · mergeTrackPoints(웹+APK 백그라운드 동선 병합·중복 제거·시간순 정렬) · formatTrackClock(HH:MM) · trackPlaybackInfo(현재 시각·누적 거리·진행 지점) · TRACK_PLAY_SPEEDS [1,2,5] · TRACK_BG_MIN_MOVE_M 15 / TRACK_BG_INTERVAL_MS 30000 / TRACK_BG_MAX_POINTS_PER_DAY 1500
  *  - v2.19.1 🔇 후면 단속카메라 측방 오탐 차단 — ① 기하 게이트 REAR_GEOMETRY_MAX_DIFF_DEG 95° → 60° ② 측방 거리(단속 도로 축에서 옆으로 벗어난 거리) REAR_LATERAL_MAX_M = 25m — lateral = d×sin(geomDiff) 이 25m 초과면 안 울림 (실측 오탐: 네네치킨 퇴계점→gw-137 d=142.9m·geomDiff=74.4°·lateral=137.6m → 0회 · 13:15 좌표 d=190.6m·geomDiff=50.5°·lateral=147.0m → 0회 · 본선 13:11 좌표 d=79.0m·geomDiff=18.2°·lateral=24.7m → 알림 · 시뮬레이션: L=10 47곳 중 8곳 누락(σ8 150/940) · L=20 2곳 누락(σ5 19/940) · L=25 누락 0(σ0)·σ5/σ8 1/940 · 30/35/40 불필요) ③ 웹 extras.js 와 android RearCameraMonitor.java 같은 상수·같은 로직 ④ 기존 v2.17.29 FixA/B/C(역방향 차단)·1방향 점검 47곳 정방향 알림 유지 · 정적 캐시 v70
  *  - v2.18.0 🚀 2단계 네이티브 앱 — 계산 로직 변경 없음(버전 표기만 v2.18.0 · 후면 카메라 규칙은 android RearCameraMonitor.java 에도 이식)
  *  - v2.17.32 🔧 큰 글씨 레이아웃 수리 + 뒤로 가기 훅 — 계산 로직 변경 없음(버전 표기만 v2.17.32 · mapLinks·tmapApp 그대로)
@@ -2298,11 +2299,135 @@
    * ------------------------------------------------------------------ */
   var TRACK_TILE_SIZE = 256;
   var TRACK_TILE_MIN_ZOOM = 11;
-  var TRACK_TILE_MAX_ZOOM = 17;
+  var TRACK_TILE_MAX_ZOOM = 19;   // v2.20.0: 17 → 19 (OpenStreetMap 표준 타일 최대 줌 19 · 타일 없으면 하위 줌 타일 확대 폴백)
   var TRACK_TILE_SINGLE_ZOOM = 16;   // 경로가 1점일 때 자동 줌
   var TRACK_TILE_AUTO_PAD = 0.18;    // 경로 둘레 여백 비율(양쪽 합 36%)
   var TRACK_TILE_URL_TEMPLATE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   var TRACK_MAP_ATTRIBUTION = '© OpenStreetMap contributors';
+
+  // v2.20.0 🗺️ 오늘 동선 재생 — 배속(1x · 2x · 5x) · 백그라운드 동선 기록 연동 상수
+  var TRACK_PLAY_SPEEDS = [1, 2, 5];
+  var TRACK_BG_MIN_MOVE_M = 15;            // APK 백그라운드 기록(RiderMonitorService) — 최소 이동 15m
+  var TRACK_BG_INTERVAL_MS = 30000;       // 또는 30초 간격
+  var TRACK_BG_MAX_POINTS_PER_DAY = 1500; // 당일 상한 (네이티브)
+
+  /**
+   * v2.20.0: 줌 z 타일 (x, y) 이 없을 때(실패·미수신) 상위(더 낮은 줌) 타일에서 잘라 확대할 위치.
+   *  drop=1 이면 부모 타일의 절반(128px)을 잘라 256px 로 확대한다.
+   *  반환 { z, x, y, sx, sy, sw, sh } — 부모 타일 캐시 키는 z/x/y, 잘라 그릴 영역은 sx,sy,sw,sh.
+   */
+  function trackTileFallbackRect(z, x, y, drop) {
+    var d = Math.max(1, Math.floor(Number(drop) || 1));
+    var zz = Number(z), xx = Number(x), yy = Number(y);
+    if (!isFinite(zz) || !isFinite(xx) || !isFinite(yy)) return null;
+    if (d > zz) return null;
+    var s = Math.pow(2, d);
+    var px = Math.floor(xx / s), py = Math.floor(yy / s);
+    var sub = TRACK_TILE_SIZE / s;
+    return { z: zz - d, x: px, y: py, sx: (xx - px * s) * sub, sy: (yy - py * s) * sub, sw: sub, sh: sub };
+  }
+
+  /**
+   * v2.20.0: 웹(app.js) 동선과 APK 백그라운드(RiderMonitorService) 동선을 합친다.
+   *  - 시간순 정렬 · 시간이 같고 같은 자리(3m 이내, 30초 안)인 중복 점 제거 · 상한 초과 시 고르게 솎아 냄
+   *  - 반환 { points, added, count } — added 는 incoming 중 새로 더해진 점 수
+   */
+  function mergeTrackPoints(existing, incoming, opts) {
+    var maxPts = (opts && Number(opts.maxPoints) > 0) ? Math.floor(Number(opts.maxPoints)) : TRACK_MAX_POINTS_PER_DAY;
+    var oldList = Array.isArray(existing) ? existing : [];
+    var newList = Array.isArray(incoming) ? incoming : [];
+    var oldKeys = {};
+    var i, p;
+    for (i = 0; i < oldList.length; i++) {
+      p = oldList[i];
+      if (!p) continue;
+      var olat = coordNum(p.lat), olng = coordNum(p.lng), ot = Math.round(Number(p.t));
+      if (!validLatLng(olat, olng) || !isFinite(ot) || ot <= 0) continue;
+      oldKeys[ot + '|' + Math.round(olat * 1e6) + '|' + Math.round(olng * 1e6)] = 1;
+    }
+    var all = [];
+    var src = oldList.concat(newList);
+    for (i = 0; i < src.length; i++) {
+      p = src[i];
+      if (!p || typeof p !== 'object') continue;
+      var lat = coordNum(p.lat), lng = coordNum(p.lng), t = Math.round(Number(p.t));
+      if (!validLatLng(lat, lng) || !isFinite(t) || t <= 0) continue;
+      all.push({ t: t, lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 });
+    }
+    all.sort(function (a, b) { return a.t - b.t; });
+    var kept = [];
+    for (i = 0; i < all.length; i++) {
+      p = all[i];
+      if (kept.length) {
+        var last = kept[kept.length - 1];
+        var dt = p.t - last.t;
+        var dd = haversineM(last.lat, last.lng, p.lat, p.lng);
+        if (dt === 0 && dd < 3) continue;                     // 같은 시각·같은 자리 중복
+        if (dd < 3 && dt < 30000) continue;                   // 30초 안 3m 미만 — 웹·백그라운드가 같은 정차 지점을 각각 기록
+      }
+      kept.push(p);
+    }
+    if (maxPts > 0 && kept.length > maxPts) {
+      var thinned = [];
+      var step = kept.length / maxPts;
+      for (i = 0; i < maxPts; i++) thinned.push(kept[Math.floor(i * step)]);
+      if (kept.length && thinned[thinned.length - 1] !== kept[kept.length - 1]) thinned[thinned.length - 1] = kept[kept.length - 1];
+      kept = thinned;
+    }
+    var added = 0;
+    for (i = 0; i < newList.length; i++) {
+      p = newList[i];
+      if (!p) continue;
+      var nlat = coordNum(p.lat), nlng = coordNum(p.lng), nt = Math.round(Number(p.t));
+      if (!validLatLng(nlat, nlng) || !isFinite(nt) || nt <= 0) continue;
+      var key = nt + '|' + Math.round(nlat * 1e6) + '|' + Math.round(nlng * 1e6);
+      if (oldKeys[key]) continue;
+      for (var k = 0; k < kept.length; k++) {
+        if (kept[k].t === nt && Math.abs(kept[k].lat - Math.round(nlat * 1e6) / 1e6) < 0.0000005 && Math.abs(kept[k].lng - Math.round(nlng * 1e6) / 1e6) < 0.0000005) { added++; break; }
+      }
+    }
+    return { points: kept, added: added, count: kept.length };
+  }
+
+  /** 기록 시각 → "HH:MM" (24시간 · 기기 시간대) */
+  function formatTrackClock(ms) {
+    var n = Number(ms);
+    if (!isFinite(n) || n <= 0) return '--:--';
+    var d = new Date(n);
+    if (isNaN(d.getTime())) return '--:--';
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  /**
+   * v2.20.0: 재생/스크럽 지점 정보 — 현재 시각(HH:MM) · 누적 거리 · 진행 지점(N / 전체)
+   *  index 가 없으면(전체 보기) 마지막 점 기준.
+   */
+  function trackPlaybackInfo(points, index) {
+    var pts = Array.isArray(points) ? points.slice() : [];
+    var total = pts.length;
+    if (!total) return { index: -1, total: 0, timeText: '--:--', distanceM: 0, distanceText: '0m', ratio: 0 };
+    var i = Math.floor(Number(index));
+    if (!isFinite(i) || i < 0) i = total - 1;
+    if (i > total - 1) i = total - 1;
+    var dist = 0, prev = null;
+    for (var k = 0; k <= i; k++) {
+      var p = pts[k];
+      if (!p) continue;
+      var lat = coordNum(p.lat), lng = coordNum(p.lng);
+      if (!validLatLng(lat, lng)) continue;
+      if (prev) dist += haversineM(prev.lat, prev.lng, lat, lng);
+      prev = { lat: lat, lng: lng };
+    }
+    var cur = pts[i] || {};
+    var dm = Math.round(dist);
+    return {
+      index: i, total: total,
+      timeText: formatTrackClock(cur.t),
+      distanceM: dm,
+      distanceText: (dm >= 1000) ? ((Math.round(dm / 100) / 10) + 'km') : (dm + 'm'),
+      ratio: (total > 1) ? (i / (total - 1)) : 0
+    };
+  }
 
   /** 줌 z · x · y 타일 주소 */
   function trackTileUrl(z, x, y) {
@@ -2805,11 +2930,19 @@
     TRACK_TILE_AUTO_PAD: TRACK_TILE_AUTO_PAD,
     TRACK_TILE_URL_TEMPLATE: TRACK_TILE_URL_TEMPLATE,
     TRACK_MAP_ATTRIBUTION: TRACK_MAP_ATTRIBUTION,
+    TRACK_PLAY_SPEEDS: TRACK_PLAY_SPEEDS,
+    TRACK_BG_MIN_MOVE_M: TRACK_BG_MIN_MOVE_M,
+    TRACK_BG_INTERVAL_MS: TRACK_BG_INTERVAL_MS,
+    TRACK_BG_MAX_POINTS_PER_DAY: TRACK_BG_MAX_POINTS_PER_DAY,
     trackTileUrl: trackTileUrl,
     trackWorldPx: trackWorldPx,
     latLngToTile: latLngToTile,
     trackAutoZoom: trackAutoZoom,
     trackTileGrid: trackTileGrid,
+    trackTileFallbackRect: trackTileFallbackRect,
+    mergeTrackPoints: mergeTrackPoints,
+    formatTrackClock: formatTrackClock,
+    trackPlaybackInfo: trackPlaybackInfo,
     deliveryPlatformLabel: deliveryPlatformLabel,
 
     // v2.17.19 🎤 음성 인식 정확도 — 후보 5개 선택 · 내비/잡음 문구 제거 · 긴급 말로 확인

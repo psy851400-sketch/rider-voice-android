@@ -23,9 +23,10 @@
     <!-- 알림: 긴급 알림 · 동네 정보방 알림 (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- 2단계(v2.18.0) 백그라운드 위치·전경 서비스. startMonitor 가 위치 권한을 먼저 확인·요청한 뒤
-         foregroundServiceType="location" 으로 기동한다 (Android 14/15 정책: 위치 권한 없이 띄우면 SecurityException). -->
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- 2단계(v2.18.0) 전경 서비스. startMonitor 가 위치 권한("앱 사용 중 허용")을 먼저 확인·요청한 뒤
+         foregroundServiceType="location" 으로 기동한다 (Android 14/15 정책: 위치 권한 없이 띄우면 SecurityException).
+         v2.20.0: 백그라운드 위치 권한 선언 제거 — 앱 화면에서 사용자가 켠 전경 서비스(FOREGROUND_SERVICE_LOCATION)로만
+         화면 꺼짐 동안 위치를 쓰므로 백그라운드 위치 권한 선언이 필요 없다 (Play 백그라운드 위치 정책·선언 양식 회피). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- v2.18.0: 삼성 절전에서도 화면 꺼짐 감시가 계속되도록 '배터리 제한 없음' 설정 화면 요청 -->
@@ -94,7 +95,7 @@
     </queries>
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

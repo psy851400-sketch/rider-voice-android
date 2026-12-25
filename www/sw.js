@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - sw.js (v2.19.2)
+ * 라이더 보이스 - sw.js (v2.20.0)
+ * v2.20.0: 🚀 구글 플레이 정식 준비 + 🗺️ 오늘 동선 업그레이드 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.20.0). ① STATIC_ASSETS 에 './privacy.html' 추가(개인정보처리방침·이용약관·데이터 삭제 안내 공개 페이지) ② 정적 자산 캐시를 v72 로 올림 · SW_APP_VERSION = 'v2.20.0'
  * v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.19.2). 정적 자산 캐시를 v71 로 올림 · SW_APP_VERSION = 'v2.19.2'
  * v2.19.1: 🔇 후면 카메라 안내 이중 겹침 수리 + 🔔 알림 받기/끄기 전원 스위치 + 🔓 후면 카메라 측방 오탐 차단 — ① push 핸들러가 IndexedDB(rider_voice_sw_kv_v1 / kv · key 'alertsOn')로 알림 받기/끄기를 읽어, 꺼짐(false)이면 알림창(showNotification)·띵동·URGENT_SPEAK 낭독을 모두 내지 않는다(값이 없거나 IDB 미지원이면 켜짐으로 간주) · 앱 message SET_ALERTS 로도 받는다 ② 정적 자산 캐시를 v70 으로 올림 · SW_APP_VERSION = 'v2.19.1'
  * v2.19.0: 🙋 동네 심부름 요청·알림 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.19.0). OSRM 실거리(router.project-osrm.org) 요청은 서비스워커가 가로채지 않고 브라우저가 직접 받게 한다. 정적 캐시를 v69 로 올림 · SW_APP_VERSION = 'v2.19.0'.
@@ -107,8 +108,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v71';
-var SW_APP_VERSION = 'v2.19.2';
+var CACHE_NAME = 'rider-voice-app-v72';
+var SW_APP_VERSION = 'v2.20.0';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [
@@ -126,7 +127,8 @@ var STATIC_ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './assets/rider-hero.jpg',
-  './rear_cameras.json'
+  './rear_cameras.json',
+  './privacy.html'
 ];
 
 self.addEventListener('install', function (event) {

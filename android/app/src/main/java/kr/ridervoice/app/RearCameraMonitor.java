@@ -162,6 +162,11 @@ final class RearCameraMonitor {
     private Pos resetPos = null;
     private boolean resetHoldDone = false;
 
+    /* v2.20.0: 마지막으로 GPS 튐 필터(acceptFix)를 통과한 좌표 — RiderMonitorService 가 오늘 동선을 기록할 때 읽는다. */
+    private Fix lastAcceptedFix = null;
+
+    Fix lastAcceptedFix() { return lastAcceptedFix; }
+
     /* ───────────────────────── 불러오기 ───────────────────────── */
 
     /** rear_cameras.json (assets) 문자열에서 카메라 목록을 읽는다. */
@@ -607,6 +612,7 @@ final class RearCameraMonitor {
         long now = rawFix.timeMs > 0 ? rawFix.timeMs : System.currentTimeMillis();
         Fix fix = rawFix.timeMs > 0 ? rawFix : new Fix(rawFix.lat, rawFix.lng, rawFix.accuracy, rawFix.heading, rawFix.speed, now);
         Fix accepted = acceptFix(fix);
+        lastAcceptedFix = accepted;   // v2.20.0: 필터를 통과한 좌표만 백그라운드 동선에 쓴다
         if (accepted == null) return null;
 
         boolean samePos = lastFix != null && lastFix.lat == accepted.lat && lastFix.lng == accepted.lng;

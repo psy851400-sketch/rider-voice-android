@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.19.2)
+ * 라이더 보이스 - app.js (v2.20.0)
+ * v2.20.0: 🚀 구글 플레이 정식 준비 + 🗺️ 오늘 동선 대대적 업그레이드 — ① 지도 최대 줌 19(타일 실패 시 하위 줌 타일 확대 폴백) · 두 손가락 핀치 확대/축소 · 한 손가락 드래그 패닝(trackPan) · 더블 탭 확대 · PC 휠/드래그 · ⛶ 크게 보기(전체 화면 토글 · #trackFullBtn) · 줌 버튼은 현재 중심 유지 ② ▶ 재생: 점 0~1개 안내(#trackPlayHint '2개 이상 기록되면 재생할 수 있어요 — 배달 출발하시면 자동으로 쌓여요') · 배속 1x·2x·5x(#trackSpeedSeg) · 스크럽 막대(#trackScrub) · 현재 시각(HH:MM)·누적 거리·진행 지점 N/전체(#trackPlayInfo) · 경로 진행 방향 화살표 · 출발/현재/재생 위치 핀 ③ APK 백그라운드 동선 연동: drainTrackPoints() → 오늘 날짜에 병합·중복 제거·시간순 정렬(X.mergeTrackPoints) · 실행/포그라운드 복귀/동선 시트 열기 시 호출 · 감시 켜짐이면 "화면이 꺼져 있어도 오늘 동선이 자동으로 기록돼요"(#trackBgNote) ④ APK 에서는 최신 버전 업데이트 버튼을 '📲 새 버전 확인 · 다운로드'로 바꾸고 공식 다운로드 링크를 연다(웹/PWA 새로고침 업데이트는 그대로) ⑤ 설정 📜 개인정보처리방침 · 이용약관 버튼(#privacyBtn → privacy.html) · 동네 심부름 요청 올리기에 개인정보 수집·이용 및 수락 라이더 제공 동의 체크박스(#errandConsent, 미체크 시 제출 차단 + 안내 토스트) · 데이터 삭제 안내 ⑥ tesseract.js 원격 OCR — 버전 5.1.1 고정 + SRI(sha384) + crossOrigin(무료 APK 용량 보호를 위해 번들하지 않음)
  * v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 — ① TOP_NOTIFY_MS 4000 → 10000 (새 동네 정보·동네 심부름 상단 배너 모두 10초 유지 · URGENT_BAR_SHOW_MS = 10000 · REAR_ALERT_SHOW_MS = 12000 그대로 · × 닫기 버튼·탭하면 닫힘 유지) ② maybeAlertNewErrands 가 하단 토스트 대신 showTopNotification(payload, { kind: 'errand', errandCar, speechText: errandAlertSpeech(top), osTag: 'rider-voice-errand' }) 호출 — 배지 🚗 차량 심부름(car) / 🙋 동네 심부름 · 본문 '출발 → 도착 · 수고비 ○원' · 10초 표시 · TTS 는 speechText 로 정확히 1회(rearAlertSpeechSpeaking() 양보 · notifyTts 존중) · 배너 탭 시 kind === 'errand' 면 #errandSheet('🙋 심부름 보기' 탭) 열기, 아니면 정보방 탭 · alertsOn() === false 면 배너·음성·OS 알림 모두 차단 ③ 정적 캐시 v71 · SW_APP_VERSION = 'v2.19.2'
  * v2.19.1: 🔇 후면 단속카메라 안내 이중 겹침 수리 + 🔔 알림 받기/끄기 전원 스위치 — ① APK 에서 후면 단속카메라 안내(알림·진동·음성)의 단일 화자(話者) = RiderMonitorService(배달 중 감시 켜짐 + 후면 카메라 알림 켜짐) · 웹 fireRearAlert 는 그때 화면 띠(#rearAlertOverlay)와 기록만 갱신(announceRearAlert·navigator.vibrate·new Notification·notifyRearFromWeb 생략) — 네이티브 감시가 꺼져 있거나 웹(브라우저)이면 기존처럼 웹이 직접 알림 ② 상단 헤더 원형 🔔 버튼(#inboxBtn) = 알림 받기(🔔)/알림 끄기(🔕) 전원 스위치 — 한 번 탭 → state.settings.alertsOn 토글 + 토스트·음성('알림을 껐어요'/'알림을 켰어요') · 꺼짐이면 회색(.is-off) · 길게 누르기(600ms)·채팅방 🔔 버튼(#communityInboxBtn)·설정 🔔 알림함 버튼(#settingsInboxBtn)으로 🔔 알림함 열기 ③ 알림 끄기 = 긴급 단속 알림(띵동·진동·TTS·빨간 긴급 바)·동네 심부름 알림(토스트·TTS)·새 글 상단 배너/OS 알림·Web Push(sw.js IndexedDB rider_voice_sw_kv_v1 alertsOn)·네이티브 감시 서비스(urgent/errand 헤드업·진동·TTS) 모두 조용 · 알림함 기록(inboxRecordPost·inboxSyncFromFeed)은 계속 쌓임 · 후면 단속카메라 알림(#rearToggleBtn)은 별도 토글 그대로(마스터와 독립) ④ 기본값 켜짐(alertsOn: true) · 설정 안내 한 줄 · 정적 캐시 v70 · SW_APP_VERSION = 'v2.19.1'
  * v2.19.0: 🙋 동네 심부름 요청·알림 — ① 홈 큰 카드 #homeErrandBtn → #errandSheet (2개 서브탭: 🙋 심부름 보기 | ✍️ 요청 올리기) ② 요청 올리기: 공개 칸(지역·출발 동·도착 동·할 일·수고비) + 🔒 비공개 칸(출발 상세 주소·도착 상세 주소·연락처 — 수락한 라이더에게만) · 희망 이동수단 칩 3개(상관없음 any · 🏍️ 오토바이 bike · 🚗 차량(큰 짐·많음) car) · 🎤 말로 적기 · 📏 실거리로 수고비 추천(OSRM 무료 도로 실거리 → 기본 5,000원 + 2km 초과 1km당 1,000원 · 500원 반올림) ③ 심부름 보기: 같은 지역(기본 지역/전국) open·accepted 목록 · 🚗 차량 필요/🏍️ 오토바이 배지 · 🚗 차량만 필터 · 🤝 심부름 수락(1회 확인 · 선택 라이더 연락처) → accept_errand_request 반환값(phone·pickup_detail·dropoff_detail)을 localStorage 에 저장 → 🗺️ 출발 티맵 · 🗺️ 도착 티맵(intent:// tmap) · 📞 전화(tel:) · 💬 문자(sms:) · ✅ 완료 · ❌ 요청 취소 · 요청자용 get_my_errand_contact 라이더 연락처 ④ 15초 포그라운드 폴링: 새 같은 지역 open 심부름 → 상단 토스트 + TTS "딩동! 새 심부름 요청이 왔어요…"(차량 필요면 "차량 필요한 심부름이 왔어요!") — 내가 올린 글·본 id 중복 0 · 네이티브 markErrandSeen 공유 ⑤ 뒤로 가기 __rvHandleBack 에 errandSheet 추가 · 정적 캐시 v69 · SW_APP_VERSION = 'v2.19.0'
@@ -305,7 +306,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.19.2';
+  var APP_VERSION = 'v2.20.0';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -339,7 +340,11 @@
   var deferredInstallPrompt = null;
   // v2.16.2 💬 카카오톡 인앱 브라우저 안내 (× 닫으면 다시 안 보임)
   var KAKAO_DISMISS_KEY = 'rider_voice_kakao_dismissed_v1';
-  var OCR_LIB_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  // v2.20.0: tesseract.js 원격 OCR — 번들하면 무료 APK 용량이 커져서(한국어 traineddata 포함) CDN 동적 로드를 유지하되
+  //   버전을 5.1.1 로 고정하고 SRI(sha384) · crossOrigin 을 걸어 변조를 막는다. 로드 실패 시 아래 OCR 오류 안내대로 직접 입력으로 폴백.
+  var OCR_LIB_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  var OCR_LIB_VERSION = '5.1.1';
+  var OCR_LIB_INTEGRITY = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
   var OCR_LANGS = 'kor+eng';
   var OCR_STATUS_LOADING = '글자를 읽는 중… 처음 1회는 모델 로딩으로 수 초 걸려요';
 
@@ -3461,6 +3466,10 @@
         var s = document.createElement('script');
         s.src = OCR_LIB_URL;
         s.async = true;
+        // v2.20.0: 정확한 버전(5.1.1) + SRI(sha384) + CORS — CDN 변조·버전 자동 변경 차단
+        try { s.integrity = OCR_LIB_INTEGRITY; } catch (e0) {}
+        try { s.crossOrigin = 'anonymous'; } catch (e0b) {}
+        try { s.referrerPolicy = 'no-referrer'; } catch (e0c) {}
         s.onload = function () {
           if (window.Tesseract && typeof window.Tesseract.recognize === 'function') resolve(window.Tesseract);
           else { state.ocrLibPromise = null; reject(new Error('ocr library unavailable')); }
@@ -6666,6 +6675,9 @@
     return riderNativeCall('getMonitorStatus', {}).then(function (st) {
       if (st) { push.nativeOn = !!st.running; push.nativeStatus = st; }
       updatePushUI();
+      // v2.20.0: 감시 켜짐/꺼짐에 따라 오늘 동선 안내(#trackBgNote · #trackStatusLine)를 맞춘다
+      try { updateTrackRecordingUI(); } catch (e) {}
+      try { refreshTrackViews(); } catch (e2) {}
       return st;
     }, function () { return null; });
   }
@@ -6944,11 +6956,23 @@
     if (riderNativePlugin()) {
       // v2.18.0: APK — 지금 켜져 있는지(RiderMonitorService) 상태를 받아 오고, 화면으로 돌아오면 다시 확인
       refreshNativeMonitorStatus();
+      // v2.20.0: 앱 실행 시 — 서비스가 화면 꺼짐 동안 모아 둔 오늘 동선을 받아 합치고 비운다
+      try { drainNativeTrackPoints(); } catch (e) {}
       try {
         if (typeof document !== 'undefined' && document.addEventListener) {
-          document.addEventListener('visibilitychange', function () { try { if (!document.hidden) refreshNativeMonitorStatus(); } catch (e) {} });
+          document.addEventListener('visibilitychange', function () {
+            try {
+              if (!document.hidden) {
+                refreshNativeMonitorStatus();
+                drainNativeTrackPoints();   // v2.20.0: 포그라운드 복귀 시 백그라운드 동선 받기
+              }
+            } catch (e) {}
+          });
         }
       } catch (e) {}
+      try {
+        if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('focus', function () { try { drainNativeTrackPoints(); } catch (e) {} });
+      } catch (e2) {}
     }
     if (!pushSupported()) return;
     try {
@@ -7344,6 +7368,72 @@
       if (btn) btn.disabled = false;
     }
   }
+
+  /* ── v2.20.0 📲 APK 최신 버전 업데이트 버튼 혼선 정리 ──
+   *  · 안드로이드 APK(WebView 번들)에서는 서비스워커 새로고침으로 앱을 바꿀 수 없으므로
+   *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
+   *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
+  var APK_UPDATE_URL = 'https://github.com/psy851400-sketch/rider-voice-android/releases/latest';
+  var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
+  var apkUpdateOpened = 0;
+
+  function isApkUpdateMode() { return !!riderNativePlugin(); }
+
+  function setupUpdateCardForApk() {
+    if (!isApkUpdateMode()) return false;
+    var card = $('updateCard');
+    if (card && card.classList) card.classList.add('is-apk-update');
+    var title = $('updateCardTitle');
+    if (title) title.textContent = '📲 새 버전 확인';
+    var desc = $('updateCardDesc');
+    if (desc) desc.textContent = APK_UPDATE_NOTE + ' — 지금 설치한 앱의 버전은 아래에 보여요.';
+    var btn = $('appUpdateBtn');
+    if (btn) btn.textContent = '📲 새 버전 확인 · 다운로드';
+    updateAppStatus(APK_UPDATE_NOTE);
+    showUpdateBadge(false);   // APK 에서는 SW 새 버전 배지로 헷갈리지 않게 숨김
+    return true;
+  }
+
+  function openApkUpdatePage() {
+    apkUpdateOpened += 1;
+    updateAppStatus(APK_UPDATE_NOTE);
+    toast('공식 다운로드 페이지를 열어요');
+    try {
+      if (typeof window !== 'undefined' && typeof window.open === 'function') {
+        var w = window.open(APK_UPDATE_URL, '_blank');
+        if (w) return;
+      }
+    } catch (e) {}
+    try {
+      if (window.location && typeof window.location.assign === 'function') window.location.assign(APK_UPDATE_URL);
+      else if (window.location) window.location.href = APK_UPDATE_URL;
+    } catch (e2) {}
+  }
+
+  function onAppUpdateClick(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (isApkUpdateMode()) { openApkUpdatePage(); return; }
+    applyAppUpdate();
+  }
+
+  /* ── v2.20.0 📜 개인정보처리방침 · 이용약관 열기 ── */
+  var PRIVACY_PAGE_URL = './privacy.html';
+  var privacyOpened = 0;
+  function openPrivacyPage(anchor) {
+    var url = PRIVACY_PAGE_URL + (anchor ? ('#' + String(anchor)) : '');
+    privacyOpened += 1;
+    try {
+      if (typeof window !== 'undefined' && typeof window.open === 'function') {
+        var w = window.open(url, '_blank');
+        if (w) return;
+      }
+    } catch (e) {}
+    try {
+      if (window.location && typeof window.location.assign === 'function') window.location.assign(url);
+      else if (window.location) window.location.href = url;
+    } catch (e2) {}
+  }
+
 
   /* ── 사장님 등록 폼 ── */
 
@@ -11786,6 +11876,8 @@
     var btn = $('trackRecordBtn');
     var statusEl = $('trackStatusLine');
     var auto = !!state.settings.rearAlert;
+    // v2.20.0: APK 에서 '배달 중 감시'(RiderMonitorService)가 켜져 있으면 화면이 꺼져 있어도 백그라운드로 동선이 쌓인다.
+    var nativeOn = !!(riderNativePlugin() && push.nativeOn);
     if (btn) {
       if (auto && !state.trackRecording) {
         btn.textContent = '📷 후면 카메라 알림 켜짐 · 자동 기록';
@@ -11798,9 +11890,15 @@
       }
     }
     if (statusEl) {
-      if (state.trackRecording) statusEl.textContent = '🟢 동선 기록 중 — 앱이 화면에 떠 있는 동안 위치가 바뀌면 오늘 동선에 자동으로 쌓여요.';
+      if (nativeOn) statusEl.textContent = '🟢 화면이 꺼져 있어도 오늘 동선이 자동으로 기록돼요.';
+      else if (state.trackRecording) statusEl.textContent = '🟢 동선 기록 중 — 앱이 화면에 떠 있는 동안 위치가 바뀌면 오늘 동선에 자동으로 쌓여요.';
       else if (auto) statusEl.textContent = '🟢 후면 카메라 알림이 켜져 있어 오늘 동선이 자동으로 기록돼요.';
       else statusEl.textContent = '⚪ 동선 기록이 꺼져 있어요. “▶ 동선 기록 시작”을 누르면 오늘 길을 모아 드려요.';
+    }
+    var bgNote = $('trackBgNote');
+    if (bgNote) {
+      bgNote.hidden = !nativeOn;
+      bgNote.textContent = nativeOn ? '🟢 화면이 꺼져 있어도 오늘 동선이 자동으로 기록돼요 — 배달 중 감시(화면 꺼져도 알림)가 켜져 있는 동안 위치가 15m 이상 움직이거나 30초마다 쌓여요.' : '';
     }
   }
 
@@ -11814,15 +11912,32 @@
     return Math.round(d) + 'm';
   }
 
-  /* v2.17.17 🗺️ 동선 보기 실제 도로 지도 — OpenStreetMap 무료 타일(© OpenStreetMap contributors)
+  /* v2.20.0 🗺️ 동선 보기 실제 도로 지도 — OpenStreetMap 무료 타일(© OpenStreetMap contributors)
    *  · 외부 라이브러리(Leaflet)·API 키 없이 <canvas> 에 Web Mercator 타일을 직접 그린다
    *  · 타일은 z/x/y 키로 메모리 캐시(trackTileCache)에 담아 ▶ 재생 프레임마다 다시 받지 않는다
-   *  · 타일이 안 받아지면(오프라인·차단) 조용히 격자 배경 위에 경로만 그린다
-   *  · 확대/축소(+ · − · 맞춤)는 trackZoomOverride 로 조절하고 null 이면 자동 맞춤 */
+   *  · 타일이 안 받아지면(오프라인·차단·zoom 19 미지원) 하위 줌(상위 타일)을 잘라 확대해 그리고, 그것도 없으면 격자 배경 위에 경로만 그린다
+   *  · trackZoomOverride(null=자동 맞춤) + trackPan(화면 픽셀 오프셋)으로 확대·패닝을 조절한다
+   *  · v2.20.0: 최대 줌 19 · 두 손가락 핀치 확대/축소 · 한 손가락 드래그 패닝 · 더블 탭 확대 · PC 휠/드래그 · ⛶ 크게 보기(전체 화면) · 배속 1x·2x·5x · 스크럽 막대 · 현재 시각/누적 거리/진행 지점 표시 */
   var trackTileCache = {};
   var trackZoomOverride = null;
+  var trackPan = { x: 0, y: 0 };
   var trackView = { zoom: 0, cx: 0, cy: 0, W: 0, H: 0, auto: true };
   var trackRedrawQueued = false;
+  var trackPlaySpeed = 1;
+  var trackFullscreen = false;
+  var TRACK_CANVAS_W = 640, TRACK_CANVAS_H = 440;
+  var TRACK_DOUBLE_TAP_MS = 320;
+  var TRACK_DOUBLE_TAP_DIST = 32;
+  var TRACK_PLAY_HINT_TEXT = '2개 이상 기록되면 재생할 수 있어요 — 배달 출발하시면 자동으로 쌓여요';
+  var trackNativeDrainBusy = false;
+  var trackNativeDrainCount = 0;   // v2.20.0: 마지막 drainTrackPoints 병합에서 새로 더해진 점 수
+
+  function trackWorldSize(z) { return X.TRACK_TILE_SIZE * Math.pow(2, Number(z) || 0); }
+
+  function resetTrackView() {
+    trackZoomOverride = null;
+    trackPan = { x: 0, y: 0 };
+  }
 
   function clearFailedTrackTiles() {
     for (var k in trackTileCache) {
@@ -11830,11 +11945,7 @@
     }
   }
 
-  function computeTrackView(pts, W, H) {
-    var autoZ = X.trackAutoZoom(pts, W, H);
-    var z = (trackZoomOverride === null || trackZoomOverride === undefined) ? autoZ : Number(trackZoomOverride);
-    if (!isFinite(z)) z = autoZ;
-    z = Math.max(X.TRACK_TILE_MIN_ZOOM, Math.min(X.TRACK_TILE_MAX_ZOOM, Math.round(z)));
+  function computeTrackRouteCenter(pts, z) {
     // 경로 전체를 감싸는 월드 픽셀(z) 중심
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (var i = 0; i < pts.length; i++) {
@@ -11848,13 +11959,27 @@
       if (w.y > maxY) maxY = w.y;
     }
     if (!isFinite(minX)) { var c0 = X.trackWorldPx(37.8473, 127.7453, z); minX = maxX = c0.x; minY = maxY = c0.y; }
-    return { zoom: z, autoZoom: autoZ, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, W: W, H: H, auto: (trackZoomOverride === null || trackZoomOverride === undefined) };
+    return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+  }
+
+  function computeTrackView(pts, W, H) {
+    var autoZ = X.trackAutoZoom(pts, W, H);
+    var z = (trackZoomOverride === null || trackZoomOverride === undefined) ? autoZ : Number(trackZoomOverride);
+    if (!isFinite(z)) z = autoZ;
+    z = Math.max(X.TRACK_TILE_MIN_ZOOM, Math.min(X.TRACK_TILE_MAX_ZOOM, Math.round(z)));
+    var base = computeTrackRouteCenter(pts, z);
+    var world = trackWorldSize(z);
+    var cx = base.cx + (Number(trackPan.x) || 0);
+    var cy = base.cy + (Number(trackPan.y) || 0);
+    cx = Math.max(0, Math.min(world, cx));
+    cy = Math.max(0, Math.min(world, cy));
+    return { zoom: z, autoZoom: autoZ, cx: cx, cy: cy, baseCx: base.cx, baseCy: base.cy, W: W, H: H, auto: (trackZoomOverride === null || trackZoomOverride === undefined) };
   }
 
   function trackTileIsNeeded(key, z) {
     var cv = $('trackCanvas');
     if (!cv) return false;
-    var W = Number(cv.width) || 640, H = Number(cv.height) || 440;
+    var W = Number(cv.width) || TRACK_CANVAS_W, H = Number(cv.height) || TRACK_CANVAS_H;
     var pts = trackTodayPoints();
     if (!pts.length) return false;
     var view = computeTrackView(pts, W, H);
@@ -11881,6 +12006,46 @@
     } catch (e) { trackRedrawQueued = false; }
   }
 
+  function ensureTrackTile(t) {
+    var key = t.z + '/' + t.x + '/' + t.y;
+    var ent = trackTileCache[key];
+    if (ent) return ent;
+    ent = { state: 'loading', img: null };
+    trackTileCache[key] = ent;
+    try {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      ent.img = img;
+      img.onload = (function (entry, k, zz) {
+        return function () {
+          entry.state = 'ok';
+          try { if (trackTileIsNeeded(k, zz)) scheduleTrackRedraw(); } catch (e) {}
+        };
+      })(ent, key, t.z);
+      img.onerror = (function (entry, k, zz) {
+        return function () {
+          entry.state = 'error';
+          try { if (trackTileIsNeeded(k, zz)) scheduleTrackRedraw(); } catch (e) {}
+        };
+      })(ent, key, t.z);
+      img.src = X.trackTileUrl(t.z, t.x, t.y);
+    } catch (e) { ent.state = 'error'; }
+    return ent;
+  }
+
+  // v2.20.0: zoom 19 타일이 없을 때(미지원·실패) 하위 줌 타일을 잘라 확대해 그리는 폴백. 상위 타일이 없으면 받아 둔다(다음 그리기에서 사용).
+  function trackTileFallbackAt(t) {
+    for (var drop = 1; drop <= 4; drop++) {
+      var rect = X.trackTileFallbackRect(t.z, t.x, t.y, drop);
+      if (!rect || rect.z < X.TRACK_TILE_MIN_ZOOM) break;
+      var pkey = rect.z + '/' + rect.x + '/' + rect.y;
+      var pent = trackTileCache[pkey];
+      if (pent && pent.state === 'ok' && pent.img) return { rect: rect, img: pent.img };
+      if (!pent) ensureTrackTile({ z: rect.z, x: rect.x, y: rect.y });
+    }
+    return null;
+  }
+
   function drawTrackTileLayer(ctx, view) {
     var tiles = X.trackTileGrid(view.zoom, view.cx, view.cy, view.W, view.H);
     var drawn = 0;
@@ -11888,29 +12053,16 @@
       var t = tiles[i];
       var key = t.z + '/' + t.x + '/' + t.y;
       var ent = trackTileCache[key];
-      if (!ent) {
-        ent = { state: 'loading', img: null };
-        trackTileCache[key] = ent;
-        try {
-          var img = new Image();
-          img.crossOrigin = 'anonymous';
-          ent.img = img;
-          img.onload = (function (entry, k, zz) {
-            return function () {
-              entry.state = 'ok';
-              try { if (trackTileIsNeeded(k, zz)) scheduleTrackRedraw(); } catch (e) {}
-            };
-          })(ent, key, t.z);
-          img.onerror = (function (entry) {
-            return function () { entry.state = 'error'; };
-          })(ent);
-          img.src = X.trackTileUrl(t.z, t.x, t.y);
-        } catch (e) { ent.state = 'error'; }
-      }
+      if (!ent) ent = ensureTrackTile(t);
+      var dx = view.W / 2 + (t.x * X.TRACK_TILE_SIZE - view.cx);
+      var dy = view.H / 2 + (t.y * X.TRACK_TILE_SIZE - view.cy);
       if (ent.state === 'ok' && ent.img) {
-        var dx = view.W / 2 + (t.x * X.TRACK_TILE_SIZE - view.cx);
-        var dy = view.H / 2 + (t.y * X.TRACK_TILE_SIZE - view.cy);
         try { ctx.drawImage(ent.img, dx, dy, X.TRACK_TILE_SIZE, X.TRACK_TILE_SIZE); drawn++; } catch (e) {}
+      } else if (ent.state === 'error') {
+        var fb = trackTileFallbackAt(t);
+        if (fb) {
+          try { ctx.drawImage(fb.img, fb.rect.sx, fb.rect.sy, fb.rect.sw, fb.rect.sh, dx, dy, X.TRACK_TILE_SIZE, X.TRACK_TILE_SIZE); drawn++; } catch (e2) {}
+        }
       }
     }
     return drawn;
@@ -11927,6 +12079,30 @@
     }
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
+  }
+
+  // v2.20.0: 경로 진행 방향 화살표 — 흰 바탕 + 진한 주황 삼각형
+  function drawTrackArrow(ctx, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (!(len > 0.5)) return;
+    var ux = dx / len, uy = dy / len;
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    var size = 10;
+    ctx.beginPath();
+    ctx.moveTo(mx + ux * size, my + uy * size);
+    ctx.lineTo(mx - ux * size * 0.6 - uy * size * 0.66, my - uy * size * 0.6 + ux * size * 0.66);
+    ctx.lineTo(mx - ux * size * 0.6 + uy * size * 0.66, my - uy * size * 0.6 - ux * size * 0.66);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(mx + ux * (size - 3), my + uy * (size - 3));
+    ctx.lineTo(mx - ux * size * 0.4 - uy * size * 0.46, my - uy * size * 0.4 + ux * size * 0.46);
+    ctx.lineTo(mx - ux * size * 0.4 + uy * size * 0.46, my - uy * size * 0.4 - ux * size * 0.46);
+    ctx.closePath();
+    ctx.fillStyle = '#c2410c';
+    ctx.fill();
   }
 
   function drawTrackAttribution(ctx, W, H) {
@@ -11950,7 +12126,22 @@
     if ($('trackZoomLabel')) $('trackZoomLabel').textContent = !hasPts ? '지도' : (auto ? '지도 자동 맞춤' : ('지도 줌 ' + zoom));
     if ($('trackZoomIn')) $('trackZoomIn').disabled = !hasPts || zoom >= X.TRACK_TILE_MAX_ZOOM;
     if ($('trackZoomOut')) $('trackZoomOut').disabled = !hasPts || zoom <= X.TRACK_TILE_MIN_ZOOM;
-    if ($('trackZoomFit')) $('trackZoomFit').disabled = !hasPts || auto;
+    if ($('trackZoomFit')) $('trackZoomFit').disabled = !hasPts || (auto && Math.abs(Number(trackPan.x) || 0) < 1 && Math.abs(Number(trackPan.y) || 0) < 1);
+  }
+
+  // v2.20.0: 재생/스크럽 정보 — "HH:MM · 누적 거리 · N / 전체"
+  function updateTrackPlayInfo(pts, upto) {
+    var info = X.trackPlaybackInfo(pts, (upto === undefined || upto === null) ? -1 : upto);
+    var el = $('trackPlayInfo');
+    if (el) {
+      if (!pts.length) el.textContent = '기록된 동선이 없어요';
+      else el.textContent = info.timeText + ' · ' + info.distanceText + ' · ' + (info.index + 1) + ' / ' + info.total;
+    }
+    var sc = $('trackScrub');
+    if (sc) {
+      sc.max = String(Math.max(0, pts.length - 1));
+      sc.value = String(pts.length ? Math.max(0, Math.min(pts.length - 1, info.index)) : 0);
+    }
   }
 
   function drawTrackCanvas(points, upto) {
@@ -11959,7 +12150,7 @@
     var ctx = null;
     try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; }
     if (!ctx || typeof ctx.beginPath !== 'function') return;   // 테스트 가짜 DOM 등 캔버스 미지원
-    var W = Number(cv.width) || 640, H = Number(cv.height) || 440;
+    var W = Number(cv.width) || TRACK_CANVAS_W, H = Number(cv.height) || TRACK_CANVAS_H;
     var pts = Array.isArray(points) ? points : [];
     // 바탕: 밝은 흰색 + 옅은 격자 (지도 타일이 안 받아질 때의 폴백 배경)
     ctx.fillStyle = '#ffffff';
@@ -11972,6 +12163,7 @@
     if (!pts.length) {
       trackView = { zoom: 0, cx: 0, cy: 0, W: W, H: H, auto: true };
       updateTrackZoomUI(0, false);
+      updateTrackPlayInfo(pts, -1);
       ctx.fillStyle = '#6b7280';
       ctx.font = 'bold 20px "Pretendard", "Noto Sans KR", sans-serif';
       ctx.textAlign = 'center';
@@ -11981,7 +12173,7 @@
     }
     var view = computeTrackView(pts, W, H);
     trackView = view;
-    // 1) 실제 도로 지도 타일 (OpenStreetMap · 받은 타일만 그림 · 실패는 조용히 무시)
+    // 1) 실제 도로 지도 타일 (OpenStreetMap · 받은 타일만 그림 · 실패는 하위 줌 타일 확대 폴백 · 그것도 없으면 조용히 격자 배경)
     drawTrackTileLayer(ctx, view);
     // 2) 경로 좌표 → 화면 픽셀 (Web Mercator)
     var toPx = function (lat, lng) {
@@ -12010,38 +12202,261 @@
       ctx.strokeStyle = '#ea580c';
       ctx.lineWidth = 5.5;
       ctx.stroke();
+      // v2.20.0: 진행 방향 화살표 — 구간을 8등분한 자리마다
+      var arrowEvery = Math.max(1, Math.ceil((xy.length - 1) / 8));
+      for (i = arrowEvery; i < xy.length; i += arrowEvery) {
+        drawTrackArrow(ctx, xy[i - 1][0], xy[i - 1][1], xy[i][0], xy[i][1]);
+      }
     }
-    // 출발점(초록) · 현재/도착(빨강)
     var s0 = xy[0], e0 = xy[xy.length - 1];
+    var playing = upto !== undefined && upto !== null && upto < pts.length - 1;
+    // 출발점(초록) · 현재/도착(빨강)
     ctx.beginPath(); ctx.arc(s0[0], s0[1], 10, 0, Math.PI * 2); ctx.fillStyle = '#059669'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke();
     ctx.beginPath(); ctx.arc(e0[0], e0[1], 11, 0, Math.PI * 2); ctx.fillStyle = '#dc2626'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-    var playing = upto !== undefined && upto !== null && upto < pts.length - 1;
     drawTrackLabel(ctx, '출발', s0[0], s0[1] + (s0[1] > 40 ? -26 : 28), '#047857');
     drawTrackLabel(ctx, playing ? '재생 중' : '현재', e0[0], e0[1] + (e0[1] < H - 40 ? 28 : -26), '#b91c1c');
     // 3) 출처 표기 (OSM 라이선스 · PNG 저장에도 함께 담긴다)
     drawTrackAttribution(ctx, W, H);
     updateTrackZoomUI(view.zoom, true);
+    updateTrackPlayInfo(pts, playing ? Math.floor(upto) : undefined);
+  }
+
+  /** v2.20.0: 화면의 (anchorX, anchorY) 지점을 고정한 채 newZoom 으로 확대/축소한다. anchor 가 없으면 화면 중심 유지. */
+  function applyTrackZoomAt(newZoom, anchorX, anchorY) {
+    var cv = $('trackCanvas');
+    var W = cv ? (Number(cv.width) || TRACK_CANVAS_W) : TRACK_CANVAS_W, H = cv ? (Number(cv.height) || TRACK_CANVAS_H) : TRACK_CANVAS_H;
+    var pts = trackTodayPoints();
+    if (!pts.length) return false;
+    var curView = (trackView && trackView.zoom) ? trackView : computeTrackView(pts, W, H);
+    var oldZ = curView.zoom;
+    var next = Math.round(Number(newZoom));
+    if (!isFinite(next)) return false;
+    next = Math.max(X.TRACK_TILE_MIN_ZOOM, Math.min(X.TRACK_TILE_MAX_ZOOM, next));
+    if (next === oldZ) return false;
+    var ax = (anchorX === undefined || anchorX === null || !isFinite(anchorX)) ? W / 2 : Number(anchorX);
+    var ay = (anchorY === undefined || anchorY === null || !isFinite(anchorY)) ? H / 2 : Number(anchorY);
+    // 지금 화면에서 anchor 밑의 세계 좌표(현재 zoom 월드 픽셀) → 새 zoom 월드 픽셀
+    var wx = curView.cx + (ax - W / 2);
+    var wy = curView.cy + (ay - H / 2);
+    var scale = Math.pow(2, next - oldZ);
+    var wx2 = wx * scale, wy2 = wy * scale;
+    var base = computeTrackRouteCenter(pts, next);
+    trackZoomOverride = next;
+    trackPan = { x: wx2 - base.cx, y: wy2 - base.cy };
+    drawTrackCanvas(pts, state.trackPlayIndex >= 0 ? state.trackPlayIndex : undefined);
+    return true;
   }
 
   function zoomTrackBy(delta) {
     var cv = $('trackCanvas');
-    var W = cv ? (Number(cv.width) || 640) : 640, H = cv ? (Number(cv.height) || 440) : 440;
+    var W = cv ? (Number(cv.width) || TRACK_CANVAS_W) : TRACK_CANVAS_W, H = cv ? (Number(cv.height) || TRACK_CANVAS_H) : TRACK_CANVAS_H;
     var pts = trackTodayPoints();
     if (!pts.length) return;
     var cur = (trackView && trackView.zoom) ? trackView.zoom : X.trackAutoZoom(pts, W, H);
-    var next = Math.max(X.TRACK_TILE_MIN_ZOOM, Math.min(X.TRACK_TILE_MAX_ZOOM, cur + delta));
-    if (next === cur) return;
-    trackZoomOverride = next;
+    applyTrackZoomAt(cur + delta, W / 2, H / 2);   // v2.20.0: 줌 버튼도 현재 중심 유지
+  }
+
+  /** v2.20.0: 화면 픽셀만큼 지도를 끌어 옮긴다(패닝). */
+  function panTrackBy(dx, dy) {
+    var pts = trackTodayPoints();
+    if (!pts.length) return;
+    var cv = $('trackCanvas');
+    var W = cv ? (Number(cv.width) || TRACK_CANVAS_W) : TRACK_CANVAS_W, H = cv ? (Number(cv.height) || TRACK_CANVAS_H) : TRACK_CANVAS_H;
+    var view = computeTrackView(pts, W, H);
+    var world = trackWorldSize(view.zoom);
+    var nx = view.cx + (Number(dx) || 0), ny = view.cy + (Number(dy) || 0);
+    nx = Math.max(0, Math.min(world, nx));
+    ny = Math.max(0, Math.min(world, ny));
+    trackPan = { x: nx - view.baseCx, y: ny - view.baseCy };
+    if (trackZoomOverride === null || trackZoomOverride === undefined) trackZoomOverride = view.zoom;   // 손으로 옮기면 그 자리를 유지
     drawTrackCanvas(pts, state.trackPlayIndex >= 0 ? state.trackPlayIndex : undefined);
   }
 
   function fitTrackZoom() {
     var pts = trackTodayPoints();
     if (!pts.length) return;
-    trackZoomOverride = null;
+    resetTrackView();
     drawTrackCanvas(pts, state.trackPlayIndex >= 0 ? state.trackPlayIndex : undefined);
+  }
+
+  function setTrackFullscreen(on) {
+    var sh = $('trackSheet');
+    var cv = $('trackCanvas');
+    var want = !!on;
+    trackFullscreen = want;
+    if (sh && sh.classList) sh.classList.toggle('is-track-full', want);
+    var b = $('trackFullBtn');
+    if (b) { b.textContent = want ? '⤢ 원래대로' : '⛶ 크게 보기'; b.setAttribute('aria-pressed', want ? 'true' : 'false'); }
+    if (cv) {
+      try {
+        var wrap = cv.parentNode;
+        var w = (want && wrap && Number(wrap.clientWidth) > 0) ? Math.round(Number(wrap.clientWidth)) : TRACK_CANVAS_W;
+        var h = TRACK_CANVAS_H;
+        if (want) {
+          if (wrap && Number(wrap.clientHeight) > 0) h = Math.round(Number(wrap.clientHeight));
+          else if (typeof window !== 'undefined' && Number(window.innerHeight) > 0) h = Math.max(240, Math.round(Number(window.innerHeight) - 200));
+        }
+        cv.width = w; cv.height = h;
+      } catch (e) {}
+    }
+    if (want) { trackPan = { x: 0, y: 0 }; } else { resetTrackView(); }
+    var pts = trackTodayPoints();
+    if (pts.length) drawTrackCanvas(pts, state.trackPlayIndex >= 0 ? state.trackPlayIndex : undefined);
+  }
+
+  function toggleTrackFullscreen() { setTrackFullscreen(!trackFullscreen); }
+
+  /* v2.20.0 🗺️ 동선 지도 제스처 — 핀치 확대/축소 · 한 손가락 드래그 패닝 · 더블 탭 확대 · PC 휠/드래그 */
+  function bindTrackGestures() {
+    var cv = $('trackCanvas');
+    if (!cv || typeof cv.addEventListener !== 'function') return;
+    var pointers = {};
+    var pointerOrder = [];
+    var drag = null;
+    var pinch = null;
+    var lastTap = { at: 0, x: 0, y: 0 };
+    function canvasPoint(ev) {
+      var x = Number(ev && (ev.clientX !== undefined ? ev.clientX : ev.x));
+      var y = Number(ev && (ev.clientY !== undefined ? ev.clientY : ev.y));
+      if (!isFinite(x)) x = 0;
+      if (!isFinite(y)) y = 0;
+      var rect = null;
+      try { if (typeof cv.getBoundingClientRect === 'function') rect = cv.getBoundingClientRect(); } catch (e) { rect = null; }
+      var W = (trackView && trackView.W) || TRACK_CANVAS_W;
+      var H = (trackView && trackView.H) || TRACK_CANVAS_H;
+      if (rect && rect.width > 0 && rect.height > 0) {
+        x = (x - rect.left) * (W / rect.width);
+        y = (y - rect.top) * (H / rect.height);
+      }
+      return { x: x, y: y };
+    }
+    function startPinchFromPointers() {
+      if (pointerOrder.length < 2) return;
+      var a = pointers[pointerOrder[0]], b = pointers[pointerOrder[1]];
+      if (!a || !b) return;
+      pinch = {
+        dist: Math.max(1, Math.sqrt(Math.pow(a.x - b.x, 2) + Math.pow(a.y - b.y, 2))),
+        zoom: (trackView && trackView.zoom) || 0,
+        mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2
+      };
+    }
+    cv.addEventListener('pointerdown', function (ev) {
+      if (!ev) return;
+      var id = (ev.pointerId !== undefined && ev.pointerId !== null) ? ev.pointerId : 1;
+      var pt = canvasPoint(ev);
+      pointers[id] = { x: pt.x, y: pt.y };
+      if (pointerOrder.indexOf(id) < 0) pointerOrder.push(id);
+      try { if (typeof cv.setPointerCapture === 'function') cv.setPointerCapture(id); } catch (e) {}
+      if (pointerOrder.length === 1) { drag = { id: id, x: pt.x, y: pt.y, moved: false, at: Date.now(), sx: pt.x, sy: pt.y }; pinch = null; }
+      else if (pointerOrder.length === 2) { drag = null; startPinchFromPointers(); }
+    });
+    cv.addEventListener('pointermove', function (ev) {
+      if (!ev) return;
+      var id = (ev.pointerId !== undefined && ev.pointerId !== null) ? ev.pointerId : 1;
+      if (!pointers[id]) return;
+      var pt = canvasPoint(ev);
+      pointers[id] = { x: pt.x, y: pt.y };
+      if (pointerOrder.length >= 2 && pinch) {
+        var a = pointers[pointerOrder[0]], b = pointers[pointerOrder[1]];
+        if (!a || !b) return;
+        var dist = Math.max(1, Math.sqrt(Math.pow(a.x - b.x, 2) + Math.pow(a.y - b.y, 2)));
+        var ratio = dist / pinch.dist;
+        if (!isFinite(ratio) || ratio <= 0) return;
+        var steps = Math.round(Math.log(ratio) / Math.LN2);
+        var midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+        if (steps !== 0) {
+          var baseZ = pinch.zoom || (trackView && trackView.zoom) || X.TRACK_TILE_MIN_ZOOM;
+          var target = Math.max(X.TRACK_TILE_MIN_ZOOM, Math.min(X.TRACK_TILE_MAX_ZOOM, Math.round(baseZ + steps)));
+          var curZ = (trackView && trackView.zoom) || baseZ;
+          if (target !== curZ) applyTrackZoomAt(target, midX, midY);
+          pinch.dist = dist; pinch.mx = midX; pinch.my = midY; pinch.zoom = (trackView && trackView.zoom) || target;
+        } else if (Math.abs(midX - pinch.mx) > 1 || Math.abs(midY - pinch.my) > 1) {
+          panTrackBy(midX - pinch.mx, midY - pinch.my);   // 두 손가락 중점 이동 = 패닝
+          pinch.mx = midX; pinch.my = midY;
+        }
+        try { if (ev.preventDefault) ev.preventDefault(); } catch (e) {}
+        return;
+      }
+      if (drag && drag.id === id) {
+        var dx = pt.x - drag.x, dy = pt.y - drag.y;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) drag.moved = true;
+        if (drag.moved) {
+          panTrackBy(dx, dy);
+          drag.x = pt.x; drag.y = pt.y;
+        }
+        try { if (ev.preventDefault) ev.preventDefault(); } catch (e) {}
+      }
+    });
+    function endPointer(ev, cancelled) {
+      if (!ev) return;
+      var id = (ev.pointerId !== undefined && ev.pointerId !== null) ? ev.pointerId : 1;
+      var was = pointers[id];
+      delete pointers[id];
+      var k = pointerOrder.indexOf(id);
+      if (k >= 0) pointerOrder.splice(k, 1);
+      try { if (typeof cv.releasePointerCapture === 'function') cv.releasePointerCapture(id); } catch (e) {}
+      if (pointerOrder.length === 1 && pinch) {
+        // 핀치에서 한 손가락을 떼면 남은 손가락으로 이어서 패닝
+        var rem = pointers[pointerOrder[0]];
+        drag = rem ? { id: pointerOrder[0], x: rem.x, y: rem.y, moved: true } : null;
+        pinch = null;
+        return;
+      }
+      if (pointerOrder.length >= 2) { startPinchFromPointers(); return; }
+      if (drag && drag.id === id) {
+        var wasTap = !cancelled && !drag.moved && (Date.now() - drag.at) < 400;
+        drag = null;
+        if (wasTap && was) {
+          var now = Date.now();
+          if (now - lastTap.at <= TRACK_DOUBLE_TAP_MS && Math.sqrt(Math.pow(was.x - lastTap.x, 2) + Math.pow(was.y - lastTap.y, 2)) <= TRACK_DOUBLE_TAP_DIST) {
+            // 더블 탭 → 그 지점 기준 한 단계 확대
+            var cur = (trackView && trackView.zoom) || 0;
+            if (cur > 0) applyTrackZoomAt(cur + 1, was.x, was.y);
+            lastTap = { at: 0, x: 0, y: 0 };
+          } else {
+            lastTap = { at: now, x: was.x, y: was.y };
+          }
+        }
+      }
+    }
+    cv.addEventListener('pointerup', function (ev) { endPointer(ev, false); });
+    cv.addEventListener('pointercancel', function (ev) { endPointer(ev, true); });
+    cv.addEventListener('wheel', function (ev) {
+      if (!ev) return;
+      try { if (ev.preventDefault) ev.preventDefault(); } catch (e) {}
+      var dy = Number(ev.deltaY) || 0;
+      if (dy === 0) return;
+      var pt = canvasPoint(ev);
+      var cur = (trackView && trackView.zoom) || 0;
+      if (cur > 0) applyTrackZoomAt(cur + (dy < 0 ? 1 : -1), pt.x, pt.y);
+    }, { passive: false });
+  }
+
+  function setTrackSpeed(speed) {
+    var s = Number(speed);
+    if (X.TRACK_PLAY_SPEEDS.indexOf(s) < 0) s = 1;
+    trackPlaySpeed = s;
+    var btns = document.querySelectorAll('#trackSpeedSeg .seg-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var on = Number(btns[i].getAttribute('data-speed')) === s;
+      btns[i].classList.toggle('is-active', on);
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function onTrackScrubInput() {
+    var sc = $('trackScrub');
+    if (!sc) return;
+    var pts = trackTodayPoints();
+    if (pts.length < 2) return;
+    var idx = Math.max(0, Math.min(pts.length - 1, Math.floor(Number(sc.value) || 0)));
+    if (state.trackPlaying) stopTrackPlayback();
+    state.trackPlayIndex = idx;
+    var btn = $('trackPlayBtn');
+    if (btn) btn.textContent = (idx >= pts.length - 1) ? '▶ 다시 재생' : '▶ 재생';
+    drawTrackCanvas(pts, idx);
   }
 
   function stopTrackPlayback() {
@@ -12053,7 +12468,12 @@
 
   function playTrack() {
     var pts = trackTodayPoints();
-    if (pts.length < 2) { toast('재생할 동선이 아직 없어요'); return; }
+    if (pts.length < 2) {
+      var hint = $('trackPlayHint');
+      if (hint) { hint.hidden = false; hint.textContent = TRACK_PLAY_HINT_TEXT; }
+      toast(TRACK_PLAY_HINT_TEXT);
+      return;
+    }
     if (state.trackPlaying) {
       stopTrackPlayback();
       state.trackPlayIndex = -1;
@@ -12062,21 +12482,56 @@
     }
     stopTrackPlayback();
     state.trackPlaying = true;
-    state.trackPlayIndex = 0;
+    if (!(state.trackPlayIndex >= 0 && state.trackPlayIndex < pts.length - 1)) state.trackPlayIndex = 0;
     var btn = $('trackPlayBtn');
     if (btn) btn.textContent = '⏸ 멈춤';
-    var step = Math.max(1, Math.ceil(pts.length / 90));
-    drawTrackCanvas(pts, 0);
+    drawTrackCanvas(pts, state.trackPlayIndex);
     state.trackPlayTimer = setInterval(function () {
+      var baseStep = Math.max(1, Math.ceil(pts.length / 90));
+      var step = baseStep * Math.max(1, trackPlaySpeed);   // v2.20.0: 배속 1x·2x·5x
       state.trackPlayIndex = Math.min(pts.length - 1, state.trackPlayIndex + step);
       drawTrackCanvas(pts, state.trackPlayIndex);
       if (state.trackPlayIndex >= pts.length - 1) {
         if (state.trackPlayTimer) { clearInterval(state.trackPlayTimer); state.trackPlayTimer = null; }
         state.trackPlaying = false;
-        state.trackPlayIndex = -1;
         if (btn) btn.textContent = '▶ 다시 재생';
+        updateTrackPlayInfo(pts, pts.length - 1);
       }
     }, 70);
+  }
+
+  /* ── v2.20.0 🛰️ APK 백그라운드 동선(rider_monitor_prefs track_points_json) 합치기 ── */
+  function drainNativeTrackPoints() {
+    var p = riderNativePlugin();
+    if (!p || typeof p.drainTrackPoints !== 'function') return Promise.resolve(0);
+    if (trackNativeDrainBusy) return Promise.resolve(0);
+    trackNativeDrainBusy = true;
+    return riderNativeCall('drainTrackPoints', {}).then(function (res) {
+      trackNativeDrainBusy = false;
+      var arr = (res && (res.points || res.coordinates || res.trackPoints)) || [];
+      if (!Array.isArray(arr) || !arr.length) return 0;
+      var incoming = [];
+      for (var i = 0; i < arr.length; i++) {
+        var q = arr[i];
+        if (!q) continue;
+        if (Array.isArray(q) || (typeof q === 'object' && q.length >= 3 && q[0] !== undefined && q[1] !== undefined)) {
+          incoming.push({ lat: Number(q[0]), lng: Number(q[1]), t: Number(q[2]) });
+        } else {
+          incoming.push({ lat: Number(q.lat !== undefined ? q.lat : q.latitude), lng: Number(q.lng !== undefined ? q.lng : q.longitude), t: Number(q.t !== undefined ? q.t : q.at) });
+        }
+      }
+      if (!incoming.length) return 0;
+      var today = X.todayStr();
+      var existing = X.trackPointsFor(state.tracks, today);
+      var maxPts = Math.max(X.TRACK_MAX_POINTS_PER_DAY, X.TRACK_BG_MAX_POINTS_PER_DAY || 1500);
+      var merged = X.mergeTrackPoints(existing, incoming, { maxPoints: maxPts });
+      if (!state.tracks) state.tracks = X.emptyTracks();
+      if (!state.tracks.days) state.tracks.days = {};
+      if (merged.points.length) state.tracks.days[today] = { points: merged.points };
+      trackNativeDrainCount = merged.added;
+      if (merged.added > 0) { saveTracks(); refreshTrackViews(); }
+      return merged.added;
+    }, function () { trackNativeDrainBusy = false; return 0; });
   }
 
   function saveTrackImage() {
@@ -12108,6 +12563,7 @@
     saveTracks();
     stopTrackPlayback();
     state.trackPlayIndex = -1;
+    resetTrackView();
     renderTrackModal();
     renderHomeDeliveryTrackBtn();
     toast('오늘 동선을 지웠어요');
@@ -12135,6 +12591,18 @@
     if ($('trackPlayBtn')) $('trackPlayBtn').disabled = pts.length < 2;
     if ($('trackSaveImgBtn')) $('trackSaveImgBtn').disabled = pts.length === 0;
     if ($('trackClearBtn')) $('trackClearBtn').disabled = pts.length === 0;
+    if ($('trackPlayHint')) {
+      $('trackPlayHint').hidden = pts.length >= 2;
+      $('trackPlayHint').textContent = (pts.length >= 2) ? '' : TRACK_PLAY_HINT_TEXT;
+    }
+    if ($('trackScrub')) {
+      $('trackScrub').disabled = pts.length < 2;
+      $('trackScrub').max = String(Math.max(0, pts.length - 1));
+    }
+    if ($('trackSpeedSeg')) {
+      var sbtns = document.querySelectorAll('#trackSpeedSeg .seg-btn');
+      for (var si = 0; si < sbtns.length; si++) sbtns[si].disabled = pts.length < 2;
+    }
     updateTrackRecordingUI();
     drawTrackCanvas(pts, state.trackPlayIndex >= 0 ? state.trackPlayIndex : undefined);
   }
@@ -12149,10 +12617,11 @@
     if (!sh) return;
     stopTrackPlayback();
     state.trackPlayIndex = -1;
-    trackZoomOverride = null;   // v2.17.17: 열 때마다 자동 맞춤으로 시작
+    resetTrackView();           // v2.20.0: 열 때마다 자동 맞춤으로 시작(trackPan 도 중앙 리셋)
     clearFailedTrackTiles();    // 오프라인일 때 실패했던 타일은 다시 시도
     sh.hidden = false;
     renderTrackModal();
+    if (riderNativePlugin()) { try { drainNativeTrackPoints(); } catch (e) {} }
   }
 
   function closeTrackSheet() {
@@ -12160,6 +12629,7 @@
     if (!sh) return;
     stopTrackPlayback();
     state.trackPlayIndex = -1;
+    if (trackFullscreen) setTrackFullscreen(false);
     sh.hidden = true;
   }
 
@@ -12253,10 +12723,21 @@
     if ($('trackSaveImgBtn')) $('trackSaveImgBtn').addEventListener('click', saveTrackImage);
     if ($('trackRecordBtn')) $('trackRecordBtn').addEventListener('click', toggleTrackRecording);
     if ($('trackClearBtn')) $('trackClearBtn').addEventListener('click', clearTodayTrack);
-    // v2.17.17 🗺️ 실제 도로 지도 확대(+)/축소(−)/맞춤
+    // v2.17.17 🗺️ 실제 도로 지도 확대(+)/축소(−)/맞춤 · v2.20.0 최대 줌 19 · 제스처/크게 보기/배속/스크럽
     if ($('trackZoomIn')) $('trackZoomIn').addEventListener('click', function () { zoomTrackBy(1); });
     if ($('trackZoomOut')) $('trackZoomOut').addEventListener('click', function () { zoomTrackBy(-1); });
     if ($('trackZoomFit')) $('trackZoomFit').addEventListener('click', fitTrackZoom);
+    if ($('trackFullBtn')) $('trackFullBtn').addEventListener('click', toggleTrackFullscreen);
+    if ($('trackSpeedSeg')) $('trackSpeedSeg').addEventListener('click', function (ev) {
+      var t = ev.target;
+      while (t && t !== this && (!t.classList || !t.classList.contains('seg-btn'))) t = t.parentNode;
+      if (!t || t === this) return;
+      setTrackSpeed(Number(t.getAttribute('data-speed')) || 1);
+    });
+    if ($('trackScrub')) $('trackScrub').addEventListener('input', onTrackScrubInput);
+    if ($('trackScrub')) $('trackScrub').addEventListener('change', onTrackScrubInput);
+    bindTrackGestures();
+    if ($('errandConsentView')) $('errandConsentView').addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); openPrivacyPage('errand'); });
     if ($('homeDeliveryUndoBtn')) $('homeDeliveryUndoBtn').addEventListener('click', undoLastDelivery);
     if ($('earnDeliveryFillBtn')) $('earnDeliveryFillBtn').addEventListener('click', fillEarnFormFromDeliveries);
     // 📞 전화 걸기 (v2.9.0)
@@ -12567,8 +13048,10 @@
     if ($('settingsPushToggleBtn')) $('settingsPushToggleBtn').addEventListener('click', togglePushNotifications);
     if ($('urgentPushSpeakBtn')) $('urgentPushSpeakBtn').addEventListener('click', onUrgentPushBannerSpeak);
     if ($('urgentPushBannerClose')) $('urgentPushBannerClose').addEventListener('click', hideUrgentPushBanner);
-    if ($('appUpdateBtn')) $('appUpdateBtn').addEventListener('click', applyAppUpdate);
-    if ($('updateBadge')) $('updateBadge').addEventListener('click', applyAppUpdate);
+    if ($('appUpdateBtn')) $('appUpdateBtn').addEventListener('click', onAppUpdateClick);
+    if ($('updateBadge')) $('updateBadge').addEventListener('click', onAppUpdateClick);
+    // v2.20.0 📜 개인정보처리방침 · 이용약관
+    if ($('privacyBtn')) $('privacyBtn').addEventListener('click', function () { openPrivacyPage(''); });
     // v2.16.1 💌 친구 초대 — 홈·설정의 작은 `초대` 버튼
     if ($('homeInviteBtn')) $('homeInviteBtn').addEventListener('click', shareInvite);
     if ($('settingsInviteBtn')) $('settingsInviteBtn').addEventListener('click', shareInvite);
@@ -14256,6 +14739,13 @@
     if (body.length < 2) { setErrandPostStatus('할 일 내용을 2자 이상 적어 주세요.'); toast('할 일 내용을 적어 주세요'); return; }
     if (feeRaw === '' || !isFinite(fee) || fee < 0 || fee > 500000) { setErrandPostStatus('수고비를 0~500,000원 사이로 적어 주세요.'); toast('수고비를 적어 주세요'); return; }
     if (phone.length < 4) { setErrandPostStatus('연락처를 적어 주세요 (수락한 라이더에게만 보여요).'); toast('연락처를 적어 주세요'); return; }
+    // v2.20.0: 개인정보 수집·이용 및 수락 라이더 제공 동의(필수) — 미체크 시 제출 차단 + 안내 토스트
+    var consentEl = $('errandConsent');
+    if (!consentEl || !consentEl.checked) {
+      setErrandPostStatus('개인정보 수집·이용 및 수락 라이더 제공에 동의해 주세요.');
+      toast('개인정보 동의 체크가 필요해요');
+      return;
+    }
     if (!cloudConfigured()) { setErrandPostStatus('서버 연결 후에 올릴 수 있어요.'); toast('서버 연결 후에 올릴 수 있어요'); return; }
 
     state.errandPosting = true;
@@ -14294,6 +14784,7 @@
       if ($('errandFee')) $('errandFee').value = '';
       if ($('errandPickupDetail')) $('errandPickupDetail').value = '';
       if ($('errandDropoffDetail')) $('errandDropoffDetail').value = '';
+      if ($('errandConsent')) $('errandConsent').checked = false;
       state.errandDistanceKm = null;
       state.errandVehicle = 'any';
       updateErrandVehicleUI();
@@ -14621,6 +15112,8 @@
     // v2.16.2: 💬 카카오톡 인앱 브라우저면 `📲 설치 화면으로 열기` 배너 (앱 모드·× 닫음 제외)
     initKakaoOpenBar();
     // v2.15.0: 📲 꺼져 있을 때도 긴급 알림 상태 표시 + 알림(🔊 듣기/딥링크 ?urgent_speak=)으로 열렸으면 바로 큰 소리 낭독
+    // v2.20.0: APK 에서는 최신 버전 업데이트 버튼을 '📲 새 버전 확인 · 다운로드'로 바꿔 공식 다운로드 페이지로 안내한다
+    setupUpdateCardForApk();
     initPushState();
     notifySwRegionScope();   // v2.17.15: 서비스워커에 현재 기본 지역 범위를 알려 둔다
     notifySwAlertsSetting();   // v2.19.1: 서비스워커(Web Push)에 알림 받기/끄기 값을 알려 둔다 (IndexedDB + SET_ALERTS)

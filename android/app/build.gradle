@@ -22,10 +22,22 @@ def detectVersionName = { ->
 def versionCodeOf = { String name ->
     def m = name =~ /^(\d+)\.(\d+)\.(\d+)$/
     if (m.matches()) {
-        int major = m.group(1) as int
-        int minor = m.group(2) as int
-        int patch = m.group(3) as int
-        if (minor <= 99 && patch <= 99) return major * 10000 + minor * 100 + patch
+        long major = m.group(1) as long
+        long minor = m.group(2) as long
+        long patch = m.group(3) as long
+        // v2.20.0: versionCode = major*10000 + minor*100 + patch (2.20.0 → 22000)
+        //   · minor/patch 가 99 를 넘으면 계산 불가 → 경고 후 1
+        //   · Google Play versionCode 최대 2100000000 상한 가드
+        if (minor > 99 || patch > 99) {
+            logger.warn("versionCode: minor/patch > 99 라 계산할 수 없습니다: ${name}")
+            return 1
+        }
+        long code = major * 10000L + minor * 100L + patch
+        if (code < 1L || code > 2100000000L) {
+            logger.warn("versionCode 상한(2100000000) 초과 또는 0 이하: ${name} -> ${code}")
+            return 1
+        }
+        return (int) code
     }
     return 1
 }

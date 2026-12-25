@@ -55,6 +55,8 @@ import java.util.Map;
  *      getMonitorStatus() · updateMonitorConfig(...) · requestIgnoreBatteryOptimizations()
  * ④ 이중 울림 방지 동기화
  *      notifyRearFromWeb({camId}) · markUrgentSeen({id}) · markErrandSeen({id}) (v2.19.0 🙋 동네 심부름)
+ * ⑤ v2.20.0 🗺️ 오늘 동선 — drainTrackPoints() : RiderMonitorService 가 화면 꺼짐 동안 모아 둔 GPS 좌표([[lat,lng,t],...])를
+ *      반환하고 비운다. 웹앱이 앱 실행/포그라운드 복귀/오늘 동선 시트 열기 시 호출해 오늘 동선에 합친다.
  */
 @CapacitorPlugin(
         name = "RiderNative",
@@ -826,7 +828,7 @@ public class RiderNativePlugin extends Plugin {
         call.resolve(new JSObject().put("ok", true));
     }
 
-    /** v2.19.0 🙋 웹앱이 동네 심부름을 목록에서 봤다/알렸다 — 서비스가 같은 심부름을 다시 울리지 않게 seen_errand_ids 에 넣는다. */
+    /** v2.20.0 🙋 웹앱이 동네 심부름을 목록에서 봤다/알렸다 — 서비스가 같은 심부름을 다시 울리지 않게 seen_errand_ids 에 넣는다. */
     @PluginMethod
     public void markErrandSeen(PluginCall call) {
         String id = call.getString("id", "");
@@ -854,5 +856,39 @@ public class RiderNativePlugin extends Plugin {
             }
         }
         call.resolve(new JSObject().put("ok", true));
+    }
+
+    /* ═════════════════════════ ⑤ v2.20.0 🗺️ 오늘 동선 (백그라운드 누적 좌표 꺼내기) ═════════════════════════ */
+
+    /**
+     * RiderMonitorService 가 SharedPreferences(track_points_json)에 누적한 GPS 좌표를 [[lat,lng,t],...] 로 돌려주고 비운다.
+     *  · 좌표는 서버로 보내지 않는다 — 기기 안에서만 오늘 동선(localStorage)에 합친다.
+     *  · 반환 { points: [[lat,lng,t],...], count: n } — 남은 점이 없으면 빈 배열.
+     */
+    @PluginMethod
+    public void drainTrackPoints(PluginCall call) {
+        JSArray out = new JSArray();
+        try {
+            String json = RiderMonitorService.drainTrackPointsJson(prefs());
+            JSONArray arr = new JSONArray(json);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONArray p = arr.optJSONArray(i);
+                if (p == null || p.length() < 3) continue;
+                double lat = p.optDouble(0, Double.NaN);
+                double lng = p.optDouble(1, Double.NaN);
+                long t = p.optLong(2, 0L);
+                if (Double.isNaN(lat) || Double.isNaN(lng) || Double.isInfinite(lat) || Double.isInfinite(lng) || t <= 0) continue;
+                JSArray pt = new JSArray();
+                pt.put(lat);
+                pt.put(lng);
+                pt.put(t);
+                out.put(pt);
+            }
+        } catch (Exception ignored) {
+        }
+        JSObject r = new JSObject();
+        r.put("points", out);
+        r.put("count", out.length());
+        call.resolve(r);
     }
 }
