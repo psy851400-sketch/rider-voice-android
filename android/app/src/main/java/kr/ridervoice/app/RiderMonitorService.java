@@ -410,7 +410,6 @@ public class RiderMonitorService extends Service {
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(category)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                    .setLockscreenVisibility(Notification.VISIBILITY_PUBLIC)
                     .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
                     .setOnlyAlertOnce(false)
                     .setTicker(title + " " + text)
