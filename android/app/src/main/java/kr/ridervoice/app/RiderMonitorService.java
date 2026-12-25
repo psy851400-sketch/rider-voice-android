@@ -1,0 +1,955 @@
+package kr.ridervoice.app;
+
+import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+
+/**
+ * v2.18.0 라이더 보이스 — 전경 서비스(Foreground Service) 감시.
+ *  (Firebase·Google Play Services 없이 순수 Android SDK 만으로 동작)
+ *
+ *  ① 긴급 단속 알림 백그라운드 폴링 — Supabase community_posts(urgent=true)를 10초마다 HttpURLConnection 으로 조회,
+ *     30분 만료·같은 지역(scope) 필터·확인한 id(SharedPreferences) 기억으로 중복 울림 0건.
+ *     새 긴급 글이면 헤드업 알림(rider_urgent 채널) + 진동 + 네이티브 TTS 낭독.
+ *  ② 후면 단속카메라 감시 — LocationManager(GPS + 네트워크 폴백)로 위치를 받아 RearCameraMonitor(v2.17.29 규칙 포팅)
+ *     로 판정. 접근하면 헤드업 알림(rider_rear 채널) + 진동 + TTS "후면 카메라 단속 중입니다. 안전 운전하세요."(0.9배).
+ *  ③ 상시 알림 "라이더 보이스 감시 중" + "중지" 액션 버튼.
+ *
+ *  ▸ 이중 울림 방지: 앱 화면이 보이는 동안(MainActivity onResume → setAppForeground(true))에는
+ *     WebView JS 가 긴급·후면 알림을 맡으므로 서비스는 소리·알림을 내지 않는다.
+ *     JS 가 알린 카메라는 notifyRearFromWeb → prefs 쿨다운(rear_alerted_json)을 공유해 다음에 서비스가
+ *     화면 꺼짐 상태로 이어받아도 3분 안에 같은 카메라를 다시 울리지 않는다.
+ *     JS 가 읽은 긴급 글 id 는 markUrgentSeen → seen_urgent_ids 에 들어가 서비스가 다시 울리지 않는다.
+ */
+public class RiderMonitorService extends Service {
+
+    public static final String ACTION_START = "kr.ridervoice.app.action.START_MONITOR";
+    public static final String ACTION_STOP = "kr.ridervoice.app.action.STOP_MONITOR";
+    public static final String ACTION_RELOAD = "kr.ridervoice.app.action.RELOAD_MONITOR";
+
+    public static final String PREFS = "rider_monitor_prefs";
+    public static final String KEY_SUPA_URL = "supa_url";
+    public static final String KEY_SUPA_KEY = "supa_key";
+    public static final String KEY_REAR_ENABLED = "rear_enabled";
+    public static final String KEY_URGENT_ENABLED = "urgent_enabled";
+    public static final String KEY_REGION = "region";
+    public static final String KEY_RADIUS_M = "radius_m";
+    public static final String KEY_RUNNING = "running";
+    public static final String KEY_SEEN_URGENT_IDS = "seen_urgent_ids";
+    public static final String KEY_REAR_ALERTED = "rear_alerted_json";
+    public static final String KEY_LAST_URGENT_CHECK_AT = "last_urgent_check_at";
+    public static final String KEY_LAST_URGENT_ALERT_ID = "last_urgent_alert_id";
+    public static final String KEY_LAST_URGENT_ALERT_AT = "last_urgent_alert_at";
+    public static final String KEY_LAST_REAR_ALERT_ID = "last_rear_alert_id";
+    public static final String KEY_LAST_REAR_ALERT_AT = "last_rear_alert_at";
+    public static final String KEY_START_FAILED_REASON = "start_failed_reason";
+
+    static final String CHANNEL_MONITOR = "rider_monitor";
+    static final String CHANNEL_URGENT = "rider_urgent";
+    static final String CHANNEL_REAR = "rider_rear";
+    private static final int NOTIF_ID_MONITOR = 4101;
+    private static final int NOTIF_ID_URGENT = 4102;
+    private static final int NOTIF_ID_REAR = 4103;
+    private static final long URGENT_POLL_INTERVAL_MS = 10000L;
+    private static final long URGENT_TTL_MS = 30L * 60L * 1000L;
+    private static final long CONFIG_TICK_MS = 2000L;
+    private static final int SEEN_URGENT_MAX = 40;
+
+    /* ── 앱 화면(Activity)이 지금 보이는지 — MainActivity 가 갱신 ── */
+    private static volatile boolean appForeground = false;
+
+    public static void setAppForeground(boolean fg) {
+        appForeground = fg;
+    }
+
+    public static boolean isAppForeground() {
+        return appForeground;
+    }
+
+    private SharedPreferences prefs;
+    private HandlerThread workerThread;
+    private Handler worker;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private LocationManager locationManager;
+    private LocationListener locationListener;
+    private boolean locationRegistered = false;
+
+    private RearCameraMonitor rearMonitor;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private boolean ttsFailed = false;
+    private final List<String[]> pendingTts = new ArrayList<>();   // {id, text, rate, priority}
+    private String ttsBusyId = null;
+    private String ttsBusyPriority = null;
+    private long ttsBusySince = 0;
+    private Object ttsFocusToken = null;
+    private int ttsSeq = 0;
+
+    private volatile boolean running = false;
+    private boolean urgentPollScheduled = false;
+    private boolean configTickScheduled = false;
+    private String lastNotifText = "";
+
+    /* ───────────────────────── 생명주기 ───────────────────────── */
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        createNotificationChannels();
+        workerThread = new HandlerThread("RiderMonitorWorker");
+        workerThread.start();
+        worker = new Handler(workerThread.getLooper());
+        initTts();
+        worker.post(this::loadRearMonitor);
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent != null ? intent.getAction() : null;
+        if (ACTION_STOP.equals(action)) {
+            stopSelfClean();
+            return START_NOT_STICKY;
+        }
+        if (!hasLocationPermission()) {
+            prefs.edit().putBoolean(KEY_RUNNING, false).putString(KEY_START_FAILED_REASON, "permission_location").apply();
+            stopSelfClean();
+            return START_NOT_STICKY;
+        }
+        boolean fgOk;
+        try {
+            fgOk = startForegroundCompat();
+        } catch (Exception e) {
+            fgOk = false;
+        }
+        if (!fgOk) {
+            prefs.edit().putBoolean(KEY_RUNNING, false).putString(KEY_START_FAILED_REASON, "foreground_failed").apply();
+            stopSelfClean();
+            return START_NOT_STICKY;
+        }
+        running = true;
+        prefs.edit().putBoolean(KEY_RUNNING, true).remove(KEY_START_FAILED_REASON).apply();
+        if (ACTION_RELOAD.equals(action)) reloadConfig();
+        else applyConfig();
+        scheduleUrgentPoll(lastUrgentPollStart() == 0 ? 800L : URGENT_POLL_INTERVAL_MS);
+        scheduleConfigTick();
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        running = false;
+        stopLocationUpdates();
+        urgentPollScheduled = false;
+        configTickScheduled = false;
+        mainHandler.removeCallbacksAndMessages(null);
+        try {
+            if (workerThread != null) workerThread.quitSafely();
+        } catch (Exception ignored) {
+        }
+        try {
+            if (tts != null) {
+                tts.stop();
+                tts.shutdown();
+            }
+        } catch (Exception ignored) {
+        }
+        RiderAudioFocus.release(this, ttsFocusToken);
+        ttsFocusToken = null;
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    private void stopSelfClean() {
+        running = false;
+        try {
+            prefs.edit().putBoolean(KEY_RUNNING, false).apply();
+        } catch (Exception ignored) {
+        }
+        stopLocationUpdates();
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE);
+            else stopForeground(true);
+        } catch (Exception ignored) {
+        }
+        try {
+            if (tts != null) tts.stop();
+        } catch (Exception ignored) {
+        }
+        stopSelf();
+    }
+
+    private boolean startForegroundCompat() {
+        Notification n = buildMonitorNotification();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIF_ID_MONITOR, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+        } else {
+            startForeground(NOTIF_ID_MONITOR, n);
+        }
+        return true;
+    }
+
+    private boolean hasLocationPermission() {
+        return granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION);
+    }
+
+    private boolean granted(String perm) {
+        try {
+            return ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /* ───────────────────────── 알림 채널 ───────────────────────── */
+
+    private void createNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+
+            NotificationChannel mon = new NotificationChannel(CHANNEL_MONITOR, "라이더 보이스 감시 중", NotificationManager.IMPORTANCE_LOW);
+            mon.setDescription("배달 중 화면이 꺼져도 긴급 알림과 후면 카메라를 감시하는 상시 알림");
+            mon.setShowBadge(false);
+            nm.createNotificationChannel(mon);
+
+            AudioAttributes notifAttrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+
+            NotificationChannel urgent = new NotificationChannel(CHANNEL_URGENT, "긴급 단속 알림", NotificationManager.IMPORTANCE_HIGH);
+            urgent.setDescription("같은 지역 라이더가 올린 긴급 단속 알림 (소리·진동·음성)");
+            urgent.enableVibration(true);
+            urgent.setVibrationPattern(new long[]{0, 300, 150, 300, 150, 300});
+            urgent.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            if (sound != null) urgent.setSound(sound, notifAttrs);
+            nm.createNotificationChannel(urgent);
+
+            NotificationChannel rear = new NotificationChannel(CHANNEL_REAR, "후면 단속카메라 알림", NotificationManager.IMPORTANCE_HIGH);
+            rear.setDescription("후면 단속카메라가 가까워지면 알려 주는 알림 (소리·진동·음성)");
+            rear.enableVibration(true);
+            rear.setVibrationPattern(new long[]{0, 250, 120, 250});
+            rear.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            if (sound != null) rear.setSound(sound, notifAttrs);
+            nm.createNotificationChannel(rear);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private PendingIntent openAppIntent(int requestCode) {
+        Intent open = new Intent(this, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getActivity(this, requestCode, open, flags);
+    }
+
+    private String monitorSummaryText() {
+        boolean u = prefs.getBoolean(KEY_URGENT_ENABLED, true);
+        boolean r = prefs.getBoolean(KEY_REAR_ENABLED, true);
+        String scope = regionScopeOf(prefs.getString(KEY_REGION, ""));
+        StringBuilder sb = new StringBuilder();
+        if (u) sb.append("긴급 알림 ").append(scope.isEmpty() ? "전국" : scope);
+        if (r) {
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append("후면 카메라 ").append(RearCameraMonitor.DEFAULT_RADIUS_M).append("m");
+        }
+        if (sb.length() == 0) sb.append("감시 항목 없음");
+        sb.append(" · 화면이 꺼져도 계속");
+        return sb.toString();
+    }
+
+    private Notification buildMonitorNotification() {
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) piFlags |= PendingIntent.FLAG_IMMUTABLE;
+        Intent stop = new Intent(this, RiderMonitorService.class).setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(this, 4102, stop, piFlags);
+        String text = monitorSummaryText();
+        lastNotifText = text;
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_MONITOR)
+                .setSmallIcon(R.drawable.ic_stat_rider)
+                .setContentTitle("라이더 보이스 감시 중")
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setOngoing(true)
+                .setShowWhen(false)
+                .setSilent(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setContentIntent(openAppIntent(4101))
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "중지", stopPi);
+        return b.build();
+    }
+
+    private void updateMonitorNotification() {
+        if (!running) return;
+        try {
+            String text = monitorSummaryText();
+            if (text.equals(lastNotifText)) return;
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(NOTIF_ID_MONITOR, buildMonitorNotification());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void postHighNotification(int id, String channel, String title, String text, String category) {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            NotificationCompat.Builder b = new NotificationCompat.Builder(this, channel)
+                    .setSmallIcon(R.drawable.ic_stat_rider)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(category)
+                    .setAutoCancel(true)
+                    .setWhen(System.currentTimeMillis())
+                    .setShowWhen(true)
+                    .setContentIntent(openAppIntent(id));
+            nm.notify(id, b.build());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void vibrate(long[] pattern) {
+        try {
+            Vibrator v = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                if (vm != null) v = vm.getDefaultVibrator();
+            } else {
+                v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (v == null || !v.hasVibrator()) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createWaveform(pattern, -1));
+            } else {
+                v.vibrate(pattern, -1);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /* ───────────────────────── 설정 적용 · 2초 주기 점검 ───────────────────────── */
+
+    private void reloadConfig() {
+        applyConfig();
+    }
+
+    private void applyConfig() {
+        boolean rear = prefs.getBoolean(KEY_REAR_ENABLED, true);
+        if (rear) startLocationUpdates();
+        else stopLocationUpdates();
+        updateMonitorNotification();
+    }
+
+    private final Runnable configTick = new Runnable() {
+        @Override
+        public void run() {
+            configTickScheduled = false;
+            if (!running) return;
+            applyConfig();
+            scheduleConfigTick();
+        }
+    };
+
+    private void scheduleConfigTick() {
+        if (configTickScheduled) return;
+        configTickScheduled = true;
+        mainHandler.postDelayed(configTick, CONFIG_TICK_MS);
+    }
+
+    /* ───────────────────────── 위치 추적 ───────────────────────── */
+
+    private void startLocationUpdates() {
+        if (locationRegistered) return;
+        if (!hasLocationPermission()) return;
+        try {
+            locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            if (locationManager == null) return;
+            if (locationListener == null) {
+                locationListener = new LocationListener() {
+                    @Override
+                    public void onLocationChanged(Location location) {
+                        handleLocation(location);
+                    }
+                };
+            }
+            boolean any = false;
+            String[] providers = new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER};
+            for (String p : providers) {
+                try {
+                    if (locationManager.isProviderEnabled(p)) {
+                        locationManager.requestLocationUpdates(p, 1000L, 0f, locationListener, Looper.getMainLooper());
+                        any = true;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            if (any) {
+                locationRegistered = true;
+                // 마지막으로 알려진 위치가 있으면 바로 한 번 반영
+                try {
+                    Location last = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                    if (last == null) last = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+                    if (last != null && System.currentTimeMillis() - last.getTime() < 60000L) handleLocation(last);
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void stopLocationUpdates() {
+        if (!locationRegistered) return;
+        locationRegistered = false;
+        try {
+            if (locationManager != null && locationListener != null) locationManager.removeUpdates(locationListener);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void handleLocation(Location loc) {
+        if (loc == null) return;
+        if (!running) return;
+        if (!prefs.getBoolean(KEY_REAR_ENABLED, true)) return;
+        final RearCameraMonitor.Fix fix = new RearCameraMonitor.Fix(
+                loc.getLatitude(),
+                loc.getLongitude(),
+                loc.hasAccuracy() ? loc.getAccuracy() : 0.0,
+                loc.hasBearing() ? Double.valueOf(loc.getBearing()) : null,
+                loc.hasSpeed() ? Double.valueOf(loc.getSpeed()) : null,
+                loc.getTime() > 0 ? loc.getTime() : System.currentTimeMillis());
+        worker.post(() -> {
+            try {
+                if (rearMonitor == null) loadRearMonitor();
+                if (rearMonitor == null || rearMonitor.cameraCount() == 0) return;
+                rearMonitor.mergeAlertedFromJson(prefs.getString(KEY_REAR_ALERTED, ""));
+                double radius = RearCameraMonitor.DEFAULT_RADIUS_M;   // v2.18.0: 300m 고정 (prefs 값 무시)
+                RearCameraMonitor.Alert alert = rearMonitor.onFix(fix, radius);
+                long now = System.currentTimeMillis();
+                // 쿨다운(웹앱 notifyRearFromWeb 포함) 기록을 prefs 에 반영해 화면 꺼짐 전환에도 이어지게 한다
+                String alertedJson = rearMonitor.alertedToJson(now);
+                prefs.edit().putString(KEY_REAR_ALERTED, alertedJson).apply();
+                if (alert == null || alert.cam == null) return;
+                if (appForeground) return;   // 앱이 보일 때는 WebView JS 가 알린다 (이중 울림 방지)
+                if (rearMonitor.alertedFromWebSince(alert.cam.id, now - 1500L)) return;
+                fireRearAlert(alert);
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    private void loadRearMonitor() {
+        try {
+            if (rearMonitor == null) rearMonitor = new RearCameraMonitor();
+            String json = readAsset("public/rear_cameras.json");
+            if (json == null) json = readAsset("rear_cameras.json");
+            if (json != null) rearMonitor.loadCamerasFromJson(json);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String readAsset(String path) {
+        try {
+            InputStream is = getAssets().open(path);
+            BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void fireRearAlert(RearCameraMonitor.Alert alert) {
+        try {
+            RearCameraMonitor.Cam cam = alert.cam;
+            boolean bi = cam.isBidirectional();
+            String label = bi ? "양방향 단속카메라" : "후면 단속카메라";
+            String phrase = bi ? "양방향 카메라 단속 중입니다. 안전 운전하세요." : "후면 카메라 단속 중입니다. 안전 운전하세요.";
+            String distTxt = formatDistance(alert.distanceM);
+            String title = "📷 " + distTxt + " 앞 " + label + (cam.name != null && !cam.name.isEmpty() ? " · " + cam.name : "");
+            postHighNotification(NOTIF_ID_REAR, CHANNEL_REAR, title, phrase, NotificationCompat.CATEGORY_ALARM);
+            vibrate(new long[]{0, 250, 120, 250});
+            mainHandler.post(() -> speakNow("rear-" + (++ttsSeq), phrase, 0.9f, "rear"));
+            long now = System.currentTimeMillis();
+            prefs.edit()
+                    .putString(KEY_LAST_REAR_ALERT_ID, cam.id)
+                    .putLong(KEY_LAST_REAR_ALERT_AT, now)
+                    .putString(KEY_REAR_ALERTED, rearMonitor.alertedToJson(now))
+                    .apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String formatDistance(double m) {
+        if (Double.isNaN(m) || Double.isInfinite(m) || m < 0) return "-";
+        if (m < 1000) return Math.round(m) + "m";
+        return String.format(Locale.US, "%.1fkm", Math.round(m / 100.0) / 10.0);
+    }
+
+    /* ───────────────────────── 긴급 알림 폴링 (10초) ───────────────────────── */
+
+    private long lastUrgentPollStart() {
+        return prefs.getLong(KEY_LAST_URGENT_CHECK_AT, 0L);
+    }
+
+    private final Runnable urgentPoll = new Runnable() {
+        @Override
+        public void run() {
+            urgentPollScheduled = false;
+            if (!running) return;
+            worker.post(() -> {
+                try {
+                    pollUrgentOnce();
+                } catch (Exception ignored) {
+                }
+            });
+            scheduleUrgentPoll(URGENT_POLL_INTERVAL_MS);
+        }
+    };
+
+    private void scheduleUrgentPoll(long delayMs) {
+        if (urgentPollScheduled) return;
+        urgentPollScheduled = true;
+        mainHandler.postDelayed(urgentPoll, delayMs);
+    }
+
+    private void pollUrgentOnce() {
+        if (!running) return;
+        if (!prefs.getBoolean(KEY_URGENT_ENABLED, true)) return;
+        String base = prefs.getString(KEY_SUPA_URL, "");
+        String key = prefs.getString(KEY_SUPA_KEY, "");
+        if (base == null || base.isEmpty() || key == null || key.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        prefs.edit().putLong(KEY_LAST_URGENT_CHECK_AT, now).apply();
+
+        String url = base.replaceAll("/+$", "")
+                + "/rest/v1/community_posts?select=id,region,body,urgent,created_at&urgent=eq.true&hidden=eq.false&order=created_at.desc&limit=5";
+        String json = httpGet(url, key);
+        if (json == null || json.trim().isEmpty()) return;
+
+        JSONArray arr;
+        try {
+            arr = new JSONArray(json);
+        } catch (Exception e) {
+            return;
+        }
+        String viewerScope = regionScopeOf(prefs.getString(KEY_REGION, ""));
+        List<String> seen = loadSeenUrgentIds();
+        JSONObject newest = null;
+        long newestAt = 0;
+        List<JSONObject> active = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject p = arr.optJSONObject(i);
+            if (p == null) continue;
+            long created = parseIsoMs(p.optString("created_at", ""));
+            if (created <= 0) continue;
+            if (now - created >= URGENT_TTL_MS) continue;
+            String scope = regionScopeOf(p.optString("region", ""));
+            if (!sameUrgentRegion(scope, viewerScope)) continue;
+            active.add(p);
+            String id = p.optString("id", "");
+            if (id.isEmpty() || seen.contains(id)) continue;
+            if (newest == null || created > newestAt) {
+                newest = p;
+                newestAt = created;
+            }
+        }
+        if (newest == null) return;
+        if (appForeground) return;   // 앱이 보이면 WebView JS 가 알린다 (JS 가 markUrgentSeen 호출)
+
+        // 밀린 글을 무더기로 울리지 않도록: 가장 최신 1건만 울리고 그보다 오래된 활성 글은 조용히 확인 처리
+        for (JSONObject p : active) {
+            long c = parseIsoMs(p.optString("created_at", ""));
+            if (c <= newestAt) addSeenId(seen, p.optString("id", ""));
+        }
+        addSeenId(seen, newest.optString("id", ""));
+        saveSeenUrgentIds(seen);
+
+        fireUrgentAlert(newest);
+    }
+
+    private void fireUrgentAlert(JSONObject post) {
+        try {
+            String id = post.optString("id", "");
+            String region = post.optString("region", "");
+            String body = post.optString("body", "");
+            String text = (region.isEmpty() ? "" : region + " · ") + body;
+            postHighNotification(NOTIF_ID_URGENT, CHANNEL_URGENT, "🚨 긴급 단속 알림", text, NotificationCompat.CATEGORY_ALARM);
+            vibrate(new long[]{0, 300, 150, 300, 150, 300});
+            mainHandler.post(() -> speakNow("urgent-" + (++ttsSeq), urgentSpeechText(region, body), 1.0f, "urgent"));
+            prefs.edit()
+                    .putString(KEY_LAST_URGENT_ALERT_ID, id)
+                    .putLong(KEY_LAST_URGENT_ALERT_AT, System.currentTimeMillis())
+                    .apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String httpGet(String urlStr, String anonKey) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("apikey", anonKey);
+            // sb_publishable_… 신형 키는 JWT 가 아니라 Authorization 에 넣지 않는다 (cloud.js 와 같은 규칙)
+            if (anonKey != null && !anonKey.toLowerCase(Locale.ROOT).startsWith("sb_")) {
+                conn.setRequestProperty("Authorization", "Bearer " + anonKey);
+            }
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.disconnect();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    /* ── 긴급 확인 id 저장 ── */
+
+    private List<String> loadSeenUrgentIds() {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs.getString(KEY_SEEN_URGENT_IDS, "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                String s = a.optString(i, "");
+                if (!s.isEmpty()) out.add(s);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private void addSeenId(List<String> seen, String id) {
+        if (id == null || id.isEmpty()) return;
+        seen.remove(id);
+        seen.add(id);
+        while (seen.size() > SEEN_URGENT_MAX) seen.remove(0);
+    }
+
+    private void saveSeenUrgentIds(List<String> seen) {
+        try {
+            JSONArray a = new JSONArray();
+            for (String s : seen) a.put(s);
+            prefs.edit().putString(KEY_SEEN_URGENT_IDS, a.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    static String urgentSpeechText(String region, String body) {
+        String place = region == null ? "" : region.trim();
+        String b = body == null ? "" : body.trim();
+        StringBuilder out = new StringBuilder("긴급 단속 알림! ");
+        if (!place.isEmpty()) out.append(place).append("에서 단속 중입니다. ");
+        else out.append("단속 중입니다. ");
+        String extra = b;
+        if (!place.isEmpty() && extra.contains(place)) extra = extra.replace(place, " ");
+        extra = extra.replaceAll("긴급|알림|공지|단속\\s*중?|입니다|이에요|예요|지금|여기", " ");
+        extra = extra.replaceAll("[.,!?~]", " ").replaceAll("\\s+", " ").trim();
+        if (extra.length() >= 2) out.append(extra).append(". ");
+        out.append("지금 확인하세요.");
+        return out.toString();
+    }
+
+    /* ───────────────────────── 서비스 TTS (오디오 포커스 덕킹) ───────────────────────── */
+
+    private void initTts() {
+        try {
+            tts = new TextToSpeech(getApplicationContext(), status -> {
+                if (status == TextToSpeech.SUCCESS && tts != null) {
+                    try {
+                        int r = tts.setLanguage(Locale.KOREAN);
+                        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            tts.setLanguage(Locale.KOREA);
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    try {
+                        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                            @Override
+                            public void onStart(String utteranceId) {
+                                ttsBusyId = utteranceId;
+                                ttsBusySince = System.currentTimeMillis();
+                            }
+
+                            @Override
+                            public void onDone(String utteranceId) {
+                                finishTts(utteranceId);
+                            }
+
+                            @Override
+                            public void onError(String utteranceId) {
+                                finishTts(utteranceId);
+                            }
+
+                            @Override
+                            public void onStop(String utteranceId, boolean interrupted) {
+                                finishTts(utteranceId);
+                            }
+                        });
+                    } catch (Exception ignored) {
+                    }
+                    ttsReady = true;
+                    flushPendingTts();
+                } else {
+                    ttsFailed = true;
+                }
+            });
+        } catch (Exception e) {
+            ttsFailed = true;
+        }
+    }
+
+    private void finishTts(String id) {
+        if (id == null) return;
+        if (id.equals(ttsBusyId)) {
+            ttsBusyId = null;
+            ttsBusyPriority = null;
+            ttsBusySince = 0;
+            RiderAudioFocus.release(this, ttsFocusToken);
+            ttsFocusToken = null;
+        }
+    }
+
+    private void flushPendingTts() {
+        if (!ttsReady || pendingTts.isEmpty()) return;
+        List<String[]> copy = new ArrayList<>(pendingTts);
+        pendingTts.clear();
+        for (String[] q : copy) {
+            if (q.length >= 4) speakNow(q[0], q[1], parseFloatSafe(q[2], 1.0f), q[3]);
+        }
+        pendingTts.clear();
+    }
+
+    private static float parseFloatSafe(String s, float def) {
+        try {
+            return Float.parseFloat(s);
+        } catch (Exception e) {
+            return def;
+        }
+    }
+
+    private void speakNow(String utterId, String text, float rate, String priority) {
+        if (text == null || text.trim().isEmpty()) return;
+        if (ttsFailed || tts == null) return;
+        if (!ttsReady) {
+            // {id, text, rate, priority}
+            pendingTts.add(new String[]{utterId, text, String.valueOf(rate), priority == null ? "normal" : priority});
+            return;
+        }
+        try {
+            long now = System.currentTimeMillis();
+            boolean busyActive = ttsBusyId != null && (now - ttsBusySince) < 15000L;
+            int queueMode;
+            if ("urgent".equals(priority)) {
+                queueMode = TextToSpeech.QUEUE_FLUSH;
+            } else if ("rear".equals(priority)) {
+                queueMode = (busyActive && "urgent".equals(ttsBusyPriority)) ? TextToSpeech.QUEUE_ADD : TextToSpeech.QUEUE_FLUSH;
+            } else {
+                queueMode = busyActive ? TextToSpeech.QUEUE_ADD : TextToSpeech.QUEUE_FLUSH;
+            }
+            if (ttsFocusToken == null) {
+                ttsFocusToken = RiderAudioFocus.request(this, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+            }
+            Bundle params = new Bundle();
+            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+            float r = Math.max(0.5f, Math.min(2.0f, rate));
+            tts.setSpeechRate(r);
+            ttsBusyId = utterId;
+            ttsBusyPriority = priority;
+            ttsBusySince = now;
+            tts.speak(text, queueMode, params, utterId);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /* ───────────────────────── 지역 범위 (app.js regionScopeOf 포팅) ───────────────────────── */
+
+    private static final String[][] REGION_WIDE = {
+            {"서울", "서울특별시", "서울시", "서울"},
+            {"부산", "부산광역시", "부산시", "부산"},
+            {"대구", "대구광역시", "대구시", "대구"},
+            {"인천", "인천광역시", "인천시", "인천"},
+            {"광주", "광주광역시", "광주시", "광주"},
+            {"대전", "대전광역시", "대전시", "대전"},
+            {"울산", "울산광역시", "울산시", "울산"},
+            {"세종", "세종특별자치시", "세종시", "세종"},
+            {"제주", "제주특별자치도", "제주도", "제주시", "제주"}
+    };
+
+    private static final String[] REGION_PROVINCES = {
+            "강원특별자치도", "강원도", "강원", "경기도", "경기", "충청북도", "충북", "충청남도", "충남",
+            "전북특별자치도", "전라북도", "전북", "전라남도", "전남", "경상북도", "경북", "경상남도", "경남"
+    };
+
+    private static final String REGION_CITY_NAMES =
+            "춘천 원주 강릉 동해 태백 속초 삼척 홍천 횡성 영월 평창 정선 철원 화천 양구 인제 고성 양양 " +
+            "수원 고양 용인 성남 부천 화성 안산 남양주 안양 평택 시흥 파주 의정부 김포 광주 하남 오산 이천 안성 구리 포천 의왕 여주 양평 동두천 과천 가평 연천 " +
+            "청주 충주 제천 보은 옥천 영동 증평 진천 괴산 음성 단양 " +
+            "천안 공주 보령 아산 서산 논산 계룡 당진 금산 부여 서천 청양 홍성 예산 태안 " +
+            "전주 군산 익산 정읍 남원 김제 완주 진안 무주 장수 임실 순창 고창 부안 " +
+            "목포 여수 순천 나주 광양 담양 곡성 구례 고흥 보성 화순 장흥 강진 해남 영암 무안 함평 영광 장성 완도 진도 신안 " +
+            "포항 경주 김천 안동 구미 영주 영천 상주 문경 경산 군위 의성 청송 영양 영덕 청도 고령 성주 칠곡 예천 봉화 울진 울릉 " +
+            "창원 진주 통영 사천 김해 밀양 거제 양산 의령 함안 창녕 남해 하동 산청 함양 거창 합천 " +
+            "서귀포";
+
+    static String regionScopeOf(String raw) {
+        String s = raw == null ? "" : raw;
+        s = s.replaceAll("[·•・,，/|()\\[\\]]+", " ").replaceAll("\\s+", " ").trim();
+        if (s.isEmpty()) return "";
+        String first = s.split(" ")[0];
+        // 광역시·특별시·도
+        for (String[] wide : REGION_WIDE) {
+            for (int j = 1; j < wide.length; j++) {
+                String alias = wide[j];
+                boolean eq = first.equals(alias);
+                if (!eq && j == 1 && wide.length == 4 && first.equals(wide[3])) eq = true;   // JS: aliases[2] (짧은 이름)
+                if (eq) return wide[0];
+            }
+            for (int j = 1; j < wide.length; j++) {
+                String alias = wide[j];
+                if (alias.length() >= 3 && first.startsWith(alias)) return wide[0];
+            }
+        }
+        String rest = s;
+        for (String pv : REGION_PROVINCES) {
+            if (rest.startsWith(pv)) {
+                String tail = rest.substring(pv.length());
+                if (pv.length() >= 2 && (tail.isEmpty() || tail.startsWith(" ") || tail.matches("^[가-힣]+(시|군).*"))) {
+                    rest = tail.replaceFirst("^\\s+", "");
+                    break;
+                }
+            }
+        }
+        if (rest.isEmpty()) return "";
+        String[] tokens = rest.split(" ");
+        String t0 = tokens.length > 0 ? tokens[0] : "";
+        if (t0.length() >= 2 && (t0.endsWith("시") || t0.endsWith("군"))) {
+            return t0.substring(0, t0.length() - 1);
+        }
+        String[] names = REGION_CITY_NAMES.split(" ");
+        for (String n : names) {
+            if (t0.equals(n)) return t0;
+        }
+        boolean t0Dong = t0.matches(".*(동|읍|면|가)$");
+        if (tokens.length >= 2 && t0.length() >= 2 && !t0Dong && tokens[1].length() >= 2 && tokens[1].matches(".*(동|읍|면|가)$")) {
+            return t0;
+        }
+        return "";
+    }
+
+    static boolean sameUrgentRegion(String postScope, String viewerScope) {
+        String a = postScope == null ? "" : postScope.trim();
+        String b = viewerScope == null ? "" : viewerScope.trim();
+        if (a.isEmpty() || b.isEmpty()) return true;
+        return a.equals(b);
+    }
+
+    /* ───────────────────────── 시간 파싱 (ISO 8601 → ms) ───────────────────────── */
+
+    static long parseIsoMs(String s) {
+        if (s == null) return 0;
+        String t = s.trim();
+        if (t.isEmpty()) return 0;
+        t = t.replaceFirst("\\.\\d+", "");
+        if (t.endsWith("Z") || t.endsWith("z")) {
+            t = t.substring(0, t.length() - 1) + "+0000";
+        } else {
+            t = t.replaceFirst("([+-]\\d{2}):(\\d{2})$", "$1$2");
+        }
+        String[] patterns = {"yyyy-MM-dd'T'HH:mm:ssZ", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm:ss"};
+        for (String pat : patterns) {
+            try {
+                SimpleDateFormat f = new SimpleDateFormat(pat, Locale.US);
+                f.setTimeZone(TimeZone.getTimeZone("UTC"));
+                Date d = f.parse(t);
+                if (d != null) return d.getTime();
+            } catch (Exception ignored) {
+            }
+        }
+        return 0;
+    }
+
+    /* ───────────────────────── 정적 도우미 (플러그인에서 호출) ───────────────────────── */
+
+    public static void reloadIfRunning(Context ctx) {
+        try {
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (!p.getBoolean(KEY_RUNNING, false)) return;
+            Intent i = new Intent(ctx, RiderMonitorService.class).setAction(ACTION_RELOAD);
+            ctx.startService(i);
+        } catch (Exception ignored) {
+        }
+    }
+}

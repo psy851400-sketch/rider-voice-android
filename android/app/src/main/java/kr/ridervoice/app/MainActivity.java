@@ -45,6 +45,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // v2.18.0 ②: BridgeActivity.onCreate() 안에서 bridge 가 만들어지므로(load()) 그 전에 등록해야 한다.
+        //            Capacitor 7.6.11 BridgeActivity.registerPlugin() → bridgeBuilder.addPlugin() → load() 에서 create()
+        registerPlugin(RiderNativePlugin.class);
         super.onCreate(savedInstanceState);
 
         // v2.17.32 ①: Capacitor 기본 BridgeWebViewClient(localhost 앱 페이지·shouldInterceptRequest)를 그대로 두고
@@ -60,6 +63,21 @@ public class MainActivity extends BridgeActivity {
                 handleBackPressed();
             }
         });
+    }
+
+    /* ───────────────────────── v2.18.0 ③ 전경 서비스 이중 울림 방지 ───────────────────────── */
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // 앱 화면이 보이는 동안에는 WebView JS 가 긴급·후면 알림을 맡는다 (RiderMonitorService 는 소리·알림을 내지 않음)
+        RiderMonitorService.setAppForeground(true);
+    }
+
+    @Override
+    public void onPause() {
+        RiderMonitorService.setAppForeground(false);
+        super.onPause();
     }
 
     /* ───────────────────────── v2.17.32 ① 외부 앱 스킴 ───────────────────────── */

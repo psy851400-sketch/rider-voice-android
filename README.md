@@ -1,10 +1,26 @@
 # 📱 라이더 보이스 안드로이드 APK 프로젝트 (`rider_voice_android`)
 
-라이더 보이스 웹앱(`../rider_voice_app`, v2.17.32)을 **Capacitor 7 껍데기**에 담아 **무료 APK**로 만드는 프로젝트입니다.
+라이더 보이스 웹앱(`../rider_voice_app`, v2.18.0)을 **Capacitor 7 껍데기 + 커스텀 네이티브 플러그인(RiderNative)** 에 담아 **무료 APK**로 만드는 프로젝트입니다.
 Play 스토어($25) 없이, GitHub의 **public 저장소 + GitHub Actions(무료)** 에서 APK를 빌드해 Release 링크로 폰에서 바로 받는 구조입니다.
 
 > ⚠️ 이 폴더는 웹앱 원본(`rider_voice_app/`)과 별개다. 웹앱 수정은 `rider_voice_app/` 에서 하고(테스트 5종 통과) `scripts/copy_web.py` 로 `www/` 에 복사한다.
 > ⚠️ 아직 GitHub에 올리지 않았고, 이 환경(node·java·Android SDK 없음)에서는 실제 빌드를 못 했다. "실기기 검증됨" 아님.
+
+> **v2.18.0 (2026-12-25) — 2단계 네이티브 앱 (Firebase 설정 없는 Foreground Service 버전)**
+> - `java/kr/ridervoice/app/RiderNativePlugin.java` — `@CapacitorPlugin(name = "RiderNative")` 커스텀 로컬 플러그인.
+>   `MainActivity.onCreate()` 에서 **`super.onCreate(savedInstanceState)` 전에** `registerPlugin(RiderNativePlugin.class)` (Capacitor 7.6.11 `BridgeActivity.onCreate → load → bridgeBuilder.create()` 순서 확인).
+>   · 음성 인식 `SpeechRecognizer`(`startSpeech`/`stopSpeech`/`checkSpeechSupport` · `speechPartial`·`speechFinal`·`speechRms`·`speechState`·`speechError` · `AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE` · 작은 목소리 silence EXTRA · `RECORD_AUDIO` 런타임 권한)
+>   · `TextToSpeech`(`speak`/`stopSpeak` · `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` · `Locale.KOREAN` · priority rear/urgent/normal · `speakStart`/`speakDone`)
+>   · 전경 서비스 제어(`startMonitor`/`stopMonitor`/`getMonitorStatus`/`updateMonitorConfig`/`requestIgnoreBatteryOptimizations` · `notifyRearFromWeb`/`markUrgentSeen` 이중 울림 방지 동기화)
+> - `java/kr/ridervoice/app/RiderMonitorService.java` — `foregroundServiceType="location"` 전경 서비스(상시 알림 `라이더 보이스 감시 중` + `중지` 액션).
+>   Supabase `community_posts?urgent=eq.true&hidden=eq.false` 를 `HttpURLConnection` 으로 10초 폴링(30분 만료 · 같은 지역 scope · `seen_urgent_ids` 중복 방지) → `rider_urgent` 채널(IMPORTANCE_HIGH) + 진동 + TTS.
+>   `LocationManager`(GPS+네트워크) → `RearCameraMonitor` 판정 → `rider_rear` 채널 + 진동 + TTS “후면 카메라 단속 중입니다. 안전 운전하세요.”(0.9배).
+>   앱이 보이는 동안(`MainActivity.onResume → setAppForeground(true)`)은 소리·알림을 내지 않고, JS 와 쿨다운(`rear_alerted_json`)·읽은 긴급 id 를 공유해 이중 울림 0건.
+> - `java/kr/ridervoice/app/RearCameraMonitor.java` — 웹앱 extras.js v2.17.29 규칙 포팅(FixA 기하 95° · FixB 40m 이동방위 veto 60° · FixC 리셋 후 12m 보류 · heading 45°/25초/정지 10초 · 정확도 25m · 쿨다운 180초 · GPS 튐 필터). `rear_cameras.json` 은 `assets/public/rear_cameras.json` 으로 동봉.
+> - `java/kr/ridervoice/app/RiderAudioFocus.java` — AudioFocusRequest(API 26+) / legacy 폴백.
+> - `res/drawable/ic_stat_rider.xml` — 상태바 알림 아이콘(벡터).
+> - `AndroidManifest.xml`: `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 권한 + `<service android:name=".RiderMonitorService" android:exported="false" android:foregroundServiceType="location" />`.
+> - `www/` = 웹앱 v2.18.0 (네이티브 브리지 · 토스트/제목 CSS 수정).
 
 > **v2.17.32 (2026-12-25) — APK 1차 실기기 수리**
 > - `AndroidManifest.xml`: `<queries>` 추가(패키지 `com.skt.tmap.ku`·`com.nhn.android.nmap`·`net.daum.android.map` · scheme `tmap`·`nmap`·`kakaomap`·`tel`·`sms`·`mailto`·`geo`·`intent`·`market`·`https`).

@@ -23,10 +23,13 @@
     <!-- 알림: 긴급 알림 · 동네 정보방 알림 (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- 2단계 백그라운드 위치·전경 서비스용. 권한은 선언만 해 두고 지금은 요청하지 않는다. -->
+    <!-- 2단계(v2.18.0) 백그라운드 위치·전경 서비스. startMonitor 가 위치 권한을 먼저 확인·요청한 뒤
+         foregroundServiceType="location" 으로 기동한다 (Android 14/15 정책: 위치 권한 없이 띄우면 SecurityException). -->
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- v2.18.0: 삼성 절전에서도 화면 꺼짐 감시가 계속되도록 '배터리 제한 없음' 설정 화면 요청 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- 화면 켜짐 유지(Wake Lock) · 진동 알림 -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -115,6 +118,12 @@
             </intent-filter>
 
         </activity>
+
+        <!-- v2.18.0: Firebase 없는 백그라운드 긴급 알림 + 후면 단속카메라 감시 전경 서비스 -->
+        <service
+            android:name=".RiderMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

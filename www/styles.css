@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.17.32)
+ * 라이더 보이스 - styles.css (v2.18.0)
+ * v2.18.0: 🚀 2단계 네이티브 앱 + 실기기 UI — ⓪ (1000021096 · 사장님 지시 10:45~10:46) 홈 후면 카메라 카드는 제목 + 켜기/끄기 버튼만: #homeRearCard 의 #rearStatusLine(초록 상태 박스)·#rearHeadingLine·.rear-radius-row(알림 거리 200/250/300/500)·#rearLogDetails(최근 알림 기록) display:none !important + hidden (알림 거리는 300m 고정) · ① 검은 토스트 팝업(.toast) 단어 단위 줄바꿈 완전 수리(word-break: keep-all · overflow-wrap: break-word · min-width: min(240px, 80vw) · max-width: min(88vw, 340px) · padding: 14px 18px · line-height: 1.45 · text-align: center) ② 상단 스크롤 '설정' 제목 잘림 수정(html scroll-padding-top: calc(var(--topbar-h, 112px) + 12px) · .panel-title scroll-margin-top · html/.main overflow-anchor: none · syncBottomBarVars 가 --topbar-h 갱신) ③ APK 전용 🔋 배터리 제한 없음 버튼(.native-battery-btn) · 나머지 스타일 그대로 · 정적 캐시 v67
  * v2.17.32: 🔧 큰 글씨(Android WebView textZoom 1.3~1.5 · 360~412px) 겹침·잘림 수리 — .brand-sub(기본 지역 줄 + 📱 화면 유지 중·오프라인 배지 · flex-wrap · keep-all)로 헤더 분리 · .home-quick-row grid-template-columns: minmax(0,1fr) + .home-quick 단어 단위 줄바꿈(오른쪽 잘림 0) · .urgent-toggle flex-wrap + .urgent-toggle-text keep-all('때 / 도' 중간 끊김 0) · .rear-toggle keep-all 줄바꿈 · .tabbar height:auto(내용만큼) + JS가 --tabbar-h·--adbar-h·--urgentbar-h 실제 높이로 갱신 · .home-map-bar flex-wrap · .splash 스크롤 허용 · 정적 캐시 v65 → v66 · SW_APP_VERSION = 'v2.17.32'
  * v2.17.31: 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 — `.ad-bar.is-over-splash` 를 하단이 아니라 화면 맨 위(`top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto;`)로 올려 오토바이 그림 영역에만 표시하고 흰 비밀번호 패널·숫자 키패드(1~9·긴급·0·⌫)와 겹침 0px · 위에서 내려오는 등장/위로 올라가는 퇴장(`.ad-bar.is-over-splash` translateY(-110%) → `.is-show` translateY(0)) · `border-bottom: 2px solid #ff9aa2`·아래쪽 그림자·아래 모서리 둥글게 · `body.ad-visible` 여백 규칙보다 우선하도록 `body.ad-visible .ad-bar.is-over-splash` 도 함께 지정 · 잠금 해제 후 일반 화면의 `#adBar.is-urgent` 하단 위치는 그대로 · 정적 캐시 v64 → v65
  * v2.17.30: 🎤 긴급 마이크 작은 소리·원거리 발화 보강 — .urgent-listen-stage(실시간 단계 한 줄: 🎤 마이크 준비 중… → 👂 소리 들림! → 🗣️ 말 알아듣는 중… · is-sound/is-speech/is-quiet 색) 추가 · 나머지 스타일 그대로 · 정적 캐시 v63 → v64
@@ -96,6 +97,11 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* v2.18.0: 상단 고정 헤더(.topbar) 높이를 JS(syncBottomBarVars → --topbar-h)가 재서 넣어 준다.
+   스크롤로 요소를 화면에 맞출 때(scrollIntoView·포커스)·스크롤 앵커링 때문에 '설정' 같은 제목이
+   sticky 헤더 바로 아래 잘려 보이지 않게 한다. */
+html { scroll-padding-top: calc(var(--topbar-h, 112px) + 12px); overflow-anchor: none; }
+
 body { min-height: 100vh; }
 
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -179,7 +185,7 @@ body.ad-visible.urgent-bar-visible .app {
   text-overflow: ellipsis;
 }
 
-.main { padding: 14px 16px 8px; }
+.main { padding: 16px 16px 8px; overflow-anchor: none; }
 
 .tab-panel { animation: fade-in 0.16s ease; }
 @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -223,7 +229,7 @@ body.ad-visible.urgent-bar-visible .app {
   gap: 10px;
   margin-bottom: 12px;
 }
-.panel-title { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.panel-title { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; scroll-margin-top: calc(var(--topbar-h, 112px) + 12px); }
 .sub-head { margin: 22px 0 8px; font-size: 18px; font-weight: 800; color: var(--text-dim); }
 
 .btn {
@@ -914,8 +920,13 @@ body.ad-visible.urgent-bar-visible .app {
   transform: translateX(-50%);
   bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset-bottom, 0px));
   z-index: 90;
-  max-width: calc(100% - 32px);
-  padding: 12px 18px;
+  /* v2.18.0: 1000021094 실기기 사진 — 좁게 쪼개지던 글자('알 / 림') 수리: 단어 단위 줄바꿈 + 넉넉한 폭·여백 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  min-width: min(240px, 80vw);
+  max-width: min(88vw, 340px);
+  padding: 14px 18px;
+  line-height: 1.45;
   border-radius: 14px;
   background: #111827;
   color: #ffffff;
@@ -2845,3 +2856,18 @@ body.ad-visible .ad-bar.is-over-splash {
   .home-map-label { font-size: 12.5px; }
   .splash-title { font-size: 33px; }
 }
+
+/* v2.18.0: 안드로이드 APK 전용 🔋 배터리 제한 없음 버튼 (네이티브 브리지가 없으면 hidden) */
+.native-battery-btn { margin-top: 8px; font-size: 16px; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * v2.18.0 (1000021096 · 사장님 지시 2026-12-25 10:45~10:46)
+ *   홈 후면 카메라 카드에는 제목 + 큰 켜기/끄기 버튼만 남긴다.
+ *   · 상태 초록 박스(#rearStatusLine) · 진행 방향(#rearHeadingLine) ·
+ *     알림 거리 선택(.rear-radius-row, 300m 고정) · 최근 알림 기록(#rearLogDetails) 숨김.
+ *   · 내부 GPS 추적 · 방향 차단 · 300m 판정 · 쿨다운 · localStorage 기록은 100% 그대로 동작.
+ * ═══════════════════════════════════════════════════════════════════════ */
+#homeRearCard #rearStatusLine,
+#homeRearCard #rearHeadingLine,
+#homeRearCard .rear-radius-row,
+#homeRearCard #rearLogDetails { display: none; }

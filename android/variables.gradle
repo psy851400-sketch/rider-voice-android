@@ -15,5 +15,5 @@ ext {
     cordovaAndroidVersion = '10.1.1'
 
     // 웹앱(www/app.js)의 APP_VERSION 을 못 읽었을 때만 쓰는 앱 버전 (2.17.30)
-    appVersionName = '2.17.30'
+    appVersionName = '2.18.0'
 }

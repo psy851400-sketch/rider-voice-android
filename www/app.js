@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.17.32)
+ * 라이더 보이스 - app.js (v2.18.0)
+ * v2.18.0: 🚀 라이더 보이스 2단계 네이티브 앱 (Capacitor RiderNative 플러그인 연동) — ① 안드로이드 앱(APK)에서만 window.Capacitor.Plugins.RiderNative 자동 감지(riderNativePlugin · 웹에서는 기존 코드 100% 그대로) ② 네이티브 SpeechRecognizer 어댑터(RiderNativeSpeechRecognition · speechState ready/sound/speech/end · speechRms · speechPartial · speechFinal · speechError · 미지원 시 webkitSpeechRecognition 자동 폴백 · 긴급 말하기·말로 주소 찾기·말해서 올리기·긴급 확인 듣기·정산/전화/정비 음성 전부 적용) ③ 네이티브 TextToSpeech(speakNativeTts · 오디오 포커스 덕킹 · priority rear/urgent/normal · speakStart/speakDone · 실패 시 speechSynthesis 폴백) ④ '꺼져 있을 때도 긴급 알림 받기' 토글 → APK 에서는 '배달 중 감시 (화면 꺼져도 알림)' 전경 서비스(RiderMonitorService) 토글로 동작(startMonitor·stopMonitor·getMonitorStatus·updateMonitorConfig·requestIgnoreBatteryOptimizations · 🔋 배터리 제한 없음 버튼) ⑤ 이중 울림 방지 — 앱이 보일 때는 JS 가 알리고 notifyRearFromWeb(같은 camId 쿨다운 공유)·markUrgentSeen(읽은 긴급 id 공유) 로 서비스와 동기화 ⑥ 탭 전환 시 두 번 scrollTo + --topbar-h 측정(상단 스크롤 제목 잘림 수정) · 정적 캐시 v67 · SW_APP_VERSION = 'v2.18.0'
  * v2.17.32: 🔧 APK 1차 실기기 수리 — 🔙 안드로이드 뒤로 가기 훅 window.__rvHandleBack(① 열린 시트·모달 하나 닫기 closed → ② 홈이 아닌 탭이면 홈으로 home → ③ 홈이면 exit(moveTaskToBack)) · 큰 글씨 레이아웃: 하단 탭 바·광고/긴급 바 실제 높이를 재서 --tabbar-h·--adbar-h·--urgentbar-h 갱신(syncBottomBarVars · ResizeObserver · resize) · 정적 캐시 v66 · SW_APP_VERSION = 'v2.17.32'
  * v2.17.31: 🛡️ 잠금 화면 긴급 바 상단 이동 + 비밀번호 0 오입력 수정 (2026-12-24 21:57 사장님 잠금 화면 사진 제보: 빨간 긴급 바가 화면 하단 키패드 7·8·9 · 긴급·0·⌫ 를 가림 · "이 화면에서 그, 음성 인식하고 어, 확인 버튼을 누르면 비밀번호 영자 2개가 쳐져. 고쳐야 돼." — '화곡 사거리 단속 중' 올리기 성공 제보와 함께)
  *          · 잠금 화면 위 긴급 바(#adBar.is-urgent.is-over-splash)는 styles.css 에서 화면 맨 위(오토바이 그림 영역)에 표시 — 흰 비밀번호 패널·숫자 키패드와 겹침 0px · 잠금 해제하면 하단 정상 자리로 복귀(hideSplash 에서 is-over-splash 제거)
@@ -294,7 +295,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.17.32';
+  var APP_VERSION = 'v2.18.0';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -343,7 +344,7 @@
     osNotify: false,
     keepScreenOn: true,   // v2.17.6: 화면 켜짐 유지(Wake Lock) 기본 켜짐 — 배달 중 화면 꺼짐 방지
     rearAlert: false,
-    rearRadius: 250
+    rearRadius: 300   // v2.18.0: 300m 고정 (사장님 지시 — 알림 거리 선택 UI 제거)
   };
 
   var HISTORY_LIMIT = 50;
@@ -351,6 +352,222 @@
 
   var SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
   var ttsSupported = (typeof window.speechSynthesis !== 'undefined') && (typeof window.SpeechSynthesisUtterance !== 'undefined');
+
+  /* ───────────────────────── v2.18.0: 안드로이드 앱(APK) 네이티브 브리지 ─────────────────────────
+   *  Capacitor 7 WebView 안에서는 MainActivity 가 등록한 커스텀 플러그인 "RiderNative" 가
+   *  window.Capacitor.Plugins.RiderNative 로 주입된다 (Capacitor 7.6.11 JSExport.getPluginJS).
+   *  웹(Chrome/iPhone)에는 아예 없으므로 모든 기능이 기존 코드 100% 그대로 동작한다. */
+  function riderNativePlugin() {
+    try {
+      if (typeof window === 'undefined' || !window.Capacitor) return null;
+      var P = window.Capacitor.Plugins;
+      if (!P || !P.RiderNative) return null;
+      return P.RiderNative;
+    } catch (e) { return null; }
+  }
+  function isRiderNativeApp() { return !!riderNativePlugin(); }
+  function riderNativeCall(method, opts) {
+    var p = riderNativePlugin();
+    if (!p || typeof p[method] !== 'function') return Promise.resolve(null);
+    try { return Promise.resolve(p[method](opts || {})); } catch (e) { return Promise.reject(e); }
+  }
+  function riderNativeListen(eventName, cb) {
+    var p = riderNativePlugin();
+    if (!p || typeof p.addListener !== 'function') return null;
+    try { return p.addListener(eventName, cb); } catch (e) { return null; }
+  }
+  var HAS_NATIVE_BRIDGE = isRiderNativeApp();
+  if (HAS_NATIVE_BRIDGE) ttsSupported = true;   // APK 안에서는 네이티브 TextToSpeech 사용
+
+  /* ── v2.18.0: 네이티브 SpeechRecognizer 어댑터 — 웹 SpeechRecognition 과 같은 이벤트 모양 ──
+   *  · startSpeech({lang, maxResults, silenceMs}) → speechState(ready|sound|speech|end) · speechRms · speechPartial · speechFinal · speechError
+   *  · SpeechRecognizer.isRecognitionAvailable 가 false 면 자동으로 webkitSpeechRecognition 폴백 */
+  var _rnSpeechBound = false;
+  var _rnSpeechActive = null;
+  var _rnSpeechSerial = 0;
+
+  function ensureRiderNativeSpeechListeners() {
+    if (_rnSpeechBound) return;
+    var p = riderNativePlugin();
+    if (!p) return;
+    _rnSpeechBound = true;
+    riderNativeListen('speechState', function (d) { if (_rnSpeechActive && _rnSpeechActive._onState) { try { _rnSpeechActive._onState(d || {}); } catch (e) {} } });
+    riderNativeListen('speechRms', function (d) { if (_rnSpeechActive && _rnSpeechActive._onRms) { try { _rnSpeechActive._onRms(d || {}); } catch (e) {} } });
+    riderNativeListen('speechPartial', function (d) { if (_rnSpeechActive && _rnSpeechActive._onPartial) { try { _rnSpeechActive._onPartial(d || {}); } catch (e) {} } });
+    riderNativeListen('speechFinal', function (d) { if (_rnSpeechActive && _rnSpeechActive._onFinal) { try { _rnSpeechActive._onFinal(d || {}); } catch (e) {} } });
+    riderNativeListen('speechError', function (d) { if (_rnSpeechActive && _rnSpeechActive._onError) { try { _rnSpeechActive._onError(d || {}); } catch (e) {} } });
+  }
+
+  function speechRecognitionAvailable() {
+    return !!SpeechRecognitionCtor || !!riderNativePlugin();
+  }
+  function newSpeechRecognition() {
+    if (riderNativePlugin()) return new RiderNativeSpeechRecognition();
+    return new SpeechRecognitionCtor();
+  }
+
+  function RiderNativeSpeechRecognition() {
+    this.lang = 'ko-KR';
+    this.interimResults = true;
+    this.continuous = false;
+    this.maxAlternatives = 5;
+    this.onstart = null; this.onaudiostart = null; this.onsoundstart = null; this.onspeechstart = null;
+    this.onspeechend = null; this.onsoundend = null; this.onaudioend = null;
+    this.onresult = null; this.onerror = null; this.onend = null;
+    this._id = ++_rnSpeechSerial;
+    this._ended = false;
+    this._aborted = false;
+    this._started = false;
+    this._audio = false;
+    this._sound = false;
+    this._speech = false;
+    this._speechEnded = false;
+    this._web = null;
+  }
+  RiderNativeSpeechRecognition.prototype._fire = function (name, arg) {
+    var fn = this[name];
+    if (typeof fn === 'function') { try { fn(arg); } catch (e) {} }
+  };
+  RiderNativeSpeechRecognition.prototype._canFallbackWeb = function () { return !!SpeechRecognitionCtor; };
+  RiderNativeSpeechRecognition.prototype._fallbackToWeb = function () {
+    if (!speechRecognitionAvailable()) { this._onError({ code: 'unknown', label: '' }); return; }
+    try {
+      var w = new SpeechRecognitionCtor();
+      w.lang = this.lang; w.interimResults = this.interimResults; w.continuous = this.continuous; w.maxAlternatives = this.maxAlternatives;
+      var self = this;
+      var names = ['onstart', 'onaudiostart', 'onsoundstart', 'onspeechstart', 'onspeechend', 'onsoundend', 'onaudioend', 'onresult', 'onerror', 'onend'];
+      for (var i = 0; i < names.length; i++) {
+        (function (k) { w[k] = function (ev) { self._fire(k, ev); }; })(names[i]);
+      }
+      this._web = w;
+      w.start();
+    } catch (e) { this._onError({ code: 'unknown', label: '' }); }
+  };
+  RiderNativeSpeechRecognition.prototype.start = function () {
+    var self = this;
+    var p = riderNativePlugin();
+    if (!p) { this._fallbackToWeb(); return; }
+    ensureRiderNativeSpeechListeners();
+    if (_rnSpeechActive && _rnSpeechActive !== this && !_rnSpeechActive._ended) {
+      try { _rnSpeechActive._aborted = true; _rnSpeechActive._ended = true; } catch (e) {}
+      riderNativeCall('stopSpeech', { abort: true });
+    }
+    _rnSpeechActive = this;
+    var maxAlt = Math.max(1, Math.min(8, Number(this.maxAlternatives) || 5));
+    riderNativeCall('startSpeech', { lang: this.lang || 'ko-KR', maxResults: maxAlt, silenceMs: 2200 }).then(function (res) {
+      if (self._aborted || self._ended) {
+        if (res && res.started) riderNativeCall('stopSpeech', { abort: true });
+        return;
+      }
+      if (!res || res.available === false || res.started === false) {
+        var reason = (res && res.reason) || '';
+        if (self._canFallbackWeb()) { self._fallbackToWeb(); return; }
+        var code = reason === 'permission_microphone' ? 'not-allowed' : (reason === 'unavailable' ? 'service-not-allowed' : 'unknown');
+        self._onError({ code: code, label: '' });
+      }
+    }, function () {
+      if (self._aborted || self._ended) return;
+      if (self._canFallbackWeb()) { self._fallbackToWeb(); return; }
+      self._onError({ code: 'unknown', label: '' });
+    });
+  };
+  RiderNativeSpeechRecognition.prototype.stop = function () {
+    if (this._web) { try { this._web.stop(); } catch (e) {} return; }
+    if (this._ended) return;
+    riderNativeCall('stopSpeech', { abort: false });
+  };
+  RiderNativeSpeechRecognition.prototype.abort = function () {
+    this._aborted = true;
+    if (this._web) { try { if (this._web.abort) this._web.abort(); else this._web.stop(); } catch (e) {} return; }
+    if (this._ended) return;
+    riderNativeCall('stopSpeech', { abort: true });
+    this._finish();
+  };
+  RiderNativeSpeechRecognition.prototype._fireSound = function () {
+    if (this._sound) return;
+    this._sound = true;
+    this._fire('onsoundstart', {});
+  };
+  RiderNativeSpeechRecognition.prototype._onState = function (d) {
+    if (this._aborted || this._ended) return;
+    var st = String((d && d.state) || '');
+    if (st === 'ready') {
+      if (!this._started) {
+        this._started = true;
+        this._audio = true;
+        this._fire('onaudiostart', {});
+        this._fire('onstart', {});
+      }
+      return;
+    }
+    if (st === 'sound') { this._fireSound(); return; }
+    if (st === 'speech') {
+      this._fireSound();
+      if (!this._speech) { this._speech = true; this._fire('onspeechstart', {}); }
+      return;
+    }
+    if (st === 'end') { this._fireSpeechEnd(); }
+  };
+  RiderNativeSpeechRecognition.prototype._fireSpeechEnd = function () {
+    if (this._speechEnded) return;
+    this._speechEnded = true;
+    if (this._speech) this._fire('onspeechend', {});
+    if (this._sound) this._fire('onsoundend', {});
+    if (this._audio) this._fire('onaudioend', {});
+  };
+  RiderNativeSpeechRecognition.prototype._onRms = function (d) {
+    if (this._aborted || this._ended) return;
+    var rms = Number(d && d.rmsdB);
+    if (isFinite(rms) && rms >= 1.2) this._fireSound();
+  };
+  RiderNativeSpeechRecognition.prototype._makeResults = function (texts, confidences, isFinal) {
+    var arr = [];
+    for (var i = 0; i < texts.length; i++) {
+      var c = (confidences && confidences[i] != null) ? Number(confidences[i]) : NaN;
+      arr.push({ transcript: String(texts[i] == null ? '' : texts[i]), confidence: (isFinite(c) && c >= 0) ? c : 0.8 });
+    }
+    arr.isFinal = !!isFinal;
+    return arr;
+  };
+  RiderNativeSpeechRecognition.prototype._onPartial = function (d) {
+    if (this._aborted || this._ended) return;
+    var t = String((d && d.text) || '').trim();
+    if (!t) return;
+    this._fireSound();
+    if (!this._speech) { this._speech = true; this._fire('onspeechstart', {}); }
+    var results = [this._makeResults([t], [0.8], false)];
+    this._fire('onresult', { resultIndex: 0, results: results });
+  };
+  RiderNativeSpeechRecognition.prototype._onFinal = function (d) {
+    if (this._aborted || this._ended) return;
+    if (!this._started) { this._started = true; this._audio = true; this._fire('onaudiostart', {}); this._fire('onstart', {}); }
+    var texts = [];
+    var confs = [];
+    try {
+      if (d && d.alternatives && d.alternatives.length) {
+        for (var i = 0; i < d.alternatives.length; i++) { texts.push(d.alternatives[i]); confs.push(d.confidences ? d.confidences[i] : undefined); }
+      } else if (d && d.text) { texts.push(d.text); }
+    } catch (e) {}
+    if (!texts.length) texts.push('');
+    var results = [this._makeResults(texts, confs, true)];
+    this._fireSpeechEnd();
+    this._fire('onresult', { resultIndex: 0, results: results });
+    this._finish();
+  };
+  RiderNativeSpeechRecognition.prototype._onError = function (d) {
+    if (this._aborted || this._ended) return;
+    var code = String((d && d.code) || 'unknown');
+    this._fireSpeechEnd();
+    this._fire('onerror', { error: code, message: String((d && d.label) || code) });
+    this._finish();
+  };
+  RiderNativeSpeechRecognition.prototype._finish = function () {
+    if (this._ended) return;
+    this._ended = true;
+    this._fireSpeechEnd();
+    if (_rnSpeechActive === this) _rnSpeechActive = null;
+    this._fire('onend', {});
+  };
   var USER_AGENT = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
   var IS_KAKAO = /kakaotalk|kakaostory/i.test(USER_AGENT);
   var IS_INAPP = /kakaotalk|kakaostory|naver\(inapp|instagram|fbav|fb_iab|line\//i.test(USER_AGENT);
@@ -650,8 +867,8 @@
     var settings = readJSON(KEYS.settings, null);
     state.settings = Object.assign({}, DEFAULT_SETTINGS, (settings && typeof settings === 'object') ? settings : {});
     state.settings.rate = Number(state.settings.rate) || 1.0;
-    var savedRearRadius = Number(state.settings.rearRadius);
-    if (X.REAR_RADII.indexOf(savedRearRadius) < 0) state.settings.rearRadius = X.REAR_DEFAULT_RADIUS;
+    // v2.18.0: 사장님 지시 — 예전 200/250/500 이 localStorage 에 저장돼 있어도 항상 300m 고정으로 덮어쓴다
+    state.settings.rearRadius = X.REAR_DEFAULT_RADIUS;
     state.settings.rearAlert = !!state.settings.rearAlert;
     state.settings.showAdBar = state.settings.showAdBar !== false;
     state.settings.urgentSound = state.settings.urgentSound !== false;
@@ -781,6 +998,8 @@
       else btns[j].removeAttribute('aria-current');
     }
     try { window.scrollTo(0, 0); } catch (e) {}
+    // v2.18.0: 탭을 바꾸면 스크롤을 맨 위로 — sticky 헤더 바로 아래 제목('설정' 등)이 잘려 보이지 않게 한 번 더 맞춘다
+    try { setTimeout(function () { try { if (state.activeTab === tab) window.scrollTo(0, 0); } catch (e2) {} }, 80); } catch (e3) {}
     if (tab === 'ad') refreshAdminList();
     if (tab === 'memo') setMemoSub(state.memoSub || 'memo');
     if (tab === 'community') loadCommunity({ watch: true });
@@ -858,7 +1077,7 @@
   function checkCapabilities() {
     var warn = $('browserWarn');
     var msgs = [];
-    if (!SpeechRecognitionCtor) {
+    if (!speechRecognitionAvailable()) {
       msgs.push('이 브라우저에서는 음성 인식을 쓸 수 없어요. 크롬(Chrome) 앱에서 열어 주세요. 아래 입력창에 직접 적어도 돼요.');
       $('micBtn').classList.add('is-unsupported');
     }
@@ -934,6 +1153,7 @@
       if (tn) { tn.textContent = '이 브라우저에서는 읽어주기가 안 돼요. 화면 글씨를 봐 주세요.'; tn.hidden = false; }
       return false;
     }
+    if (riderNativePlugin()) return speakNativeTts(msg, opts);   // v2.18.0: APK 안에서는 네이티브 TextToSpeech (덕킹)
     try {
       // v2.17.4: 안드로이드 크롬은 paused 상태면 speak() 가 먹히므로 먼저 resume(),
       // 실제로 말하는 중(speaking || pending || 내부 ttsBusy)일 때만 cancel() 한다.
@@ -1007,6 +1227,85 @@
     }
   }
 
+  /* ── v2.18.0: 네이티브 TextToSpeech (한국어 · 오디오 포커스 덕킹) ──
+   *  speak({text, rate, priority: rear|urgent|normal, id}) → speakStart / speakDone 이벤트.
+   *  speak() 의 onStart/onDone/가드 타이머/ttsSeq 계약을 웹 speechSynthesis 와 똑같이 지킨다. */
+  var _rnTtsBound = false;
+  var _rnTtsWaiters = {};
+  var _rnTtsIdSeq = 0;
+
+  function ensureRiderNativeTtsListeners() {
+    if (_rnTtsBound) return;
+    if (!riderNativePlugin()) return;
+    _rnTtsBound = true;
+    riderNativeListen('speakStart', function (d) {
+      var id = (d && d.id != null) ? String(d.id) : '';
+      var w = _rnTtsWaiters[id];
+      if (w && typeof w.onStart === 'function') { try { w.onStart(); } catch (e) {} }
+    });
+    riderNativeListen('speakDone', function (d) {
+      var id = (d && d.id != null) ? String(d.id) : '';
+      var w = _rnTtsWaiters[id];
+      if (!w) return;
+      delete _rnTtsWaiters[id];
+      try { w.onDone(d || {}); } catch (e) {}
+    });
+  }
+
+  function speakNativeTts(msg, opts) {
+    try {
+      ensureRiderNativeTtsListeners();
+      var seq = ++ttsSeq;
+      rearSpeechActive = false;
+      var rate = Number(state.settings.rate) || 1.0;
+      if (opts.urgent) rate = Math.max(1.0, rate);
+      if (opts.rate !== undefined) {
+        var optRate = Number(opts.rate);
+        if (isFinite(optRate) && optRate > 0) rate = Math.max(0.5, Math.min(2.0, optRate));
+      }
+      // 긴급은 'urgent' · 후면 카메라 안내는 'rear' · 나머지는 'normal'
+      var priority = opts.priority || (opts.urgent ? 'urgent' : 'normal');
+      var id = 'n' + (++_rnTtsIdSeq) + '_' + seq;
+      var afterSpeak = function (ev) { if (opts.onDone) { try { opts.onDone(ev); } catch (e2) {} } };
+      var finished = false;
+      var w = {
+        onStart: function () {
+          if (seq === ttsSeq) ttsBusy = true;
+          if (opts.onStart) { try { opts.onStart(); } catch (e3) {} }
+        },
+        onDone: function (d) {
+          if (finished) return;
+          finished = true;
+          if (seq !== ttsSeq) return;
+          ttsBusy = false; clearTtsGuard(); onTtsFinished();
+          afterSpeak({ type: d && d.ok === false ? 'error' : 'end' });
+        }
+      };
+      _rnTtsWaiters[id] = w;
+      ttsBusy = true;
+      clearTtsGuard();
+      var guardMs = (opts.guardMs !== undefined && isFinite(Number(opts.guardMs)) && Number(opts.guardMs) > 0)
+        ? Number(opts.guardMs) : Math.min(60000, 3000 + msg.length * 200);
+      ttsGuardTimer = setTimeout(function () {
+        ttsGuardTimer = null;
+        if (seq === ttsSeq) {
+          ttsBusy = false;
+          onTtsFinished();
+          afterSpeak({ type: 'guard' });
+        }
+        try { urgentSpeechBlocking(); } catch (e4) {}
+      }, guardMs);
+      riderNativeCall('speak', { text: msg, rate: rate, priority: priority, id: id }).then(function (res) {
+        if (res && res.ok === false) w.onDone({ ok: false });
+      }, function () { w.onDone({ ok: false }); });
+      return true;
+    } catch (e) {
+      ttsBusy = false;
+      clearTtsGuard();
+      return false;
+    }
+  }
+
   function setWarn(msg) {
     var el = $('browserWarn');
     if (!el) return;
@@ -1027,7 +1326,7 @@
   }
 
   function startListening() {
-    if (!SpeechRecognitionCtor) {
+    if (!speechRecognitionAvailable()) {
       setWarn('이 브라우저에서는 음성 인식을 쓸 수 없어요. 크롬(Chrome) 앱에서 열어 주세요. 아래 입력창에 직접 적어도 돼요.');
       toast('아래 입력창에 직접 입력해 주세요');
       try { $('textInput').focus(); } catch (e) {}
@@ -1039,7 +1338,7 @@
       return;
     }
     try {
-      var rec = new SpeechRecognitionCtor();
+      var rec = newSpeechRecognition();
       rec.lang = 'ko-KR';
       rec.interimResults = true;
       rec.continuous = false;
@@ -2902,7 +3201,7 @@
 
   function startDeliveryVoice() {
     var hint = $('homeDeliveryVoiceHint');
-    if (!SpeechRecognitionCtor) {
+    if (!speechRecognitionAvailable()) {
       hint.textContent = '이 브라우저에서는 음성 인식을 쓸 수 없어요. “＋ 직접 입력”에 금액을 적어 주세요.';
       toast('금액 칸에 직접 입력해 주세요');
       openDeliveryQuickForm(true);
@@ -2913,7 +3212,7 @@
       return;
     }
     try {
-      var rec = new SpeechRecognitionCtor();
+      var rec = newSpeechRecognition();
       rec.lang = 'ko-KR';
       rec.interimResults = true;
       rec.continuous = false;
@@ -4085,6 +4384,8 @@
     if (!key || state.urgentRead[key]) return;
     state.urgentRead[key] = true;
     saveUrgentRead();
+    // v2.18.0: APK — WebView JS 가 읽은 긴급 글은 전경 서비스가 다시 울리지 않게 알려 준다 (이중 울림 방지)
+    if (riderNativePlugin()) { try { riderNativeCall('markUrgentSeen', { id: key }); } catch (e) {} }
   }
 
   // v2.17.7: 같은 글(postId)을 10초 안에 또 읽지 않도록 기억한다 (웹훅 + 앱 직접 호출로 푸시가 두 번 오거나, 폴링과 푸시가 겹칠 때)
@@ -5059,7 +5360,7 @@
     urgentQuickSetHeard('');   // v2.17.21: 단계가 바뀌면 지난 확인 듣기 중간 말은 숨긴다
     if (step !== 'listening') urgentStageSet('');   // v2.17.30: 듣는 중이 아니면 실시간 단계 줄 숨김
     if (ex) ex.hidden = !(step === 'listening' || step === 'input');
-    if (retry) retry.hidden = !SpeechRecognitionCtor || step === 'listening';
+    if (retry) retry.hidden = !speechRecognitionAvailable() || step === 'listening';
     // v2.17.26: 🎤 말하기 버튼 — 듣는 중이면 파란색·‘듣는 중…’, 평소엔 ‘말하기’ (버튼은 항상 보임)
     if (speakBtn) {
       var listeningNow = (step === 'listening');
@@ -5367,7 +5668,7 @@
     var isAutoRetry = _urgListenAutoRetry;   // v2.17.21: 자동 재시도면 listenRetryCount 유지
     _urgListenAutoRetry = false;
     var trig = trigger || 'click';   // v2.17.25: 진단 트리거 — click · pointerdown폴백 · retry (자동 재시도는 첫 트리거 유지)
-    if (!SpeechRecognitionCtor) {
+    if (!speechRecognitionAvailable()) {
       urgent.listening = false;
       urgentQuickSetStatus(URGENT_NO_STT_STATUS);   // v2.17.26: 직접 입력 칸 제거 — 말로만 다시
       urgentQuickShowStep('input');
@@ -5403,7 +5704,7 @@
     var rec = null;
     try {
       clearUrgentTimers();
-      rec = new SpeechRecognitionCtor();
+      rec = newSpeechRecognition();
       rec.lang = 'ko-KR';
       rec.interimResults = true;
       // v2.17.21: startListening()(메인 주소 찾기 — 안정적)과 같은 continuous = false 로 통일.
@@ -5806,11 +6107,11 @@
     if (!sheet || sheet.hidden) return;
     if (urgent.step !== 'confirm' || !urgent.draft || urgent.submitting) return;
     if (urgentCooldownRemainingMs() > 0) return;
-    if (!SpeechRecognitionCtor) return;
+    if (!speechRecognitionAvailable()) return;
     stopUrgentConfirmListen();
     var rec = null;
     try {
-      rec = new SpeechRecognitionCtor();
+      rec = newSpeechRecognition();
       rec.lang = 'ko-KR';
       rec.interimResults = true;
       rec.continuous = false;
@@ -5871,7 +6172,7 @@
 
   function scheduleUrgentConfirmAsk() {
     cancelUrgentConfirmFlow();
-    if (!SpeechRecognitionCtor) return;   // 음성 인식을 못 쓰는 기기에서는 손으로 확인
+    if (!speechRecognitionAvailable()) return;   // 음성 인식을 못 쓰는 기기에서는 손으로 확인
     var token = urgent.confirmToken;
     _urgConfirmAskTimer = setTimeout(function () {
       _urgConfirmAskTimer = null;
@@ -6095,7 +6396,11 @@
     busy: false,
     bannerPost: null,
     startTimer: null,
-    dismissTimer: null
+    dismissTimer: null,
+    // v2.18.0: 안드로이드 APK — RiderNative 전경 서비스(RiderMonitorService) '배달 중 감시' 상태
+    nativeOn: false,
+    nativeStatus: null,
+    batteryAsked: false
   };
   var swReg = null;
 
@@ -6116,6 +6421,13 @@
   }
 
   function pushStateInfo() {
+    // v2.18.0: 안드로이드 앱(APK) — Web Push 미지원 대신 RiderMonitorService '배달 중 감시' 로 동작
+    if (riderNativePlugin()) {
+      if (push.nativeOn) {
+        return { key: 'native-on', on: true, state: '켜짐 · 화면 꺼져도 긴급·후면 알림', hint: '켜짐 — 화면이 꺼져도 같은 지역 긴급 단속 알림과 후면 카메라 알림을 폰 알림·진동·음성으로 받아요. 삼성 절전으로 멈추면 [🔋 배터리 제한 없음]을 한 번 눌러 주세요.' };
+      }
+      return { key: 'native-off', on: false, state: '꺼짐', hint: '켜면 화면이 꺼져도 긴급 단속 알림과 후면 카메라 알림을 폰 알림·진동·음성으로 받아요. 배달 시작 전에 한 번 켜 두세요.' };
+    }
     if (!pushSupported()) {
       return { key: 'unsupported', on: false, state: '미지원', hint: '이 브라우저는 꺼져 있을 때 알림(Web Push)을 지원하지 않아요. 안드로이드 크롬(또는 홈 화면에 추가한 앱)에서 열어 주세요.' };
     }
@@ -6133,6 +6445,7 @@
 
   function updatePushUI() {
     var info = pushStateInfo();
+    var nat = !!riderNativePlugin();
     var pairs = [['pushToggleBtn', 'pushState'], ['settingsPushToggleBtn', 'settingsPushState']];
     for (var i = 0; i < pairs.length; i++) {
       var btn = $(pairs[i][0]);
@@ -6143,10 +6456,98 @@
       var st = $(pairs[i][1]);
       if (st) st.textContent = info.state;
     }
+    // v2.18.0: APK 안에서는 토글 이름을 '배달 중 감시 (화면 꺼져도 알림)' 로 바꾸고 배터리 제한 해제 버튼을 보여 준다
+    var label = nat ? '배달 중 감시 (화면 꺼져도 알림)' : '꺼져 있을 때도 긴급 알림 받기';
+    var l1 = $('pushToggleText');
+    if (l1) l1.textContent = label;
+    var l2 = $('settingsPushToggleText');
+    if (l2) l2.textContent = label;
+    var b1 = $('nativeBatteryBtn');
+    if (b1) b1.hidden = !nat;
+    var b2 = $('settingsNativeBatteryBtn');
+    if (b2) b2.hidden = !nat;
     var hint = $('pushHint');
     if (hint) hint.textContent = info.hint;
     var shint = $('settingsPushHint');
     if (shint) shint.textContent = info.hint;
+  }
+
+  /* ── v2.18.0: APK 전경 서비스(RiderMonitorService) 제어 — 네이티브 브리지가 있을 때만 동작 ── */
+  function nativeMonitorConfig() {
+    var cc = cloudConfig();
+    return {
+      supabaseUrl: String((cc && cc.url) || '').trim(),
+      supabaseAnonKey: String((cc && cc.anonKey) || '').trim(),
+      rearEnabled: !!state.settings.rearAlert,
+      urgentEnabled: true,
+      region: String(state.settings.city || ''),
+      radiusM: Number(X.REAR_DEFAULT_RADIUS) || 300   // v2.18.0: 300m 고정
+    };
+  }
+
+  function refreshNativeMonitorStatus() {
+    if (!riderNativePlugin()) return Promise.resolve(null);
+    return riderNativeCall('getMonitorStatus', {}).then(function (st) {
+      if (st) { push.nativeOn = !!st.running; push.nativeStatus = st; }
+      updatePushUI();
+      return st;
+    }, function () { return null; });
+  }
+
+  function syncNativeMonitorConfig() {
+    if (!riderNativePlugin() || !push.nativeOn) return;
+    try { riderNativeCall('updateMonitorConfig', nativeMonitorConfig()).catch(function () {}); } catch (e) {}
+  }
+
+  async function toggleNativeMonitor() {
+    if (push.busy) return;
+    if (!cloudConfigured()) { toast('서버 연결 후에 켤 수 있어요.'); updatePushUI(); return; }
+    push.busy = true;
+    try {
+      if (push.nativeOn) {
+        var offRes = await riderNativeCall('stopMonitor', {});
+        push.nativeOn = false;
+        push.nativeStatus = offRes || null;
+        updatePushUI();
+        toast('배달 중 감시를 껐어요');
+      } else {
+        var res = await riderNativeCall('startMonitor', nativeMonitorConfig());
+        if (res && res.running) {
+          push.nativeOn = true;
+          push.nativeStatus = res;
+          updatePushUI();
+          toast('이제 화면이 꺼져도 긴급·후면 알림을 받아요');
+          if (res.ignoringBatteryOptimizations === false && !push.batteryAsked) {
+            push.batteryAsked = true;
+            toast('삼성 절전에서도 계속 받으려면 [🔋 배터리 제한 없음]을 한 번 눌러 주세요');
+          }
+        } else {
+          push.nativeOn = false;
+          push.nativeStatus = res || null;
+          var reason = (res && res.reason) || '';
+          if (reason === 'permission_location') toast('위치 권한을 허용해야 화면 꺼짐 감시를 켤 수 있어요. 한 번 더 눌러 권한을 허용해 주세요.');
+          else if (reason === 'permission_notifications') toast('알림 권한을 허용해야 긴급 알림을 받을 수 있어요.');
+          else toast('배달 중 감시를 켜지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+        }
+      }
+    } catch (e) {
+      toast('감시 상태를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    } finally {
+      push.busy = false;
+      updatePushUI();
+    }
+  }
+
+  async function onNativeBatteryBtnClick() {
+    if (!riderNativePlugin()) return;
+    try {
+      var r = await riderNativeCall('requestIgnoreBatteryOptimizations', {});
+      if (r && r.ignoring) toast('이미 배터리 제한이 없어요 — 화면이 꺼져도 계속 감시해요');
+      else if (r && r.requested) toast('열린 화면에서 [허용]을 누르면 삼성 절전에서도 계속 받아요');
+      else toast('폰 설정 → 배터리 → 백그라운드 사용 제한에서 라이더 보이스를 [제한 없음]으로 바꿔 주세요');
+    } catch (e) {
+      toast('배터리 설정 화면을 열지 못했어요');
+    }
   }
 
   function urlBase64ToUint8Array(base64String) {
@@ -6285,6 +6686,7 @@
 
   async function togglePushNotifications() {
     if (push.busy) return;
+    if (riderNativePlugin()) { return toggleNativeMonitor(); }   // v2.18.0: APK 네이티브 전경 서비스 토글
     if (!pushSupported()) {
       toast(pushStateInfo().hint);
       updatePushUI();
@@ -6363,6 +6765,15 @@
 
   function initPushState() {
     updatePushUI();
+    if (riderNativePlugin()) {
+      // v2.18.0: APK — 지금 켜져 있는지(RiderMonitorService) 상태를 받아 오고, 화면으로 돌아오면 다시 확인
+      refreshNativeMonitorStatus();
+      try {
+        if (typeof document !== 'undefined' && document.addEventListener) {
+          document.addEventListener('visibilitychange', function () { try { if (!document.hidden) refreshNativeMonitorStatus(); } catch (e) {} });
+        }
+      } catch (e) {}
+    }
     if (!pushSupported()) return;
     try {
       if (navigator.serviceWorker && typeof navigator.serviceWorker.addEventListener === 'function') {
@@ -8250,7 +8661,7 @@
   }
 
   function startCommunityVoice() {
-    if (!SpeechRecognitionCtor) {
+    if (!speechRecognitionAvailable()) {
       $('communityVoiceHint').textContent = '이 브라우저에서는 음성 인식을 쓸 수 없어요. 아래 메모 칸에 직접 적어 주세요.';
       toast('메모 칸에 직접 적어 주세요');
       try { $('communityNote').focus(); } catch (e) {}
@@ -8263,7 +8674,7 @@
     }
     try {
       clearCommTimers();
-      var rec = new SpeechRecognitionCtor();
+      var rec = newSpeechRecognition();
       rec.lang = 'ko-KR';
       rec.interimResults = true;
       rec.continuous = true;
@@ -8887,6 +9298,7 @@
   function syncRegionScopeAfterCityChange() {
     notifySwRegionScope();
     refreshPushSubscriptionRegion();
+    syncNativeMonitorConfig();   // v2.18.0: APK 전경 서비스의 긴급 지역 범위 즉시 동기화
   }
 
   function saveKeySetting() {
@@ -9151,7 +9563,7 @@
 
   function startCallVoice() {
     var hint = $('callHint');
-    if (!SpeechRecognitionCtor) {
+    if (!speechRecognitionAvailable()) {
       if (hint) hint.textContent = '이 브라우저에서는 음성 인식을 쓸 수 없어요. 아래 칸에 “엄마한테 전화”처럼 직접 적어 주세요.';
       toast('아래 칸에 직접 입력해 주세요');
       try { $('callInput').focus(); } catch (e) {}
@@ -9162,7 +9574,7 @@
       return;
     }
     try {
-      var rec = new SpeechRecognitionCtor();
+      var rec = newSpeechRecognition();
       rec.lang = 'ko-KR';
       rec.interimResults = true;
       rec.continuous = false;
@@ -9715,7 +10127,7 @@
 
   function startMaintVoice() {
     var hint = $('maintVoiceNote');
-    if (!SpeechRecognitionCtor) {
+    if (!speechRecognitionAvailable()) {
       if (hint) hint.textContent = '이 브라우저에서는 음성 인식을 쓸 수 없어요. 아래 정비 기록 폼에 직접 적어 주세요.';
       toast('정비 기록 폼에 직접 입력해 주세요');
       try { if ($('maintForm')) $('maintForm').scrollIntoView(); if ($('maintMemo')) $('maintMemo').focus(); } catch (e) {}
@@ -9726,7 +10138,7 @@
       return;
     }
     try {
-      var rec = new SpeechRecognitionCtor();
+      var rec = newSpeechRecognition();
       rec.lang = 'ko-KR';
       rec.interimResults = true;
       rec.continuous = false;
@@ -10505,6 +10917,7 @@
     if (!phrase) return false;
     var ok = speak(phrase, {
       force: true, volume: 1.0, rate: REAR_ALERT_SPEECH_RATE, guardMs: REAR_ALERT_SPEECH_GUARD_MS,
+      priority: 'rear',   // v2.18.0: 네이티브 TTS 에서도 후면 안내가 일반 안내에 끊기지 않게 보호
       onDone: function () { rearSpeechActive = false; }
     });
     rearSpeechActive = !!ok;
@@ -10629,6 +11042,8 @@
   function fireRearAlert(cam, dist) {
     // 후면 단속카메라 알림 띠가 뜨면 하단 광고 바는 잠시 숨기고, 띠가 사라지면 이어서 보여 준다.
     if (adBar.visible) { adBar.pending = true; hideAdBar(); }
+    // v2.18.0: APK — 같은 카메라 쿨다운을 전경 서비스와 공유 (화면이 꺼진 뒤 이어받아도 3분 안에 다시 울리지 않음)
+    if (riderNativePlugin() && cam && cam.id) { try { riderNativeCall('notifyRearFromWeb', { camId: String(cam.id) }); } catch (e) {} }
     var phrase = X.rearAlertPhrase(cam, dist);
     lastRearAlertPhrase = phrase;
     var label = (cam && cam.kind === '양방향') ? '양방향 단속카메라' : '후면 단속카메라';
@@ -10672,7 +11087,7 @@
   }
 
   function evaluateRearPosition(lat, lng, headingDeg, moveHeadingDeg, headingSource, travelDeg, singleHold) {
-    var radius = Number(state.settings.rearRadius) || X.REAR_DEFAULT_RADIUS;
+    var radius = X.REAR_DEFAULT_RADIUS;   // v2.18.0: 후면 카메라 알림 거리 300m 고정
     // v2.16.6 / v2.17.27: headingDeg 를 안 넘기면(반경 변경·카메라 목록 재로드 재평가) 오래된 기억 방향을 재사용하지 않고
     //          방향 미상(null)으로 본다 → 단방향 카메라는 알리지 않는다 (양방향만 반경만으로 알림).
     //          실제 주행 평가(onRearGeoPosition)는 항상 tracked.headingDeg 를 명시적으로 넘긴다.
@@ -10845,6 +11260,7 @@
     renderRearCard();
     ensureTrackWatch();
     updateTrackRecordingUI();
+    syncNativeMonitorConfig();   // v2.18.0: APK 전경 서비스와 후면 카메라 알림 설정 즉시 동기화
     if (!silent) toast(state.settings.rearAlert ? '후면 카메라 알림을 켰어요' : '위치 추적을 시작하지 못했어요');
   }
 
@@ -10877,6 +11293,7 @@
     renderRearCard();
     ensureTrackWatch();          // v2.16.0: 동선 기록을 눌러 둔 상태면 동선용 watch 로 이어서 기록
     updateTrackRecordingUI();
+    syncNativeMonitorConfig();   // v2.18.0: APK 전경 서비스와 후면 카메라 알림 설정 즉시 동기화
   }
 
   function toggleRearAlert() {
@@ -10889,13 +11306,14 @@
   }
 
   function setRearRadius(v) {
-    var r = Number(v);
-    if (X.REAR_RADII.indexOf(r) < 0) r = X.REAR_DEFAULT_RADIUS;
+    // v2.18.0: 사장님 지시 — 알림 거리는 300m 고정 (선택 UI 삭제 · 어떤 값이 와도 300 으로 맞춤)
+    var r = X.REAR_DEFAULT_RADIUS;
     state.settings.rearRadius = r;
     saveSettings();
     renderRearCard();
     if (state.settings.rearAlert && state.rearLastPos) evaluateRearPosition(state.rearLastPos.lat, state.rearLastPos.lng);
     updateRearStatus();
+    syncNativeMonitorConfig();   // v2.18.0: APK 전경 서비스 알림 반경 즉시 동기화
     toast('후면 카메라 알림 거리를 ' + r + 'm로 바꿨어요');
   }
 
@@ -11731,6 +12149,9 @@
     if ($('communityClearMineBtn')) $('communityClearMineBtn').addEventListener('click', clearMyCommunityPosts);
     // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔊 듣기 배너 · 🔄 최신 버전 업데이트
     if ($('pushToggleBtn')) $('pushToggleBtn').addEventListener('click', togglePushNotifications);
+    // v2.18.0: APK — 배터리 최적화 제외(삼성 절전에서도 화면 꺼짐 감시 유지) 버튼
+    if ($('nativeBatteryBtn')) $('nativeBatteryBtn').addEventListener('click', onNativeBatteryBtnClick);
+    if ($('settingsNativeBatteryBtn')) $('settingsNativeBatteryBtn').addEventListener('click', onNativeBatteryBtnClick);
     if ($('settingsPushToggleBtn')) $('settingsPushToggleBtn').addEventListener('click', togglePushNotifications);
     if ($('urgentPushSpeakBtn')) $('urgentPushSpeakBtn').addEventListener('click', onUrgentPushBannerSpeak);
     if ($('urgentPushBannerClose')) $('urgentPushBannerClose').addEventListener('click', hideUrgentPushBanner);
@@ -12712,6 +13133,11 @@
       var root = document.documentElement;
       if (!root || !root.style || !root.style.setProperty) return;
       if (typeof window === 'undefined' || !window.getComputedStyle) return;
+      var top = document.querySelector('.topbar');
+      if (top && top.getBoundingClientRect) {
+        var topH = Math.round(top.getBoundingClientRect().height);
+        if (topH >= 48 && topH <= 260) root.style.setProperty('--topbar-h', topH + 'px');
+      }
       var tab = document.querySelector('.tabbar');
       if (tab && tab.getBoundingClientRect) {
         var tcs = window.getComputedStyle(tab);
@@ -12748,6 +13174,8 @@
         var ro = new ResizeObserver(function () { scheduleBottomBarSync(); });
         var tabEl = document.querySelector('.tabbar');
         if (tabEl) ro.observe(tabEl);
+        var topEl = document.querySelector('.topbar');
+        if (topEl) ro.observe(topEl);
         if ($('adBar')) ro.observe($('adBar'));
       }
     } catch (e) {}

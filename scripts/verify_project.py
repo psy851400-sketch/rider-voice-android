@@ -93,6 +93,127 @@ def main() -> int:
     check(app_el.get(f"{{{ns['android']}}}usesCleartextTraffic") == "false", "usesCleartextTraffic=false 권장")
     notes.append(f"activity intent-filter: {actions}")
 
+    # v2.18.0: 2단계 네이티브 — RiderNativePlugin + RiderMonitorService(전경 서비스)
+    check("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" in perms, "Manifest 에 배터리 최적화 제외 권한 없음")
+    services = app_el.findall("service")
+    svc = [s for s in services if s.get(f"{{{ns['android']}}}name") == ".RiderMonitorService"]
+    check(len(svc) == 1, "Manifest 에 .RiderMonitorService 서비스 선언 없음")
+    if svc:
+        check(svc[0].get(f"{{{ns['android']}}}exported") == "false", "RiderMonitorService exported=false 여야 함")
+        check(svc[0].get(f"{{{ns['android']}}}foregroundServiceType") == "location", "RiderMonitorService foregroundServiceType=location")
+    notes.append("service: .RiderMonitorService (foregroundServiceType=location · exported=false)")
+
+    java_dir = ANDROID / "app" / "src" / "main" / "java" / "kr" / "ridervoice" / "app"
+    plugin_path = java_dir / "RiderNativePlugin.java"
+    service_path = java_dir / "RiderMonitorService.java"
+    rear_path = java_dir / "RearCameraMonitor.java"
+    focus_path = java_dir / "RiderAudioFocus.java"
+    for p in (plugin_path, service_path, rear_path, focus_path):
+        check(p.is_file(), f"{p.name} 없음")
+    if plugin_path.is_file() and service_path.is_file() and rear_path.is_file() and focus_path.is_file():
+        plugin_src = plugin_path.read_text(encoding="utf-8")
+        service_src = service_path.read_text(encoding="utf-8")
+        rear_src = rear_path.read_text(encoding="utf-8")
+        focus_src = focus_path.read_text(encoding="utf-8")
+        check(plugin_src.lstrip().startswith("package kr.ridervoice.app;"), "RiderNativePlugin package")
+        check(service_src.lstrip().startswith("package kr.ridervoice.app;"), "RiderMonitorService package")
+        check('@CapacitorPlugin(' in plugin_src and 'name = "RiderNative"' in plugin_src, "@CapacitorPlugin(name = RiderNative) 없음")
+        for needle, msg in [
+            ("public void checkSpeechSupport(", "checkSpeechSupport 없음"),
+            ("public void startSpeech(", "startSpeech 없음"),
+            ("public void stopSpeech(", "stopSpeech 없음"),
+            ('notifyListeners("speechPartial", d)', "speechPartial 이벤트 없음"),
+            ('notifyListeners("speechFinal", d)', "speechFinal 이벤트 없음"),
+            ('notifyListeners("speechRms", d)', "speechRms 이벤트 없음"),
+            ('notifyListeners("speechError", d)', "speechError 이벤트 없음"),
+            ('emitSpeechState("ready")', "speechState ready 없음"),
+            ('emitSpeechState("speech")', "speechState speech 없음"),
+            ('emitSpeechState("end")', "speechState end 없음"),
+            ('notifyListeners("speakStart", d)', "speakStart 이벤트 없음"),
+            ('notifyListeners("speakDone", d)', "speakDone 이벤트 없음"),
+            ("public void speak(final PluginCall call)", "speak 없음"),
+            ("public void stopSpeak(final PluginCall call)", "stopSpeak 없음"),
+            ("AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK", "TTS 오디오 포커스 덕킹 없음"),
+            ("AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE", "음성 인식 오디오 포커스 exclusive 없음"),
+            ("RiderAudioFocus.request(", "AudioFocus 요청 없음"),
+            ("Locale.KOREAN", "한국어 보이스 설정 없음"),
+            ("TextToSpeech.QUEUE_FLUSH", "QUEUE_FLUSH 없음"),
+            ("public void startMonitor(", "startMonitor 없음"),
+            ("public void stopMonitor(", "stopMonitor 없음"),
+            ("public void getMonitorStatus(", "getMonitorStatus 없음"),
+            ("public void updateMonitorConfig(", "updateMonitorConfig 없음"),
+            ("public void requestIgnoreBatteryOptimizations(", "requestIgnoreBatteryOptimizations 없음"),
+            ("public void notifyRearFromWeb(", "notifyRearFromWeb 없음"),
+            ("public void markUrgentSeen(", "markUrgentSeen 없음"),
+            ("requestPermissionForAlias(\"microphone\"", "마이크 런타임 권한 요청 없음"),
+            ("requestPermissionForAlias(\"location\"", "위치 런타임 권한 요청 없음"),
+            ("requestPermissionForAlias(\"notifications\"", "알림 런타임 권한 요청 없음"),
+            ("@PermissionCallback", "@PermissionCallback 없음"),
+            ("EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", "작은 목소리 silence EXTRA 없음"),
+            ("EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", "complete silence EXTRA 없음"),
+            ("EXTRA_PARTIAL_RESULTS", "EXTRA_PARTIAL_RESULTS 없음"),
+            ("EXTRA_MAX_RESULTS", "EXTRA_MAX_RESULTS 없음"),
+            ("SpeechRecognizer.isRecognitionAvailable(", "SpeechRecognizer.isRecognitionAvailable 확인 없음"),
+            ("ContextCompat.startForegroundService(", "전경 서비스 시작 없음"),
+        ]:
+            check(needle in plugin_src, f"RiderNativePlugin.java: {msg}")
+        for needle, msg in [
+            ('CHANNEL_URGENT = "rider_urgent"', "rider_urgent 채널 상수 없음"),
+            ('CHANNEL_REAR = "rider_rear"', "rider_rear 채널 상수 없음"),
+            ('CHANNEL_MONITOR = "rider_monitor"', "rider_monitor 채널 상수 없음"),
+            ("NotificationManager.IMPORTANCE_HIGH", "IMPORTANCE_HIGH 없음"),
+            ("FOREGROUND_SERVICE_TYPE_LOCATION", "FOREGROUND_SERVICE_TYPE_LOCATION 없음"),
+            ("HttpURLConnection", "HttpURLConnection 폴링 없음"),
+            ("/rest/v1/community_posts?select=id,region,body,urgent,created_at&urgent=eq.true", "urgent_alerts 성격의 community_posts 조회 쿼리 없음"),
+            ("URGENT_POLL_INTERVAL_MS = 10000L", "10초 간격 폴링 상수 없음"),
+            ("URGENT_TTL_MS = 30L * 60L * 1000L", "30분 만료 기준 없음"),
+            ("KEY_SEEN_URGENT_IDS", "중복 방지 seen id 저장 없음"),
+            ('"라이더 보이스 감시 중"', "상시 알림 제목 없음"),
+            ('"중지"', "중지 액션 버튼 없음"),
+            ('"후면 카메라 단속 중입니다. 안전 운전하세요."', "후면 카메라 안내 멘트 없음"),
+            ('"양방향 카메라 단속 중입니다. 안전 운전하세요."', "양방향 카메라 안내 멘트 없음"),
+            ("LocationManager", "LocationManager 위치 감시 없음"),
+            ("LocationListener", "LocationListener 없음"),
+            ("appForeground", "isAppForeground 이중 울림 방지 없음"),
+            ("mergeAlertedFromJson(", "웹앱 쿨다운 동기화 없음"),
+            ("public static final String PREFS = \"rider_monitor_prefs\"", "prefs 이름 없음"),
+        ]:
+            check(needle in service_src, f"RiderMonitorService.java: {msg}")
+        for needle, msg in [
+            ("GEOMETRY_MAX_DIFF_DEG = 95.0", "기하 게이트 95° 없음"),
+            ("HEADING_MAX_DIFF_DEG = 45.0", "heading 허용각 45° 없음"),
+            ("TRAVEL_MAX_DIFF_DEG = 60.0", "40m 이동방위 veto 60° 없음"),
+            ("TRAVEL_MIN_M = 40.0", "40m 이동 방위 기준 없음"),
+            ("RESET_HOLD_DIST_M = 12.0", "리셋 후 12m 보류 없음"),
+            ("HEADING_MAX_ACCURACY_M = 25.0", "정확도 25m 기준 없음"),
+            ("COOLDOWN_MS = 180000L", "쿨다운 180초 없음"),
+            ("isAhead(", "rearCamIsAhead 포팅 없음"),
+            ("isBidirectional()", "양방향 카메라 처리 없음"),
+            ("haversineM(", "haversine 없음"),
+            ("computeBearing(", "방위각 계산 없음"),
+            ("trackHeading(", "heading 추적 없음"),
+            ("acceptFix(", "GPS 튐 필터 없음"),
+        ]:
+            check(needle in rear_src, f"RearCameraMonitor.java: {msg}")
+        check("AudioFocusRequest" in focus_src and "requestAudioFocus(" in focus_src, "RiderAudioFocus AudioFocusRequest 없음")
+        check("requestAudioFocus(" in focus_src, "RiderAudioFocus requestAudioFocus 없음")
+        # MainActivity: registerPlugin 은 super.onCreate 보다 먼저, foreground 플래그 토글
+        main_activity_src = (java_dir / "MainActivity.java").read_text(encoding="utf-8")
+        mi_register = main_activity_src.find("registerPlugin(RiderNativePlugin.class);")
+        mi_super = main_activity_src.find("super.onCreate(savedInstanceState);")
+        check(mi_register >= 0, "MainActivity 에 registerPlugin(RiderNativePlugin.class) 없음")
+        check(mi_register >= 0 and mi_super >= 0 and mi_register < mi_super, "registerPlugin 은 super.onCreate(savedInstanceState) 전에 호출해야 함")
+        check("RiderMonitorService.setAppForeground(true)" in main_activity_src and "RiderMonitorService.setAppForeground(false)" in main_activity_src, "MainActivity foreground 플래그 없음")
+        check((RES / "drawable" / "ic_stat_rider.xml").is_file(), "res/drawable/ic_stat_rider.xml 없음")
+        notes.append(f"native: RiderNativePlugin + RiderMonitorService + RearCameraMonitor + RiderAudioFocus · registerPlugin before super.onCreate")
+
+    # www/rear_cameras.json 은 APK assets(public/) 로 동봉된다 — cap sync 후 있으면 해시도 확인
+    check((ROOT / "www" / "rear_cameras.json").is_file(), "www/rear_cameras.json 없음")
+    synced_rear = ANDROID / "app" / "src" / "main" / "assets" / "public" / "rear_cameras.json"
+    if synced_rear.is_file():
+        check(sha256(synced_rear) == sha256(ROOT / "www" / "rear_cameras.json"), "assets/public/rear_cameras.json 이 www/rear_cameras.json 과 다름")
+        notes.append("assets/public/rear_cameras.json 동봉 확인")
+
     gradle_app = (ANDROID / "app" / "build.gradle").read_text(encoding="utf-8")
     check(f'namespace "{APP_ID}"' in gradle_app, "namespace 불일치")
     check(f'applicationId "{APP_ID}"' in gradle_app, "applicationId 불일치")
