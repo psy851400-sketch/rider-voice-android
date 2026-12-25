@@ -712,6 +712,7 @@ public class RiderNativePlugin extends Plugin {
         o.put("hasNotificationPermission", hasNotificationPermission());
         o.put("ignoringBatteryOptimizations", isIgnoringBatteryOptimizations());
         o.put("appForeground", RiderMonitorService.isAppForeground());
+        o.put("splashVisible", p.getBoolean(RiderMonitorService.KEY_SPLASH_VISIBLE, false));   // v2.25.0 PIN 잠금 화면 표시 여부
         o.put("lastUrgentCheckAt", p.getLong(RiderMonitorService.KEY_LAST_URGENT_CHECK_AT, 0L));
         o.put("lastUrgentAlertId", p.getString(RiderMonitorService.KEY_LAST_URGENT_ALERT_ID, ""));
         o.put("lastUrgentAlertAt", p.getLong(RiderMonitorService.KEY_LAST_URGENT_ALERT_AT, 0L));
@@ -760,6 +761,20 @@ public class RiderNativePlugin extends Plugin {
         r.put("ignoring", ignoring);
         r.put("requested", requested);
         call.resolve(r);
+    }
+
+    /* ═════════════════════════ v2.25.0 PIN 잠금 화면 상태 공유 ═════════════════════════ */
+
+    /** app.js setAppCovered(covered) 가 알려 주는 PIN 잠금 화면(#splash) 표시 여부 —
+     *  WebView 가 화면 앞(appForeground=true)이어도 잠금 화면이면 RiderMonitorService 가 긴급 헤드업 알림을 함께 띄운다. */
+    @PluginMethod
+    public void setSplashVisible(PluginCall call) {
+        boolean visible = Boolean.TRUE.equals(call.getBoolean("visible", false));
+        try {
+            prefs().edit().putBoolean(RiderMonitorService.KEY_SPLASH_VISIBLE, visible).apply();
+        } catch (Exception ignored) {
+        }
+        call.resolve(new JSObject().put("ok", true).put("visible", visible));
     }
 
     /* ═════════════════════════ ④ 이중 울림 방지 동기화 ═════════════════════════ */

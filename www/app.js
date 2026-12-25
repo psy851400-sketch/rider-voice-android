@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.24.0)
+ * 라이더 보이스 - app.js (v2.25.0)
+ * v2.25.0: 🚨 긴급 알림창 미표시 전수 수리 (2026-12-26 02:29 사장님 긴급 제보: "요새 긴급 알림 보내면 긴급 알림 창이 상대방 화면에 안 떠. 띵동 소리만 나.") — ① BUG1: onUrgentPushSpeechDone() 이 낭독 종료 직후 0ms 만에 closeUrgentNotifications() 로 OS 상단 알림창을 지워 버렸다 → 이제 낭독이 끝나도 OS 알림창은 닫지 않는다(사용자가 직접 확인·×·알림 탭을 누를 때까지 유지 · 10초/6초 자동 닫힘 타이머는 화면 안의 빨간 긴급 바만 내린다 · keepOsNotification) ② BUG2: #adBar(빨간 긴급 바)·#urgentPushBanner(🔊 듣기 배너)를 <div id="app"> 바깥(<body> 직계)으로 옮김 — PIN 잠금 화면(#splash) 동안 setAppCovered(true)의 #app inert·aria-hidden 에 막히지 않고 잠금 화면 위에서도 확인·×·본문 탭 가능 ③ BUG3: maybeAlertUrgentPost() 의 `if (splashVisible()) { pendingAfterSplash = true; return; }` 제거 — PIN 잠금 화면 위에서도 alertsOn() 이면 showUrgentAlert() → 빨간 긴급 바(.is-over-splash) 즉시 표시 · 띵동! + 음성 시도(자동재생 막히면 #urgentPushBanner 로 안내) · markUrgentRead 유지로 잠금 해제 후 중복 없음 · alertsOn()===false 는 알림함 기록만 ④ 긴급 바 표시 시간 10초 유지(URGENT_BAR_SHOW_MS = 10000 · PUSH_BAR_LINGER_MS = 10000 · 2026-12-26 02:38 사장님 "아니, 그대로 10초 해.") — 화면이 실제로 보일 때(document.hidden === false)부터 10초 꽉 채움 · 백그라운드·잠금 중에는 타이머가 와도 내리지 않고 화면이 보이면 resumeUrgentBarOnVisible() 이 그때부터 10초 다시 잡음 · 잠금 해제 시에도 10초 다시 잡음 ⑤ APK 연동: 잠금 화면 표시 여부를 RiderNative.setSplashVisible 로 네이티브 서비스(RiderMonitorService)에 전달 → WebView 가 PIN 잠금 화면이면 서비스가 긴급 헤드업 알림을 함께 띄운다 ⑥ 정적 캐시 v77 · SW_APP_VERSION = 'v2.25.0'
  * v2.24.0: 🗺️ 오늘 동선 「⛶ 크게 보기」 지도가 화면 가득 — ① 원인: setTrackFullscreen 이 is-track-full 을 시트 카드(#trackSheet > .sheet.track-sheet)가 아니라 바깥 백드롭 #trackSheet 에 붙여 CSS 가 하나도 적용되지 않았고, 캔버스 높이도 자기 비율 높이(wrap.clientHeight)를 읽어 제자리걸음이었다 → 카드에 클래스 · CSS 크게 보기 = fixed inset 0 · height 100dvh · flex 세로 · 지도(.track-canvas-wrap) flex:1 1 0 → 화면 높이의 73~82% 차지 · 제목·날짜·지도 버튼 한 줄(.track-top) · 가로 회전(max-height 480px)에선 제목·날짜 숨김 ② 재생·통계(#trackLower)는 크게 보기에서 #trackLowerToggle(▾ 재생·통계 펼치기 / ▴ 재생·통계 접기 · is-track-lower-open)로 접고 펼침 — 기본 접힘 ③ 캔버스 픽셀 = CSS 상자(clientWidth×clientHeight) × devicePixelRatio(상한 3) · 그리기·제스처·타일 계산은 논리 CSS px(W,H) + ctx.setTransform(dpr) → 흐릿함 수리 · resize/orientationchange 마다 sizeTrackCanvas + 다시 그리기(onTrackViewportResize) ④ 점 0개여도 크게 보기 지도 상자는 화면 가득 + “아직 기록된 동선이 없어요” 표시 ⑤ 일반 화면 여백 약간 축소(.track-sheet 좌우 12px · 지도 바/크게 보기 버튼 6px · 재생 박스 8px)  · ⑥ 🏍️ 심부름 수락 라이더 이름·전화(요청자 화면에만): 설정 🏍️ 내 이름·전화 카드(#riderInfoCard · setRiderName · setRiderPhone · saveRiderInfoBtn) · 수락 확인 상자 #errandRiderNameInput/#errandRiderPhoneInput 에 저장값 미리 채움 · 없을 때만 한 번 묻고 저장(riderNameClean/riderPhoneClean) · accept_errand_request(p_rider_name · p_rider_phone) · 요청자 본인 카드에만 “🏍️ 수락한 라이더: 이름 · 전화”(get_my_errand_contact · requester_token 일치) · 공개 목록 list_errand_requests · parseErrandRequests 는 rider_name/rider_phone 비노출 · ⑦ 🔐 관리자 화면(설정 맨 아래 · #adminSheet · 서버 RPC admin_list_errand_requests · 42501 · 읽기 전용 · 상태 필터 · 요청자/라이더 이름·전화·전화 걸기·시각 · 비밀번호는 메모리에만 · 닫으면 잠금) · ⑧ DB migration_v2240_errand_rider_name.sql· 정적 캐시 v76 · SW_APP_VERSION = 'v2.24.0'
  * v2.23.0: 📍 양방향 후면 카메라 도로 위 판정 — 양방향 카메라 7곳에 도로 축 방위각 axisDeg 신설(OSM 도로 접선 ±35m · bearingDeg 는 null 유지) · 양방향 후보도 카메라 축에서 횡거리 lateral = d×sin(bearingDiffDeg(라이더→카메라, axisDeg)) > REAR_LATERAL_MAX_M(25m) 이면 제외 · 진행 방향을 알면 도로 축 mod 180° 와의 최소 각도가 REAR_BIDIR_HEADING_MAX_DIFF_DEG(60°) 초과면(교차·측면 도로) 제외 · 앞·뒤 양쪽 허용 유지 · axisDeg 없는 양방향은 기존처럼 반경만(폴백) · gw-133 온의사거리 좌표를 2026-12-26 00:34:42~44 기둥 앞 정차 실측 37.8648951,127.7207306 으로 재교정(구 37.8647104,127.720556 에서 25.6m · 단속축 앞쪽 +25.5m · 횡 2.4m) · 단방향 로직 변경 없음 · 정적 캐시 v75
  * v2.22.0: 📍 행촌삼거리(gw-137) 후면 단속카메라 좌표 교정 — 2026-12-25 22:24:09 사장님 현장 폰 GPS 실측 37.8614256,127.7280139 로 바로잡음(표준데이터 J5202 원본 37.8619092,127.7266396 은 교차로 중심 24.2m · 실제 카메라보다 퇴계사거리 쪽으로 132.1m 치우쳐 있었음) · 정적 캐시 v74 · SW_APP_VERSION = 'v2.22.0'
@@ -304,13 +305,13 @@
   var URGENT_TTL_MS = 30 * 60 * 1000;        // 긴급 글 자동 만료: 30분
   var URGENT_COOLDOWN_MS = 10 * 1000;        // 긴급 글은 10초에 1번만 (같은 기기) — v2.18.1: 30초 → 10초 (v2.17.22: 2분 → 30초)
   var URGENT_DUPLICATE_WINDOW_MS = 30 * 1000;  // v2.18.1: 같은 region + 같은 body 는 30초 안에 두 번 올릴 수 없다 (알림 폭탄 방지 · 다른 곳·다른 문구는 10초 만에 바로)
-  var URGENT_BAR_SHOW_MS = 10000;            // v2.17.10: 하단 빨간 긴급 바가 머무는 시간 — 약 7초 → 약 10초 (글자가 10초 정도 보이게)
+  var URGENT_BAR_SHOW_MS = 10000;            // v2.25.0: 하단 빨간 긴급 바가 머무는 시간 — 10초 유지 (화면이 실제로 보일 때부터 10초 · 2026-12-26 02:38 사장님 "아니, 그대로 10초 해.")
   // v2.16.5 🔔 알림함 — 받은 긴급·공지 알림 모아보기 (최대 100건 · 최신순)
   var INBOX_MAX = 100;
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.24.0';
+  var APP_VERSION = 'v2.25.0';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -328,7 +329,7 @@
   var PUSH_TAG = 'rider-voice-urgent';
   var PUSH_TAG_PREFIX = 'urgent-';   // v2.16.3: 글마다 다른 긴급 알림 태그 'urgent-<postId>' (같은 글 푸시 2번 와도 OS 알림 1개로 합침)
   var PUSH_SPEECH_START_TIMEOUT_MS = 1200;   // 자동재생 정책으로 낭독이 시작 안 되면 큰 🔊 듣기 배너
-  var PUSH_BAR_LINGER_MS = 10000;            // v2.17.10: 낭독이 빨리 끝나도 빨간 긴급 바·글자를 10초 유지 (1.2초 → 10초)
+  var PUSH_BAR_LINGER_MS = 10000;            // v2.25.0: 낭독이 빨리 끝나도 빨간 긴급 바·글자를 10초 유지 (화면이 보일 때부터 10초 · OS 알림창은 사용자가 누를 때까지 남긴다)
   var URGENT_PUSH_DEDUPE_MS = 10000;         // v2.17.7: 같은 글(postId) 푸시가 10초 안에 두 번 와도 한 번만 읽는다
   // v2.19.0 🙋 동네 심부름 — 15초 폴링 · 2시간 만료 · Nominatim/OSRM 8초 타임아웃 · 본 id 기억 200개
   var ERRAND_POLL_MS = 15000;
@@ -4652,18 +4653,31 @@
       var hiddenNow = false;
       try { hiddenNow = !!document.hidden; } catch (e) {}
       if (hiddenNow && adBar.urgentPost) return;   // 아직 화면을 안 봤다 — 화면이 보일 때 다시 10초 타이머
-      dismissUrgentAlert();
+      // v2.25.0: 자동 닫힘은 화면 안의 빨간 긴급 바만 내린다 — OS 상단 알림창은 사용자가 직접 확인·×·알림 탭을 누를 때까지 지우지 않는다
+      dismissUrgentAlert({ auto: true, keepOsNotification: true });
     }, ms);
   }
 
   function resumeUrgentBarOnVisible() {
     if (!adBar.urgentPost || adBar.mode !== 'urgent' || !adBar.visible) return false;
+    // v2.25.0: 화면이 보일 때부터 10초를 꽉 채운다 — 화면이 안 보이던 동안 숨겨졌던 바도 다시 보이게 보장
+    var el = $('adBar');
+    if (el) {
+      if (el.hidden) el.hidden = false;
+      el.setAttribute('aria-hidden', 'false');
+      el.classList.add('is-urgent', 'is-show');
+      el.classList.toggle('is-over-splash', splashVisible());
+      document.body.classList.add('ad-bar-visible');
+      document.body.classList.add('urgent-bar-visible');
+    }
     if (push.dismissTimer) { try { clearTimeout(push.dismissTimer); } catch (e) {} push.dismissTimer = null; }
     scheduleUrgentBarAutoDismiss(URGENT_BAR_SHOW_MS);
     return true;
   }
 
-  function dismissUrgentAlert() {
+  // opts.keepOsNotification === true (v2.25.0): 화면 안의 빨간 긴급 바만 내리고 OS 상단 알림창(showNotification)은 남긴다.
+  //   자동 닫힘 타이머는 이 옵션으로 부르고, 사용자가 직접 확인·×를 누른 경우에만 OS 알림창을 닫는다.
+  function dismissUrgentAlert(opts) {
     var el = $('adBar');
     if (!el) return;
     if (adBar.urgentTimer) { try { clearTimeout(adBar.urgentTimer); } catch (e) {} adBar.urgentTimer = null; }
@@ -4685,8 +4699,11 @@
       adBar.exitTimer = null;
       if (!adBar.visible) { el.hidden = true; el.classList.remove('is-urgent', 'is-over-splash'); }
     }, AD_BAR_SLIDE_MS);
+    // v2.25.0: 잠금 화면 위에서 미리 뜨면서 앞서 생긴 광고 바 간격 타이머가 남아 있을 수 있다 — 긴급 바가 내려간 뒤부터 새 간격을 센다
+    if (adBar.showTimer) { try { clearTimeout(adBar.showTimer); } catch (e) {} adBar.showTimer = null; }
     scheduleAdBarGap();   // 원래의 광고 바 회전으로 돌아간다
-    closeUrgentNotifications();   // v2.15.0: 남아 있는 같은 태그 상단 알림도 확실히 닫는다
+    // v2.25.0: 자동 닫힘(opts.keepOsNotification)이면 OS 상단 알림창을 남긴다 — 사용자가 직접 확인·×·알림 탭을 누를 때만 닫는다
+    if (!(opts && opts.keepOsNotification)) closeUrgentNotifications();
     maybeAlertUrgentPost();
   }
 
@@ -4719,8 +4736,10 @@
   }
 
   // 새로 올라온(아직 안 읽은) 긴급 글을 찾아 큰 소리로 알린다.
+  // v2.25.0: PIN 잠금 화면(#splash) 위에서도 막지 않는다 — 예전 `if (splashVisible()) return;` 때문에
+  //          잠금 화면이 떠 있는 동안 새 긴급 글이 와도 빨간 긴급 바조차 띄우지 않았다.
+  //          showUrgentBar() 는 .is-over-splash 로 잠금 화면 위에 바로 뜨고, markUrgentRead 로 잠금 해제 후 중복 울림도 없다.
   function maybeAlertUrgentPost() {
-    if (splashVisible()) { urgent.pendingAfterSplash = true; return; }
     if (adBar.urgentPost) return;
     var vis = visibleCommunityPosts();
     var now = Date.now();
@@ -4749,7 +4768,26 @@
     if (!urgentSoundEnabled()) return;   // 끄면 빨간 긴급 바만 뜨고 소리·진동은 안 낸다
     try { if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {}
     markUrgentSpoken(id);   // v2.17.7: 이 글은 방금 읽음 — 같은 글 푸시가 곧바로 와도 두 번 읽지 않는다
-    announceUrgentAlertSpeech(post, startUrgentSpeech);
+    // v2.25.0: 잠금 화면 위에서도 띵동! → 음성 낭독을 그대로 시도한다. 자동재생이 막혀 1.2초 안에 말이 시작되지 않으면
+    //          큰 🔊 듣기 배너(#urgentPushBanner)로 안내해 한 번 누르면 읽어 준다 (잠금 화면 위에서만 · 평소 화면은 기존 그대로).
+    var overSplash = splashVisible();
+    push.bannerPost = post;
+    announceUrgentAlertSpeech(post, function (p) {
+      if (push.startTimer) { try { clearTimeout(push.startTimer); } catch (e) {} push.startTimer = null; }
+      var started = false;
+      var okSpeak = startUrgentSpeech(p, function () {
+        started = true;
+        if (push.startTimer) { try { clearTimeout(push.startTimer); } catch (e) {} push.startTimer = null; }
+      });
+      if (!okSpeak) { if (overSplash) showUrgentPushBanner(p); return; }
+      if (!overSplash) return;
+      push.startTimer = setTimeout(function () {
+        push.startTimer = null;
+        if (started) return;
+        if (urgent.speechPendingText) return;   // 다른 안내 뒤 순서를 기다리는 중
+        showUrgentPushBanner(p);
+      }, PUSH_SPEECH_START_TIMEOUT_MS);
+    });
   }
 
   // v2.17.3 🔔 긴급 알림도 '띵동!' 예고음 → 0.45초 뒤 최대 음량(1.0) 음성 순서로 통일.
@@ -4784,16 +4822,18 @@
 
   // 지금 읽는 음성 안내(TTS)가 있으면 끝난 뒤에 긴급을 읽는다.
   // 후면 단속카메라 알림 중이면 긴급이 우선: 카메라 안내를 끊고 긴급을 먼저 읽은 뒤 카메라 안내를 다시 읽는다.
-  function startUrgentSpeech(post) {
+  // v2.25.0: onStart(선택) — 실제로 말이 시작된 순간을 호출부에 알려 준다 (자동재생 차단 판정용).
+  function startUrgentSpeech(post, onStart) {
     var text = urgentAlertSpeech(post);
     if (!text || !ttsSupported) return false;
     urgent.speechPendingText = '';
+    var startCb = function () { if (typeof onStart === 'function') { try { onStart(); } catch (e0) {} } };
     if (rearAlertVisible() && lastRearAlertPhrase) {
       cancelRearAlertSpeech();   // v2.16.7: '띵동!' 뒤 대기 중이던 카메라 안내는 긴급이 끝난 뒤에 다시 읽는다
       urgent.rearReplayText = lastRearAlertPhrase;
       urgent.speaking = true;
       urgent.speakingSince = Date.now();
-      var okRear = speak(text, { force: true, urgent: true, onDone: urgentAfterSpeechDone });
+      var okRear = speak(text, { force: true, urgent: true, onStart: startCb, onDone: urgentAfterSpeechDone });
       if (!okRear) { urgent.speaking = false; urgent.speakingSince = 0; }   // v2.17.4: 실패 시 고착 방지
       return okRear;
     }
@@ -4804,14 +4844,13 @@
     }
     urgent.speaking = true;
     urgent.speakingSince = Date.now();
-    var ok = speak(text, { force: true, urgent: true, onDone: urgentAfterSpeechDone });
+    var ok = speak(text, { force: true, urgent: true, onStart: startCb, onDone: urgentAfterSpeechDone });
     if (!ok) { urgent.speaking = false; urgent.speakingSince = 0; }   // v2.17.4: speak() 실패 시 즉시 해제
     return ok;
   }
 
   function flushUrgentSpeechPending() {
     if (!urgent.speechPendingText) return;
-    if (splashVisible()) return;
     if (ttsIsSpeaking()) return;
     var text = urgent.speechPendingText;
     urgent.speechPendingText = '';
@@ -7125,15 +7164,18 @@
     urgent.speaking = false;
     urgent.speakingSince = 0;
     clearPushSpeechTimers();
-    closeUrgentNotifications();   // 혹시 남아 있는 같은 태그 알림도 확실히 닫는다
+    // v2.25.0: 여기서 closeUrgentNotifications() 를 바로 부르지 않는다! (2026-12-26 02:29 사장님 제보)
+    //   백그라운드·잠금 탭에서는 speechSynthesis 가 0ms 만에 onend(무음 종료/취소)로 끝나는 경우가 많아,
+    //   그 순간 OS 상단 알림창(showNotification)을 지워 버려 "띵동 소리만 나고 알림창이 안 뜨는" 현상이 됐다.
+    //   OS 알림창은 사용자가 직접 알림을 누르거나(notificationclick) 앱의 확인·× 를 누를 때만 닫힌다.
     push.dismissTimer = setTimeout(function () {
       push.dismissTimer = null;
       var hiddenNow = false;
       try { hiddenNow = !!document.hidden; } catch (e) {}
       // v2.17.10: 화면을 아직 안 봤으면(백그라운드) 바를 내리지 않고 기다린다 — 화면이 보이면 그때부터 10초 보여 준다
       if (hiddenNow && adBar.urgentPost) return;
-      dismissUrgentAlert();        // 낭독이 끝나도 빨간 긴급 바를 10초(PUSH_BAR_LINGER_MS) 더 보여 주고 사라짐
-      closeUrgentNotifications();
+      // v2.25.0: 화면 안의 빨간 긴급 바만 10초 뒤 내린다(keepOsNotification) — OS 상단 알림창은 그대로 남긴다
+      dismissUrgentAlert({ auto: true, keepOsNotification: true });
     }, PUSH_BAR_LINGER_MS);
   }
 
@@ -14066,6 +14108,9 @@
     // v2.13.0: 🚨 긴급 버튼은 시작 비밀번호 화면에서만 숨긴다 (다른 모든 화면에서 항상 보임)
     var fab = $('urgentQuickBtn');
     if (fab) fab.hidden = !!covered;
+    // v2.25.0: APK — 지금 PIN 잠금 화면(#splash)이 떠 있는지 네이티브 감시 서비스(RiderMonitorService)에 알려 준다.
+    //   잠금 화면이면 WebView 가 보여도 서비스가 긴급 헤드업 알림(OS 알림창)을 함께 띄운다.
+    try { if (riderNativePlugin()) riderNativeCall('setSplashVisible', { visible: !!covered }).catch(function () {}); } catch (e) {}
   }
 
   function hideSplash(instant) {
@@ -14087,6 +14132,8 @@
       // v2.17.31: 잠금 화면을 풀면 화면 위에 떠 있던 긴급 바는 원래 하단 자리로 돌아간다
       var ab = $('adBar');
       if (ab && ab.classList) ab.classList.remove('is-over-splash');
+      // v2.25.0: 잠금 화면이 내려간 순간부터 빨간 긴급 바 10초를 꽉 채운다 (잠금 화면 위에서 보낸 시간은 세지 않는다)
+      resumeUrgentBarOnVisible();
       updateUrgentFab();
       flushAdBarPending();
       scheduleAdBarGap();

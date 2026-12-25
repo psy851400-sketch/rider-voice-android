@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.24.0';", "www/app.js APP_VERSION 이 v2.24.0 이 아님"),
+        ("var APP_VERSION = 'v2.25.0';", "www/app.js APP_VERSION 이 v2.25.0 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.24.0';" in sw_js_www and "rider-voice-app-v76" in sw_js_www,
-          "www/sw.js 가 v76 / SW_APP_VERSION v2.24.0 이 아님")
+    check("var SW_APP_VERSION = 'v2.25.0';" in sw_js_www and "rider-voice-app-v77" in sw_js_www,
+          "www/sw.js 가 v77 / SW_APP_VERSION v2.25.0 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -427,7 +427,7 @@ def main() -> int:
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.24.0'" in _vg, "android/variables.gradle appVersionName 이 2.24.0 아님")
+    check("appVersionName = '2.25.0'" in _vg, "android/variables.gradle appVersionName 이 2.25.0 아님")
 
     # ── v2.23.0: 📍 양방향 카메라 도로 위 판정(axisDeg · 횡거리 25m · 진행방향 60°) + gw-133 기둥 실측 재교정 ──
     _gw133n = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
@@ -518,7 +518,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.24.0", "www/index.html 현재 버전 v2.24.0 아님"),
+        ("현재 버전: v2.25.0", "www/index.html 현재 버전 v2.25.0 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -578,6 +578,56 @@ def main() -> int:
         check(needle in css_www, msg)
     check("white-space: nowrap" in css_www and ".track-sheet.is-track-full #trackFullBtn { flex: 0 0 auto;" in css_www,
           "www/styles.css 크게 보기 한 줄(원래대로 버튼) 규칙 없음")
+
+    # ── v2.25.0: 🚨 긴급 알림창 미표시 전수 수리 ──
+    #   ① #adBar·#urgentPushBanner 가 <div id="app"> 바깥(<body> 직계) — PIN 잠금 화면(#app inert)에 막히지 않게
+    #   ② onUrgentPushSpeechDone 이 OS 상단 알림창을 0ms 삭제하지 않음 (keepOsNotification)
+    #   ③ maybeAlertUrgentPost 의 splashVisible 조기 반환 제거 — 잠금 화면 위에서도 빨간 긴급 바 표시
+    #   ④ Android RiderMonitorService: 새 채널 rider_urgent_v2 · VISIBILITY_PUBLIC · isInteractive/isKeyguardLocked · setSplashVisible
+    _nav_end = app_html_www.find("</nav>")
+    _app_close = app_html_www.find("</div>", _nav_end)
+    _adbar_pos = app_html_www.find('id="adBar"')
+    _pushbanner_pos = app_html_www.find('id="urgentPushBanner"')
+    check(_app_close > 0 and _adbar_pos > _app_close and _pushbanner_pos > _app_close,
+          "www/index.html #adBar·#urgentPushBanner 가 #app 바깥(body 직계)이 아님")
+    check("ad-bar" in app_html_www and 'id="adBar" class="ad-bar"' in app_html_www,
+          "www/index.html #adBar 마크업 변경됨")
+    for needle, msg in [
+        ("function dismissUrgentAlert(opts)", "www/app.js dismissUrgentAlert(opts) 없음"),
+        ("keepOsNotification", "www/app.js keepOsNotification 없음"),
+        ("dismissUrgentAlert({ auto: true, keepOsNotification: true })", "www/app.js 자동 닫힘 keepOsNotification 호출 없음"),
+        ("function resumeUrgentBarOnVisible()", "www/app.js resumeUrgentBarOnVisible 없음"),
+        ("setSplashVisible", "www/app.js setSplashVisible 알림 없음"),
+        ("function startUrgentSpeech(post, onStart)", "www/app.js startUrgentSpeech onStart 훅 없음"),
+    ]:
+        check(needle in app_js_www, msg)
+    _done_start = app_js_www.find("function onUrgentPushSpeechDone()")
+    _done_end = app_js_www.find("function showUrgentPushBanner(post)", _done_start)
+    _done_body = app_js_www[_done_start:_done_end] if _done_start >= 0 and _done_end > _done_start else ""
+    check(bool(_done_body) and "closeUrgentNotifications();" not in _done_body,
+          "www/app.js onUrgentPushSpeechDone 이 아직 OS 알림창을 닫는다")
+    check("if (splashVisible()) { urgent.pendingAfterSplash = true; return; }" not in app_js_www,
+          "www/app.js maybeAlertUrgentPost 이 잠금 화면에서 조기 반환함")
+    check("var URGENT_BAR_SHOW_MS = 10000;" in app_js_www and "var PUSH_BAR_LINGER_MS = 10000;" in app_js_www,
+          "www/app.js 긴급 바 10초 상수 아님")
+    check("p.postId || String(Date.now())" in sw_js_www, "www/sw.js push tag postId 빈 값 보강 없음")
+    _java = (ANDROID / "app" / "src" / "main" / "java" / "kr" / "ridervoice" / "app" / "RiderMonitorService.java").read_text(encoding="utf-8")
+    _plugin = (ANDROID / "app" / "src" / "main" / "java" / "kr" / "ridervoice" / "app" / "RiderNativePlugin.java").read_text(encoding="utf-8")
+    _manifest = (ANDROID / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+    for needle, msg in [
+        ('CHANNEL_URGENT_V2 = "rider_urgent_v2"', "RiderMonitorService 새 긴급 채널 rider_urgent_v2 없음"),
+        (".setVisibility(NotificationCompat.VISIBILITY_PUBLIC)", "postHighNotification VISIBILITY_PUBLIC 없음"),
+        (".setOnlyAlertOnce(false)", "postHighNotification setOnlyAlertOnce(false) 없음"),
+        (".setTicker(title + \" \" + text)", "postHighNotification setTicker 없음"),
+        (".setPriority(NotificationCompat.PRIORITY_MAX)", "postHighNotification PRIORITY_MAX 없음"),
+        ("pm.isInteractive()", "RiderMonitorService isInteractive 확인 없음"),
+        ("km.isKeyguardLocked()", "RiderMonitorService isKeyguardLocked 확인 없음"),
+        ("KEY_SPLASH_VISIBLE", "RiderMonitorService KEY_SPLASH_VISIBLE 없음"),
+        ("postHighNotification(NOTIF_ID_URGENT, CHANNEL_URGENT_V2,", "fireUrgentAlert 가 새 채널로 보내지 않음"),
+    ]:
+        check(needle in _java, msg)
+    check("public void setSplashVisible(PluginCall call)" in _plugin, "RiderNativePlugin.setSplashVisible 없음")
+    check("USE_FULL_SCREEN_INTENT" not in _manifest, "AndroidManifest 에 USE_FULL_SCREEN_INTENT 권한 추가됨(금지)")
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
     check(smap.get("app_name") == "라이더 보이스", "app_name")
@@ -667,7 +717,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22400")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22500")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:

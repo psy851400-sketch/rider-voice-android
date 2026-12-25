@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - cloud.js (v2.24.0)
+ * 라이더 보이스 - cloud.js (v2.25.0)
+ * v2.25.0: 🚨 긴급 알림창 미표시 수리 — 서버 통신 변경 없음(버전 표기만 v2.25.0 · sendUrgentPushRequest postId 그대로)
  * v2.24.0: 🗺️ 동선 지도 크게 보기 수정 · 🏍️ acceptErrandRequest 5번째 인자 riderName → p_rider_name · private row rider_name · 🔐 adminListErrandRequestsRequest / parseAdminErrandRows(admin_list_errand_requests · 읽기 전용)
  * v2.23.0: 📍 양방향 카메라 도로 위 판정 + gw-133 재교정 — 서버 통신 로직 변경 없음(버전 표기만 v2.23.0)
  * v2.22.0: 📍 행촌삼거리(gw-137) 카메라 좌표 교정 — 서버 통신 로직 변경 없음(버전 표기만 v2.22.0)

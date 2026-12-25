@@ -1,6 +1,7 @@
 package kr.ridervoice.app;
 
 import android.Manifest;
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -24,6 +25,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -102,6 +104,8 @@ public class RiderMonitorService extends Service {
     public static final String KEY_LAST_REAR_ALERT_ID = "last_rear_alert_id";
     public static final String KEY_LAST_REAR_ALERT_AT = "last_rear_alert_at";
     public static final String KEY_START_FAILED_REASON = "start_failed_reason";
+    // v2.25.0: WebView 가 지금 PIN 잠금 화면(#splash)을 보여 주고 있는지 — app.js setAppCovered → RiderNative.setSplashVisible 이 쓴다
+    public static final String KEY_SPLASH_VISIBLE = "splash_visible";
     // v2.20.0 🗺️ 오늘 동선 — 화면이 꺼져 있어도 GPS 를 가볍게 누적 저장(JSON 배열 [[lat,lng,t],...])
     public static final String KEY_TRACK_POINTS = "track_points_json";
     public static final String KEY_TRACK_DAY = "track_day";
@@ -112,6 +116,10 @@ public class RiderMonitorService extends Service {
 
     static final String CHANNEL_MONITOR = "rider_monitor";
     static final String CHANNEL_URGENT = "rider_urgent";
+    // v2.25.0: 긴급 알림 전용 새 채널 — 삼성 One UI 등에서 예전 채널(rider_urgent)이 '팝업 끔/조용함'으로 굳어
+    //   헤드업 팝업이 안 뜨던 경우를 피한다(채널 중요도·팝업 설정은 앱이 만든 뒤 바꿀 수 없어 새 ID 로 새로 만든다).
+    //   구 채널 rider_urgent 는 지우지 않고 그대로 둔다.
+    static final String CHANNEL_URGENT_V2 = "rider_urgent_v2";
     static final String CHANNEL_REAR = "rider_rear";
     static final String CHANNEL_ERRAND = "rider_errand";   // v2.19.0 🙋 동네 심부름 알림
     private static final int NOTIF_ID_MONITOR = 4101;
@@ -302,6 +310,18 @@ public class RiderMonitorService extends Service {
             if (sound != null) urgent.setSound(sound, notifAttrs);
             nm.createNotificationChannel(urgent);
 
+            // v2.25.0: 긴급 알림 새 채널 — IMPORTANCE_HIGH(헤드업 팝업) · 잠금 화면 공개 표시 · 진동 · 불빛 · 기본 알림음
+            NotificationChannel urgentV2 = new NotificationChannel(CHANNEL_URGENT_V2, "긴급 단속 알림", NotificationManager.IMPORTANCE_HIGH);
+            urgentV2.setDescription("같은 지역 라이더가 올린 긴급 단속 알림 (팝업·소리·진동·음성)");
+            urgentV2.enableVibration(true);
+            urgentV2.setVibrationPattern(new long[]{0, 300, 150, 300, 150, 300});
+            urgentV2.enableLights(true);
+            urgentV2.setLightColor(0xFFFF1744);
+            urgentV2.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            urgentV2.setShowBadge(true);
+            if (sound != null) urgentV2.setSound(sound, notifAttrs);
+            nm.createNotificationChannel(urgentV2);
+
             NotificationChannel errand = new NotificationChannel(CHANNEL_ERRAND, "동네 심부름 요청", NotificationManager.IMPORTANCE_HIGH);
             errand.setDescription("같은 지역 라이더가 도와줄 동네 심부름 요청 (소리·진동·음성 · 차량 필요는 먼저 안내)");
             errand.enableVibration(true);
@@ -380,13 +400,20 @@ public class RiderMonitorService extends Service {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
+            // v2.25.0: 잠금 화면·화면 꺼짐에서도 소리만 나고 팝업이 안 뜨던 문제 수리 —
+            //   VISIBILITY_PUBLIC + 잠금 화면 공개 + PRIORITY_MAX(하위 호환) + ticker + onlyAlertOnce(false)
             NotificationCompat.Builder b = new NotificationCompat.Builder(this, channel)
                     .setSmallIcon(R.drawable.ic_stat_rider)
                     .setContentTitle(title)
                     .setContentText(text)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(category)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setLockscreenVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
+                    .setOnlyAlertOnce(false)
+                    .setTicker(title + " " + text)
                     .setAutoCancel(true)
                     .setWhen(System.currentTimeMillis())
                     .setShowWhen(true)
@@ -394,6 +421,18 @@ public class RiderMonitorService extends Service {
             nm.notify(id, b.build());
         } catch (Exception ignored) {
         }
+    }
+
+    /** v2.25.0: 화면이 켜져 있고 잠금 화면도 아닌지 — appForeground 만 믿지 않고 실제로 사용자가 보고 있는지 확인 */
+    private boolean isScreenOnAndUnlocked() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null && !pm.isInteractive()) return false;
+            KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            if (km != null && km.isKeyguardLocked()) return false;
+        } catch (Exception ignored) {
+        }
+        return true;
     }
 
     private void vibrate(long[] pattern) {
@@ -728,7 +767,13 @@ public class RiderMonitorService extends Service {
             saveSeenUrgentIds(seen);
             return;
         }
-        if (appForeground) return;   // 앱이 보이면 WebView JS 가 알린다 (JS 가 markUrgentSeen 호출)
+        // v2.25.0: appForeground 만 믿지 않는다 — 화면이 꺼졌거나 OS 잠금 화면이면 appForeground 가 true 여도 건너뛰지 않는다.
+        //   · 앱이 화면 앞이고 · 화면 켜짐 · 잠금 아님 · WebView PIN 잠금 화면(#splash) 아님 → WebView JS 가 알린다
+        //   · PIN 잠금 화면이면 WebView 가 보여도 서비스가 긴급 헤드업 알림(OS 알림창)을 띄운다 (낭독은 WebView JS 몫)
+        boolean screenOnUnlocked = isScreenOnAndUnlocked();
+        boolean splashOn = prefs.getBoolean(KEY_SPLASH_VISIBLE, false);
+        if (appForeground && screenOnUnlocked && !splashOn) return;
+        boolean withTts = !(appForeground && screenOnUnlocked);
 
         // 밀린 글을 무더기로 울리지 않도록: 가장 최신 1건만 울리고 그보다 오래된 활성 글은 조용히 확인 처리
         for (JSONObject p : active) {
@@ -738,19 +783,20 @@ public class RiderMonitorService extends Service {
         addSeenId(seen, newest.optString("id", ""));
         saveSeenUrgentIds(seen);
 
-        fireUrgentAlert(newest);
+        fireUrgentAlert(newest, withTts);
     }
 
-    private void fireUrgentAlert(JSONObject post) {
+    private void fireUrgentAlert(JSONObject post, boolean withTts) {
         try {
             if (!prefs.getBoolean(KEY_ALERTS_ENABLED, true)) return;   // v2.19.1: 🔕 알림 끄기
             String id = post.optString("id", "");
             String region = post.optString("region", "");
             String body = post.optString("body", "");
             String text = (region.isEmpty() ? "" : region + " · ") + body;
-            postHighNotification(NOTIF_ID_URGENT, CHANNEL_URGENT, "🚨 긴급 단속 알림", text, NotificationCompat.CATEGORY_ALARM);
+            // v2.25.0: 새 채널 rider_urgent_v2 — 헤드업 팝업·잠금 화면 공개 표시 · 자동 삭제 없음(사용자가 누를 때까지 남는다)
+            postHighNotification(NOTIF_ID_URGENT, CHANNEL_URGENT_V2, "🚨 긴급 단속 알림", text, NotificationCompat.CATEGORY_ALARM);
             vibrate(new long[]{0, 300, 150, 300, 150, 300});
-            mainHandler.post(() -> speakNow("urgent-" + (++ttsSeq), urgentSpeechText(region, body), 1.0f, "urgent"));
+            if (withTts) mainHandler.post(() -> speakNow("urgent-" + (++ttsSeq), urgentSpeechText(region, body), 1.0f, "urgent"));
             prefs.edit()
                     .putString(KEY_LAST_URGENT_ALERT_ID, id)
                     .putLong(KEY_LAST_URGENT_ALERT_AT, System.currentTimeMillis())
