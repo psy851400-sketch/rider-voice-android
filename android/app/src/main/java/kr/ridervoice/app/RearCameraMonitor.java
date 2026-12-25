@@ -15,9 +15,12 @@ import java.util.Set;
 /**
  * v2.18.0 라이더 보이스 — 백그라운드 후면 단속카메라 판정 커널.
  *
- * 웹앱 extras.js (v2.17.29 검증 로직)를 그대로 포팅했다. 전경 서비스(RiderMonitorService)가
+ * 웹앱 extras.js (v2.21.0 검증 로직)를 그대로 포팅했다. 전경 서비스(RiderMonitorService)가
  * 화면이 꺼진 상태에서도 같은 안전 규칙으로 판단한다.
  *
+ *  · v2.21.0 합류(뒤에서 진입) 차단 게이트: alongAxisM() — 카메라 단속 방향 축에서 라이더가 카메라보다
+ *           지난 쪽(하류 · alongAxis ≥ MERGE_BLOCK_DIST_M = 0m)이면 카메라를 지나지 않고 단속 도로로
+ *           뒤에서 합류한 것으로 보고 알리지 않는다 (extras.js rearAlongAxisM · REAR_MERGE_BLOCK_DIST_M 과 동일).
  *  · FixA (v2.17.29): 15m 이내 우회 제거 — heading 과 무관한 기하 게이트(라이더→카메라 방위각 vs cam.bearingDeg ≤ 95°)를
  *                     거리와 무관하게 항상 적용. 라이더 heading 을 알면 진행 방향에서 95° 이내도 함께 검사.
  *  · FixB (v2.17.29): 40m 실제 이동 방위(travelDeg)가 카메라 bearingDeg 와 60° 초과로 다르면 단방향 카메라는 veto.
@@ -41,6 +44,7 @@ final class RearCameraMonitor {
     static final double GEOMETRY_MIN_DIST_M = 15.0;    // REAR_GEOMETRY_MIN_DIST_M (참고용)
     static final double GEOMETRY_MAX_DIFF_DEG = 60.0;  // REAR_GEOMETRY_MAX_DIFF_DEG (v2.19.1: 95 → 60°)
     static final double LATERAL_MAX_M = 25.0;          // REAR_LATERAL_MAX_M (v2.19.1: 측방 거리 d×sin(geomDiff) ≤ 25m — 웹 extras.js 와 동일)
+    static final double MERGE_BLOCK_DIST_M = 0.0;      // REAR_MERGE_BLOCK_DIST_M (v2.21.0: 합류 차단 — 단속축에서 카메라보다 이만큼 이상 지난 쪽이면 차단)
     static final double HEADING_MAX_ACCURACY_M = 25.0; // REAR_HEADING_MAX_ACCURACY_M
     static final double STATIONARY_SPEED_MPS = 0.5;    // REAR_STATIONARY_SPEED_MPS
     static final long STATIONARY_RESET_MS = 10000L;    // REAR_STATIONARY_RESET_MS
@@ -348,7 +352,24 @@ final class RearCameraMonitor {
         return diff != null && diff <= HEADING_MAX_DIFF_DEG;
     }
 
-    /** FixA: 기하 게이트(≤60°) + v2.19.1 측방 거리(≤25m) 항상 적용 + 진행 방향 기준 앞쪽(≤95°) 검사. */
+    /**
+     * v2.21.0: 카메라 단속 방향 축에서 라이더가 카메라보다 얼마나 지난 쪽에 있는지(미터).
+     * + = 카메라 단속 방향으로 이미 지난 곳(하류) · - = 카메라에 다가가는 쪽(상류). 잘못된 값이면 null.
+     * extras.js rearAlongAxisM 과 같은 계산.
+     */
+    static Double alongAxisM(double lat, double lng, Cam cam) {
+        if (cam == null) return null;
+        Double cb = normalizeHeading(cam.bearingDeg);
+        if (cb == null) return null;
+        Double back = computeBearing(cam.lat, cam.lng, lat, lng);   // 카메라 → 라이더 방위
+        double d = haversineM(cam.lat, cam.lng, lat, lng);
+        if (back == null || Double.isNaN(d) || Double.isInfinite(d)) return null;
+        Double diff = bearingDiff(back, cb);
+        if (diff == null) return null;
+        return d * Math.cos(Math.toRadians(diff));
+    }
+
+    /** FixA: 기하 게이트(≤60°) + v2.19.1 측방 거리(≤25m) 항상 적용 + v2.21.0 합류(뒤에서 진입) 차단 + 진행 방향 기준 앞쪽(≤95°) 검사. */
     private static boolean isAhead(double lat, double lng, Cam cam, Double headingDeg, double distanceM) {
         if (cam == null) return true;
         if (cam.isBidirectional()) return true;
@@ -363,6 +384,10 @@ final class RearCameraMonitor {
         // v2.19.1: 측방 거리(단속 도로 축에서 옆으로 벗어난 거리) — 25m 초과면 옆 골목·평행 골목 오탐으로 보고 차단
         double lateral = distanceM * Math.sin(Math.toRadians(geomDiff));
         if (lateral > LATERAL_MAX_M) return false;
+        // v2.21.0: 합류(뒤에서 진입) 차단 게이트 — 단속 방향 축에서 라이더가 카메라를 이미 지난 쪽(alongAxis ≥ 0)이면
+        //          교차로 옆길에서 단속 도로로 뒤에서 합류해 카메라를 지나지 않은 경우이므로 알리지 않는다
+        Double alongAxis = alongAxisM(lat, lng, cam);
+        if (alongAxis != null && alongAxis >= MERGE_BLOCK_DIST_M) return false;
         Double rider = normalizeHeading(headingDeg);
         if (rider == null) return true;
         Double diff = bearingDiff(toCam, rider);

@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.20.0';", "www/app.js APP_VERSION 이 v2.20.0 이 아님"),
+        ("var APP_VERSION = 'v2.21.0';", "www/app.js APP_VERSION 이 v2.21.0 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.20.0';" in sw_js_www and "rider-voice-app-v72" in sw_js_www,
-          "www/sw.js 가 v72 / SW_APP_VERSION v2.20.0 이 아님")
+    check("var SW_APP_VERSION = 'v2.21.0';" in sw_js_www and "rider-voice-app-v73" in sw_js_www,
+          "www/sw.js 가 v73 / SW_APP_VERSION v2.21.0 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -406,6 +406,29 @@ def main() -> int:
     ]:
         check(needle in service_src or needle in plugin_src, msg)
 
+    # ── v2.21.0: 🔧 온의사거리(gw-133) 우회전 합류 오알림 수리 (좌표 교정 + 합류 차단 게이트) ──
+    for needle, msg in [
+        ("var REAR_MERGE_BLOCK_DIST_M = 0;", "www/extras.js REAR_MERGE_BLOCK_DIST_M = 0 없음"),
+        ("function rearAlongAxisM(lat, lng, cam)", "www/extras.js rearAlongAxisM 없음"),
+        ("if (alongAxis !== null && alongAxis >= REAR_MERGE_BLOCK_DIST_M) return false;", "www/extras.js 합류 차단 게이트 없음"),
+    ]:
+        check(needle in extras_js_www, msg)
+    for needle, msg in [
+        ("static final double MERGE_BLOCK_DIST_M = 0.0;", "RearCameraMonitor 합류 차단 상수 없음"),
+        ("static Double alongAxisM(double lat, double lng, Cam cam)", "RearCameraMonitor alongAxisM 없음"),
+        ("if (alongAxis != null && alongAxis >= MERGE_BLOCK_DIST_M) return false;", "RearCameraMonitor 합류 차단 게이트 없음"),
+    ]:
+        check(needle in rear_mon_src, msg)
+    _rear_cams_www = json.loads((ROOT / "www" / "rear_cameras.json").read_text(encoding="utf-8"))
+    _gw133 = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
+    check(abs(float(_gw133.get("lat", 0)) - 37.8647104) < 1e-7 and abs(float(_gw133.get("lng", 0)) - 127.720556) < 1e-7
+          and abs(float(_gw133.get("bearingDeg", 0)) - 31.4) <= 0.05,
+          "www/rear_cameras.json gw-133 좌표(37.8647104,127.720556 · bearingDeg 31.4) 아님")
+    check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
+          "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
+    _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
+    check("appVersionName = '2.21.0'" in _vg, "android/variables.gradle appVersionName 이 2.21.0 아님")
+
     # ── v2.20.0: 🚀 구글 플레이 정식 준비 + 🗺️ 오늘 동선 업그레이드 ──
     privacy_path = ROOT / "www" / "privacy.html"
     check(privacy_path.is_file(), "www/privacy.html 없음 (v2.20.0 개인정보처리방침·이용약관)")
@@ -423,11 +446,19 @@ def main() -> int:
             ("행정안전부", "privacy.html 행안부 고지 없음"),
             ("24시간", "privacy.html 심부름 24시간 자동 파기 없음"),
             ("데이터 삭제</strong>", "privacy.html 기기 데이터 삭제 방법 없음"),
-            ("[운영자/사업자 이름 입력 필요]", "privacy.html 운영자 자리표시자 없음"),
-            ("[운영자/사업자 이메일 입력 필요]", "privacy.html 이메일 자리표시자 없음"),
-            ("[운영자/사업자 전화번호 입력 필요]", "privacy.html 전화 자리표시자 없음"),
+            ("운영자 / 사업자: 박명구", "privacy.html 운영자 정보 없음"),
+            ('<a href="mailto:psy851400@gmail.com">psy851400@gmail.com</a>', "privacy.html 운영자 이메일 없음"),
+            ("전화: 비공개 (이메일로 접수", "privacy.html 전화 비공개 안내 없음"),
+            ("개인정보 보호책임자: 박명구", "privacy.html 개인정보 보호책임자 없음"),
         ]:
             check(needle in pv, f"privacy.html: {msg}")
+        for bad, msg in [
+            ("입력 필요", "privacy.html 에 운영자 자리표시자('입력 필요')가 남아 있음"),
+            ('class="fill"', "privacy.html 에 자리표시자 class=\"fill\" 이 남아 있음"),
+            ("010-8957", "privacy.html 에 개인 휴대폰 번호가 들어감"),
+            ("8957-5431", "privacy.html 에 개인 휴대폰 번호가 들어감"),
+        ]:
+            check(bad not in pv, msg)
     extras_www = (ROOT / "www" / "extras.js").read_text(encoding="utf-8")
     for needle, msg in [
         ("var TRACK_TILE_MAX_ZOOM = 19;", "www/extras.js TRACK_TILE_MAX_ZOOM 19 아님"),
@@ -450,7 +481,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.20.0", "www/index.html 현재 버전 v2.20.0 아님"),
+        ("현재 버전: v2.21.0", "www/index.html 현재 버전 v2.21.0 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -563,7 +594,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22000")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22100")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:

@@ -1,5 +1,6 @@
 /*!
- * 라이더 음성주소 - extras.js (v2.20.0)
+ * 라이더 음성주소 - extras.js (v2.21.0)
+ *  - v2.21.0 🔧 온의사거리(gw-133) 우회전 합류 오알림 수리 — ① rearAlongAxisM() 신설: 카메라 단속 방향 축에서 라이더가 카메라보다 지난 쪽(하류)인지 미터로 계산 (+ = 하류 · - = 접근) ② rearCamIsAhead() 에 합류(뒤에서 진입) 차단 게이트 REAR_MERGE_BLOCK_DIST_M = 0 — alongAxis ≥ 0 이면 카메라를 지나지 않고 단속 도로로 뒤에서 합류한 것으로 보고 차단 (교차로 옆길에서 꺾어 들어와 카메라가 등 뒤인 경우 · 정방향 접근은 그대로 알림) ③ 공용 상수·게이트는 android RearCameraMonitor.java 와 동일 ④ 카메라 데이터 좌표는 gw-133 만 강원경찰청 원문 지번(온의동 169-10) 기준으로 바로잡음(rear_cameras.json meta.notes v2.21.0 참고 · bearingDeg 31.4 유지)
  *  - v2.20.0 🗺️ 오늘 동선 — TRACK_TILE_MAX_ZOOM 17 → 19 · trackTileFallbackRect(하위 줌 타일 확대 폴백) · mergeTrackPoints(웹+APK 백그라운드 동선 병합·중복 제거·시간순 정렬) · formatTrackClock(HH:MM) · trackPlaybackInfo(현재 시각·누적 거리·진행 지점) · TRACK_PLAY_SPEEDS [1,2,5] · TRACK_BG_MIN_MOVE_M 15 / TRACK_BG_INTERVAL_MS 30000 / TRACK_BG_MAX_POINTS_PER_DAY 1500
  *  - v2.19.1 🔇 후면 단속카메라 측방 오탐 차단 — ① 기하 게이트 REAR_GEOMETRY_MAX_DIFF_DEG 95° → 60° ② 측방 거리(단속 도로 축에서 옆으로 벗어난 거리) REAR_LATERAL_MAX_M = 25m — lateral = d×sin(geomDiff) 이 25m 초과면 안 울림 (실측 오탐: 네네치킨 퇴계점→gw-137 d=142.9m·geomDiff=74.4°·lateral=137.6m → 0회 · 13:15 좌표 d=190.6m·geomDiff=50.5°·lateral=147.0m → 0회 · 본선 13:11 좌표 d=79.0m·geomDiff=18.2°·lateral=24.7m → 알림 · 시뮬레이션: L=10 47곳 중 8곳 누락(σ8 150/940) · L=20 2곳 누락(σ5 19/940) · L=25 누락 0(σ0)·σ5/σ8 1/940 · 30/35/40 불필요) ③ 웹 extras.js 와 android RearCameraMonitor.java 같은 상수·같은 로직 ④ 기존 v2.17.29 FixA/B/C(역방향 차단)·1방향 점검 47곳 정방향 알림 유지 · 정적 캐시 v70
  *  - v2.18.0 🚀 2단계 네이티브 앱 — 계산 로직 변경 없음(버전 표기만 v2.18.0 · 후면 카메라 규칙은 android RearCameraMonitor.java 에도 이식)
@@ -1405,6 +1406,7 @@
   var REAR_GEOMETRY_MIN_DIST_M = 15;       // v2.17.27: 이보다 멀고(> 15m) 반경 이내일 때 단방향 카메라 기하 게이트를 반드시 적용
   var REAR_GEOMETRY_MAX_DIFF_DEG = 60;     // v2.19.1: 95 → 60° — bearingDiffDeg(라이더→카메라 방위각, 카메라 bearingDeg) ≤ 60° 를 필수 조건으로 (커브 정방향 실측 최대 40.1° ≤ 60° · 옆 골목 직각 ~90° 차단)
   var REAR_LATERAL_MAX_M = 25;             // v2.19.1: 측방 거리 상한 — lateral = d×sin(geomDiff). 단속 도로 축에서 옆으로 25m 넘게 벗어나면 안 울림 (사장님 확정 20~25m 중 시뮬레이션으로 25m 채택: 47곳 정방향 누락 0 · σ5/σ8 1/940 · 네네치킨 137.6m·13:15 147.0m 옆 골목 차단 · 본선 13:11 24.7m 통과 · 옆 골목 30/50/80/100m 모두 차단)
+  var REAR_MERGE_BLOCK_DIST_M = 0;         // v2.21.0: 합류(뒤에서 진입) 차단 게이트 — 카메라 단속 방향 축에서 라이더가 카메라보다 이만큼(0m) 이상 지난 쪽(alongAxis ≥ 이 값)이면 카메라를 지나지 않고 단속 도로로 뒤에서 합류한 것으로 보고 알리지 않는다 (온의사거리 우회전: 카메라 남서 65m 지점 · 교차로에서 우회전한 라이더는 카메라보다 65m 하류 → 차단)
   var REAR_HEADING_MAX_ACCURACY_M = 25;    // v2.17.27: 정확도(coords.accuracy)가 이보다 나쁜 좌표는 anchor/heading 갱신에서 제외
   var REAR_STATIONARY_SPEED_MPS = 0.5;     // v2.17.27: 이 속도 미만이면 정지로 봄
   var REAR_STATIONARY_RESET_MS = 10000;    // v2.17.27: 정지(또는 이동 미미)가 10초 이상 이어지면 기억된 방향을 null 로 리셋
@@ -1652,6 +1654,23 @@
   }
 
   /**
+   * v2.21.0: 카메라 단속 방향 축에서 라이더가 카메라보다 얼마나 지난 쪽에 있는지(미터).
+   *   + = 카메라 단속 방향으로 이미 지난 곳(하류) · - = 카메라에 다가가는 쪽(상류). 잘못된 값이면 null.
+   *   교차로 옆길에서 단속 도로로 뒤에서 합류해 카메라를 지나지 않은 경우(alongAxis ≥ 0)를 각도 게이트와 별개로 명시적으로 막는다.
+   */
+  function rearAlongAxisM(lat, lng, cam) {
+    if (!cam || typeof cam !== 'object') return null;
+    var cb = normalizeHeadingDeg(cam.bearingDeg);
+    if (cb === null) return null;
+    var back = computeBearing(cam.lat, cam.lng, lat, lng);   // 카메라 → 라이더 방위
+    var d = haversineM(cam.lat, cam.lng, lat, lng);
+    if (back === null || !isFinite(d)) return null;
+    var diff = bearingDiffDeg(back, cb);
+    if (diff === null) return null;
+    return d * Math.cos(diff * Math.PI / 180);
+  }
+
+  /**
    * v2.16.6 / v2.17.27 / v2.17.29: 단방향 카메라가 진행 방향 '앞쪽'에 있는지.
    *  - 양방향 카메라는 검사하지 않는다 → true
    *  - 방위각 미확인 단방향은 보수적으로 false (알리지 않음)
@@ -1676,6 +1695,10 @@
     // v2.19.1: 측방 거리(단속 도로 축에서 옆으로 벗어난 거리) — 25m 초과면 옆 골목·평행 골목 오탐으로 보고 차단
     var lateral = d * Math.sin(geomDiff * Math.PI / 180);
     if (lateral > REAR_LATERAL_MAX_M) return false;
+    // v2.21.0: 합류(뒤에서 진입) 차단 게이트 — 단속 방향 축에서 라이더가 카메라를 이미 지난 쪽(alongAxis ≥ 0)이면
+    //          교차로 옆길에서 단속 도로로 뒤에서 합류해 카메라를 지나지 않은 경우이므로 알리지 않는다
+    var alongAxis = rearAlongAxisM(lat, lng, cam);
+    if (alongAxis !== null && alongAxis >= REAR_MERGE_BLOCK_DIST_M) return false;
     // 라이더 진행 방향을 알면 그 방향 기준 앞쪽 검사도 함께
     var rider = normalizeHeadingDeg(headingDeg);
     if (rider === null) return true;
@@ -2866,6 +2889,7 @@
     REAR_GEOMETRY_MIN_DIST_M: REAR_GEOMETRY_MIN_DIST_M,
     REAR_GEOMETRY_MAX_DIFF_DEG: REAR_GEOMETRY_MAX_DIFF_DEG,
     REAR_LATERAL_MAX_M: REAR_LATERAL_MAX_M,
+    REAR_MERGE_BLOCK_DIST_M: REAR_MERGE_BLOCK_DIST_M,
     REAR_HEADING_MAX_ACCURACY_M: REAR_HEADING_MAX_ACCURACY_M,
     REAR_STATIONARY_SPEED_MPS: REAR_STATIONARY_SPEED_MPS,
     REAR_STATIONARY_RESET_MS: REAR_STATIONARY_RESET_MS,
@@ -2886,6 +2910,7 @@
     resolveRiderHeading: resolveRiderHeading,
     trackRiderHeading: trackRiderHeading,
     rearCameraMatchesHeading: rearCameraMatchesHeading,
+    rearAlongAxisM: rearAlongAxisM,
     rearCamIsAhead: rearCamIsAhead,
     formatDistance: formatDistance,
     roundSpeakMeters: roundSpeakMeters,
