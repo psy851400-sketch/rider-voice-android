@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.21.0)
+ * 라이더 보이스 - app.js (v2.22.0)
+ * v2.22.0: 📍 행촌삼거리(gw-137) 후면 단속카메라 좌표 교정 — 2026-12-25 22:24:09 사장님 현장 폰 GPS 실측 37.8614256,127.7280139 로 바로잡음(표준데이터 J5202 원본 37.8619092,127.7266396 은 교차로 중심 24.2m · 실제 카메라보다 퇴계사거리 쪽으로 132.1m 치우쳐 있었음) · 정적 캐시 v74 · SW_APP_VERSION = 'v2.22.0'
  * v2.21.0: 🔧 온의사거리(gw-133) 우회전 합류 오알림 수리 — ① 후면 카메라 데이터 gw-133 좌표를 강원경찰청 원문 지번(온의동 169-10 · 교차로 남서 64.9m) 기준으로 바로잡음(표준데이터 J4168 좌표는 북동쪽 우묵길 부근 115m 오차) ② extras.js 합류(뒤에서 진입) 차단 게이트(REAR_MERGE_BLOCK_DIST_M = 0 · rearAlongAxisM ≥ 0 이면 차단) — 교차로 옆길에서 우회전해 합류한 라이더는 카메라 하류(남서 65m 뒤)라 알림 0 · 정방향(터미널→KBS) 알림은 그대로 ③ Android RearCameraMonitor.java 같은 게이트·같은 상수 ④ 정적 캐시 v73 · SW_APP_VERSION = 'v2.21.0'
  * v2.20.0: 🚀 구글 플레이 정식 준비 + 🗺️ 오늘 동선 대대적 업그레이드 — ① 지도 최대 줌 19(타일 실패 시 하위 줌 타일 확대 폴백) · 두 손가락 핀치 확대/축소 · 한 손가락 드래그 패닝(trackPan) · 더블 탭 확대 · PC 휠/드래그 · ⛶ 크게 보기(전체 화면 토글 · #trackFullBtn) · 줌 버튼은 현재 중심 유지 ② ▶ 재생: 점 0~1개 안내(#trackPlayHint '2개 이상 기록되면 재생할 수 있어요 — 배달 출발하시면 자동으로 쌓여요') · 배속 1x·2x·5x(#trackSpeedSeg) · 스크럽 막대(#trackScrub) · 현재 시각(HH:MM)·누적 거리·진행 지점 N/전체(#trackPlayInfo) · 경로 진행 방향 화살표 · 출발/현재/재생 위치 핀 ③ APK 백그라운드 동선 연동: drainTrackPoints() → 오늘 날짜에 병합·중복 제거·시간순 정렬(X.mergeTrackPoints) · 실행/포그라운드 복귀/동선 시트 열기 시 호출 · 감시 켜짐이면 "화면이 꺼져 있어도 오늘 동선이 자동으로 기록돼요"(#trackBgNote) ④ APK 에서는 최신 버전 업데이트 버튼을 '📲 새 버전 확인 · 다운로드'로 바꾸고 공식 다운로드 링크를 연다(웹/PWA 새로고침 업데이트는 그대로) ⑤ 설정 📜 개인정보처리방침 · 이용약관 버튼(#privacyBtn → privacy.html) · 동네 심부름 요청 올리기에 개인정보 수집·이용 및 수락 라이더 제공 동의 체크박스(#errandConsent, 미체크 시 제출 차단 + 안내 토스트) · 데이터 삭제 안내 ⑥ tesseract.js 원격 OCR — 버전 5.1.1 고정 + SRI(sha384) + crossOrigin(무료 APK 용량 보호를 위해 번들하지 않음)
  * v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 — ① TOP_NOTIFY_MS 4000 → 10000 (새 동네 정보·동네 심부름 상단 배너 모두 10초 유지 · URGENT_BAR_SHOW_MS = 10000 · REAR_ALERT_SHOW_MS = 12000 그대로 · × 닫기 버튼·탭하면 닫힘 유지) ② maybeAlertNewErrands 가 하단 토스트 대신 showTopNotification(payload, { kind: 'errand', errandCar, speechText: errandAlertSpeech(top), osTag: 'rider-voice-errand' }) 호출 — 배지 🚗 차량 심부름(car) / 🙋 동네 심부름 · 본문 '출발 → 도착 · 수고비 ○원' · 10초 표시 · TTS 는 speechText 로 정확히 1회(rearAlertSpeechSpeaking() 양보 · notifyTts 존중) · 배너 탭 시 kind === 'errand' 면 #errandSheet('🙋 심부름 보기' 탭) 열기, 아니면 정보방 탭 · alertsOn() === false 면 배너·음성·OS 알림 모두 차단 ③ 정적 캐시 v71 · SW_APP_VERSION = 'v2.19.2'
@@ -307,7 +308,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.21.0';
+  var APP_VERSION = 'v2.22.0';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';

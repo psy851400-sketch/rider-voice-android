@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.21.0)
+ * 라이더 보이스 - styles.css (v2.22.0)
+ * v2.22.0: 📍 행촌삼거리(gw-137) 카메라 좌표 교정 — 스타일 변경 없음(버전 표기만 v2.22.0)
  * v2.21.0: 🔧 온의사거리(gw-133) 우회전 합류 오알림 수리 — 스타일 변경 없음(버전 표기만 v2.21.0)
  * v2.20.0: 🚀 구글 플레이 정식 준비 + 🗺️ 오늘 동선 업그레이드 — ① .track-canvas touch-action none · grab 커서 · ⛶ 크게 보기(.is-track-full 전체 화면) · 재생 박스(.track-play-info · .track-scrub · .track-speed-seg · .track-play-hint) · #trackBgNote ② 동네 심부름 개인정보 동의 체크박스(.errand-consent-box/.errand-consent-label/.errand-consent-check/.errand-consent-view keep-all) ③ 큰 글씨 360px 잘림 위험 정리: .urgent-bar-place/.urgent-bar-body/.urgent-bar-who 두 줄 허용(keep-all · overflow-wrap anywhere) · .auto-map-bar .btn 줄바꿈 허용
  * v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 작은 줄바꿈 정리 — ① .top-notify.is-errand / .is-errand-car 강조색(파랑/주황 배지) · .top-notify.is-errand .top-notify-body 는 두 줄까지 줄바꿈 허용(keep-all) ② .errand-vehicle-hint · .errand-label · .errand-private-hint · .errand-post-note · .errand-fee-status 에 word-break: keep-all; overflow-wrap: break-word; (단어 중간 끊김 제거) ③ 이동수단 칩 3개(.errand-vehicle-seg)를 3열 grid(0.8fr 1fr 1.55fr)로 정리해 🚗 차량 (큰 짐·많음) 이 두 줄로 깔끔하게 정렬(큰 글씨 textZoom에서도 3줄 찌그러짐 0) · 정적 캐시 v71 · SW_APP_VERSION = 'v2.19.2'

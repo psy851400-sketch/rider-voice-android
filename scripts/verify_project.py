@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.21.0';", "www/app.js APP_VERSION 이 v2.21.0 이 아님"),
+        ("var APP_VERSION = 'v2.22.0';", "www/app.js APP_VERSION 이 v2.22.0 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.21.0';" in sw_js_www and "rider-voice-app-v73" in sw_js_www,
-          "www/sw.js 가 v73 / SW_APP_VERSION v2.21.0 이 아님")
+    check("var SW_APP_VERSION = 'v2.22.0';" in sw_js_www and "rider-voice-app-v74" in sw_js_www,
+          "www/sw.js 가 v74 / SW_APP_VERSION v2.22.0 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -427,7 +427,15 @@ def main() -> int:
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.21.0'" in _vg, "android/variables.gradle appVersionName 이 2.21.0 아님")
+    check("appVersionName = '2.22.0'" in _vg, "android/variables.gradle appVersionName 이 2.22.0 아님")
+
+    # ── v2.22.0: 📍 행촌삼거리(gw-137) 후면 단속카메라 좌표 교정 (사장님 현장 실측 37.8614256,127.7280139) ──
+    _gw137 = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-137"), {})
+    check(abs(float(_gw137.get("lat", 0)) - 37.8614256) < 1e-7 and abs(float(_gw137.get("lng", 0)) - 127.7280139) < 1e-7
+          and abs(float(_gw137.get("bearingDeg", 0)) - 305.3) <= 0.05 and _gw137.get("ref") == "J5202",
+          "www/rear_cameras.json gw-137 좌표(37.8614256,127.7280139 · bearingDeg 305.3) 아님")
+    check(any("v2.22.0" in n and "37.8614256" in n and "132.1m" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
+          "www/rear_cameras.json meta.notes 에 v2.22.0 gw-137 좌표 교정 근거 없음")
 
     # ── v2.20.0: 🚀 구글 플레이 정식 준비 + 🗺️ 오늘 동선 업그레이드 ──
     privacy_path = ROOT / "www" / "privacy.html"
@@ -481,7 +489,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.21.0", "www/index.html 현재 버전 v2.21.0 아님"),
+        ("현재 버전: v2.22.0", "www/index.html 현재 버전 v2.22.0 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -594,7 +602,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22100")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22200")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:
