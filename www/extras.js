@@ -1,5 +1,6 @@
 /*!
- * 라이더 음성주소 - extras.js (v2.22.0)
+ * 라이더 음성주소 - extras.js (v2.23.0)
+ *  - v2.23.0 📍 양방향 후면 카메라 도로 위 판정 — ① 양방향 카메라 7곳에 도로 축 방위각 axisDeg 신설(OSM 도로 접선 ±35m · bearingDeg 는 null 유지): gw-147 공지로 26.8° · gw-148 영서로 73.4° · gw-436 서동로 139.8° · gw-623 강원남부로 14.0° · gw-1117 박수근로 170.2° · gw-1042 창동로 31.0° · gw-853 경강로 77.9° ② rearCamBidirOnRoad(lat, lng, cam, headingDeg, travelDeg) 신설 — 양방향 후보도 카메라 축에서 횡거리 lateral = d×sin(bearingDiffDeg(라이더→카메라, axisDeg)) 가 REAR_LATERAL_MAX_M(25m) 를 넘으면 제외 · 앞·뒤 양쪽 허용 유지 · 진행 방향을 알면(headingDeg 또는 travelDeg) 도로 축 mod 180° 와의 최소 각도가 REAR_BIDIR_HEADING_MAX_DIFF_DEG(60°) 를 넘을 때(교차·측면 도로) 제외 · axisDeg 없는 양방향(사용자 직접 추가 등)은 기존처럼 반경만으로 울림(안전 폴백) ③ 단방향 로직(기하 게이트·합류 차단 게이트·travel veto)은 변경 없음 ④ 웹 extras.js 와 android RearCameraMonitor.java 같은 상수·같은 로직
  *  - v2.22.0 📍 행촌삼거리(gw-137) 카메라 좌표 교정 — 계산 로직 변경 없음(데이터 rear_cameras.json gw-137 좌표만 사장님 현장 실측 37.8614256,127.7280139 로 교정 · 버전 표기만 v2.22.0)
  *  - v2.21.0 🔧 온의사거리(gw-133) 우회전 합류 오알림 수리 — ① rearAlongAxisM() 신설: 카메라 단속 방향 축에서 라이더가 카메라보다 지난 쪽(하류)인지 미터로 계산 (+ = 하류 · - = 접근) ② rearCamIsAhead() 에 합류(뒤에서 진입) 차단 게이트 REAR_MERGE_BLOCK_DIST_M = 0 — alongAxis ≥ 0 이면 카메라를 지나지 않고 단속 도로로 뒤에서 합류한 것으로 보고 차단 (교차로 옆길에서 꺾어 들어와 카메라가 등 뒤인 경우 · 정방향 접근은 그대로 알림) ③ 공용 상수·게이트는 android RearCameraMonitor.java 와 동일 ④ 카메라 데이터 좌표는 gw-133 만 강원경찰청 원문 지번(온의동 169-10) 기준으로 바로잡음(rear_cameras.json meta.notes v2.21.0 참고 · bearingDeg 31.4 유지)
  *  - v2.20.0 🗺️ 오늘 동선 — TRACK_TILE_MAX_ZOOM 17 → 19 · trackTileFallbackRect(하위 줌 타일 확대 폴백) · mergeTrackPoints(웹+APK 백그라운드 동선 병합·중복 제거·시간순 정렬) · formatTrackClock(HH:MM) · trackPlaybackInfo(현재 시각·누적 거리·진행 지점) · TRACK_PLAY_SPEEDS [1,2,5] · TRACK_BG_MIN_MOVE_M 15 / TRACK_BG_INTERVAL_MS 30000 / TRACK_BG_MAX_POINTS_PER_DAY 1500
@@ -1407,6 +1408,7 @@
   var REAR_GEOMETRY_MIN_DIST_M = 15;       // v2.17.27: 이보다 멀고(> 15m) 반경 이내일 때 단방향 카메라 기하 게이트를 반드시 적용
   var REAR_GEOMETRY_MAX_DIFF_DEG = 60;     // v2.19.1: 95 → 60° — bearingDiffDeg(라이더→카메라 방위각, 카메라 bearingDeg) ≤ 60° 를 필수 조건으로 (커브 정방향 실측 최대 40.1° ≤ 60° · 옆 골목 직각 ~90° 차단)
   var REAR_LATERAL_MAX_M = 25;             // v2.19.1: 측방 거리 상한 — lateral = d×sin(geomDiff). 단속 도로 축에서 옆으로 25m 넘게 벗어나면 안 울림 (사장님 확정 20~25m 중 시뮬레이션으로 25m 채택: 47곳 정방향 누락 0 · σ5/σ8 1/940 · 네네치킨 137.6m·13:15 147.0m 옆 골목 차단 · 본선 13:11 24.7m 통과 · 옆 골목 30/50/80/100m 모두 차단)
+  var REAR_BIDIR_HEADING_MAX_DIFF_DEG = 60; // v2.23.0: 양방향 카메라 도로 축(axisDeg mod 180°)과 라이더 진행 방향(headingDeg·travelDeg)의 최소 각도가 이보다 크면(교차·측면 도로) 후보 제외 — 양쪽 방향 모두 이 각도 안이면 허용 · 진행 방향을 모르면(null) 횡거리만으로 판단 · 단방향 기하 게이트 60° 와 같은 수준
   var REAR_MERGE_BLOCK_DIST_M = 0;         // v2.21.0: 합류(뒤에서 진입) 차단 게이트 — 카메라 단속 방향 축에서 라이더가 카메라보다 이만큼(0m) 이상 지난 쪽(alongAxis ≥ 이 값)이면 카메라를 지나지 않고 단속 도로로 뒤에서 합류한 것으로 보고 알리지 않는다 (온의사거리 우회전: 카메라 남서 65m 지점 · 교차로에서 우회전한 라이더는 카메라보다 65m 하류 → 차단)
   var REAR_HEADING_MAX_ACCURACY_M = 25;    // v2.17.27: 정확도(coords.accuracy)가 이보다 나쁜 좌표는 anchor/heading 갱신에서 제외
   var REAR_STATIONARY_SPEED_MPS = 0.5;     // v2.17.27: 이 속도 미만이면 정지로 봄
@@ -1708,6 +1710,40 @@
     return diff <= REAR_AHEAD_MAX_DIFF_DEG;
   }
 
+  /**
+   * v2.23.0: 양방향 카메라가 단속하는 도로 축(axisDeg) 위에 라이더가 있는지.
+   *  - axisDeg 가 없는 양방향 카메라(사용자 직접 추가 등)는 기존처럼 반경만으로 판정 → true (안전 폴백)
+   *  - 횡거리 lateral = d × sin(bearingDiffDeg(라이더→카메라, axisDeg)) — 단방향 v2.19.1 과 같은 공식·같은 상한 REAR_LATERAL_MAX_M(25m)
+   *    를 넘으면 옆 도로·평행 도로로 보고 false
+   *  - 앞·뒤 양쪽 모두 허용(양방향 본연) — 단방향의 alongAxis·합류 차단은 적용하지 않는다
+   *  - 진행 방향을 알면(headingDeg 또는 travelDeg) 도로 축 mod 180° 와의 최소 각도가 REAR_BIDIR_HEADING_MAX_DIFF_DEG(60°) 이하여야 한다
+   *    — 교차·측면 도로(직각)에서 축이 지나가는 자리를 지날 때 울리는 것을 막는다. 방향을 모르면(정지·저속) 횡거리만으로 판단.
+   */
+  function rearCamBidirOnRoad(lat, lng, cam, headingDeg, travelDeg) {
+    if (!cam || typeof cam !== 'object' || cam.kind !== '양방향') return true;
+    var ax = normalizeHeadingDeg(cam.axisDeg);
+    if (ax === null) return true;   // axisDeg 없는 양방향 → 기존처럼 반경만
+    var d = haversineM(lat, lng, cam.lat, cam.lng);
+    if (!isFinite(d)) return true;
+    var toCam = computeBearing(lat, lng, cam.lat, cam.lng);
+    if (toCam === null) return true;
+    var geomDiff = bearingDiffDeg(toCam, ax);
+    if (geomDiff === null) return true;
+    var lateral = d * Math.sin(geomDiff * Math.PI / 180);
+    if (lateral > REAR_LATERAL_MAX_M) return false;
+    var rider = normalizeHeadingDeg(headingDeg);
+    if (rider !== null) {
+      var hAlign = Math.min(bearingDiffDeg(rider, ax), bearingDiffDeg(rider, ax + 180));
+      if (hAlign > REAR_BIDIR_HEADING_MAX_DIFF_DEG) return false;
+    }
+    var travel = normalizeHeadingDeg(travelDeg);
+    if (travel !== null) {
+      var tAlign = Math.min(bearingDiffDeg(travel, ax), bearingDiffDeg(travel, ax + 180));
+      if (tAlign > REAR_BIDIR_HEADING_MAX_DIFF_DEG) return false;
+    }
+    return true;
+  }
+
   /** '180m' / '1.2km' */
   function formatDistance(m) {
     var v = Number(m);
@@ -1751,6 +1787,11 @@
     else if (cam.bearingDeg !== null && cam.bearingDeg !== undefined) {
       var bd = normalizeHeadingDeg(cam.bearingDeg);
       if (bd !== null) out.bearingDeg = bd;
+    }
+    // v2.23.0: 양방향 카메라가 단속하는 도로 축 방위각(도로가 뻗은 방향 · 양쪽 동일 · bearingDeg 는 null 유지). 없으면 반경만으로 울리는 기존 폴백
+    if (kind === '양방향' && cam.axisDeg !== null && cam.axisDeg !== undefined && cam.axisDeg !== '') {
+      var axd = normalizeHeadingDeg(cam.axisDeg);
+      if (axd !== null) out.axisDeg = axd;
     }
     if (cam.addr) out.addr = cleanLine(cam.addr, 120);
     if (cam.sigungu) out.sigungu = cleanLine(cam.sigungu, 20);
@@ -1797,6 +1838,11 @@
       if (!validLatLng(coordNum(c.lat), coordNum(c.lng))) errors.push('cameras[' + i + '] 좌표 오류');
       if (c.kind === '양방향') {
         if (c.bearingDeg !== null) errors.push('cameras[' + i + '] 양방향은 bearingDeg null 이어야 함');
+        // v2.23.0: axisDeg(도로 축 방위각)는 선택 — 있으면 0~360° 숫자여야 한다
+        if (c.axisDeg !== null && c.axisDeg !== undefined && c.axisDeg !== '') {
+          var adeg = coordNum(c.axisDeg);
+          if (!isFiniteNum(adeg) || adeg < 0 || adeg > 360) errors.push('cameras[' + i + '] axisDeg 오류: ' + c.axisDeg);
+        }
       } else if (c.bearingDeg !== null && c.bearingDeg !== undefined) {
         var bdeg = coordNum(c.bearingDeg);
         if (!isFiniteNum(bdeg) || bdeg < 0 || bdeg > 360) errors.push('cameras[' + i + '] bearingDeg 오류: ' + c.bearingDeg);
@@ -1837,6 +1883,8 @@
       if (!validLatLng(clat, clng)) continue;
       var d = haversineM(lat, lng, clat, clng);
       if (d === Infinity) continue;
+      // v2.23.0: 양방향 카메라도 단속 도로 축 위(횡거리 ≤ 25m · 진행 방향이 축 mod 180° 안)일 때만 후보로 남긴다. 단방향은 아래 기존 rearCamIsAhead 그대로
+      if (hasRadius && d <= r && c.kind === '양방향' && !rearCamBidirOnRoad(lat, lng, c, headingDeg, travelDeg)) continue;
       if (hasRadius && d <= r && !rearCamIsAhead(lat, lng, c, headingDeg, d)) continue;
       if (!best || d < best.distance) best = { cam: c, distance: d };
     }
@@ -2890,6 +2938,7 @@
     REAR_GEOMETRY_MIN_DIST_M: REAR_GEOMETRY_MIN_DIST_M,
     REAR_GEOMETRY_MAX_DIFF_DEG: REAR_GEOMETRY_MAX_DIFF_DEG,
     REAR_LATERAL_MAX_M: REAR_LATERAL_MAX_M,
+    REAR_BIDIR_HEADING_MAX_DIFF_DEG: REAR_BIDIR_HEADING_MAX_DIFF_DEG,
     REAR_MERGE_BLOCK_DIST_M: REAR_MERGE_BLOCK_DIST_M,
     REAR_HEADING_MAX_ACCURACY_M: REAR_HEADING_MAX_ACCURACY_M,
     REAR_STATIONARY_SPEED_MPS: REAR_STATIONARY_SPEED_MPS,
@@ -2913,6 +2962,7 @@
     rearCameraMatchesHeading: rearCameraMatchesHeading,
     rearAlongAxisM: rearAlongAxisM,
     rearCamIsAhead: rearCamIsAhead,
+    rearCamBidirOnRoad: rearCamBidirOnRoad,
     formatDistance: formatDistance,
     roundSpeakMeters: roundSpeakMeters,
     rearAlertPhrase: rearAlertPhrase,

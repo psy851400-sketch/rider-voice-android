@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.22.0';", "www/app.js APP_VERSION 이 v2.22.0 이 아님"),
+        ("var APP_VERSION = 'v2.23.0';", "www/app.js APP_VERSION 이 v2.23.0 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.22.0';" in sw_js_www and "rider-voice-app-v74" in sw_js_www,
-          "www/sw.js 가 v74 / SW_APP_VERSION v2.22.0 이 아님")
+    check("var SW_APP_VERSION = 'v2.23.0';" in sw_js_www and "rider-voice-app-v75" in sw_js_www,
+          "www/sw.js 가 v75 / SW_APP_VERSION v2.23.0 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -421,13 +421,42 @@ def main() -> int:
         check(needle in rear_mon_src, msg)
     _rear_cams_www = json.loads((ROOT / "www" / "rear_cameras.json").read_text(encoding="utf-8"))
     _gw133 = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
-    check(abs(float(_gw133.get("lat", 0)) - 37.8647104) < 1e-7 and abs(float(_gw133.get("lng", 0)) - 127.720556) < 1e-7
+    check(abs(float(_gw133.get("lat", 0)) - 37.8648951) < 1e-7 and abs(float(_gw133.get("lng", 0)) - 127.7207306) < 1e-7
           and abs(float(_gw133.get("bearingDeg", 0)) - 31.4) <= 0.05,
-          "www/rear_cameras.json gw-133 좌표(37.8647104,127.720556 · bearingDeg 31.4) 아님")
+          "www/rear_cameras.json gw-133 좌표(v2.23.0 기둥 실측 37.8648951,127.7207306 · bearingDeg 31.4) 아님")
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.22.0'" in _vg, "android/variables.gradle appVersionName 이 2.22.0 아님")
+    check("appVersionName = '2.23.0'" in _vg, "android/variables.gradle appVersionName 이 2.23.0 아님")
+
+    # ── v2.23.0: 📍 양방향 카메라 도로 위 판정(axisDeg · 횡거리 25m · 진행방향 60°) + gw-133 기둥 실측 재교정 ──
+    _gw133n = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
+    check(abs(float(_gw133n.get("lat", 0)) - 37.8648951) < 1e-7 and abs(float(_gw133n.get("lng", 0)) - 127.7207306) < 1e-7
+          and _gw133n.get("ref") == "J4168" and _gw133n.get("refAddress") == "강원특별자치도 춘천시 퇴계동 1194-1"
+          and any("v2.23.0" in n and "37.8648951" in n and "25.6m" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
+          "www/rear_cameras.json gw-133 v2.23.0 기둥 실측 좌표(37.8648951,127.7207306) / 근거 주석 아님")
+    _bidir = {c.get("id"): c for c in _rear_cams_www.get("cameras", []) if c.get("kind") == "양방향"}
+    _bidir_axis = {"gw-147": 26.8, "gw-148": 73.4, "gw-436": 139.8, "gw-623": 14.0, "gw-1117": 170.2, "gw-1042": 31.0, "gw-853": 77.9}
+    check(len(_bidir) == 7 and all(_bidir.get(cid, {}).get("bearingDeg", "missing") is None
+                                  and abs(float(_bidir.get(cid, {}).get("axisDeg", -1)) - v) <= 0.05 for cid, v in _bidir_axis.items()),
+          "www/rear_cameras.json 양방향 7곳 axisDeg/bearingDeg(null) 아님: %s" % {cid: (_bidir.get(cid, {}).get("axisDeg"), _bidir.get(cid, {}).get("bearingDeg")) for cid in _bidir_axis})
+    check(any("v2.23.0" in n and "axisDeg" in n and "26.8" in n and "73.4" in n and "77.9" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
+          "www/rear_cameras.json meta.notes 에 v2.23.0 axisDeg 측정 근거 없음")
+    for needle, msg in [
+        ("var REAR_BIDIR_HEADING_MAX_DIFF_DEG = 60;", "www/extras.js REAR_BIDIR_HEADING_MAX_DIFF_DEG = 60 없음"),
+        ("function rearCamBidirOnRoad(lat, lng, cam, headingDeg, travelDeg)", "www/extras.js rearCamBidirOnRoad 없음"),
+        ("if (hasRadius && d <= r && c.kind === '양방향' && !rearCamBidirOnRoad(lat, lng, c, headingDeg, travelDeg)) continue;", "www/extras.js 양방향 후보 게이트 호출 없음"),
+        ("if (axd !== null) out.axisDeg = axd;", "www/extras.js normalizeRearCamera axisDeg 보존 없음"),
+    ]:
+        check(needle in extras_js_www, msg)
+    for needle, msg in [
+        ("static final double BIDIR_HEADING_MAX_DIFF_DEG = 60.0;", "RearCameraMonitor 양방향 진행방향 60° 상수 없음"),
+        ("static boolean bidirOnRoad(double lat, double lng, Cam cam, Double headingDeg, Double travelDeg)", "RearCameraMonitor bidirOnRoad 없음"),
+        ("if (!bidirOnRoad(lat, lng, c, headingDeg, travel)) continue;", "RearCameraMonitor 양방향 후보 게이트 호출 없음"),
+        ("final Double axisDeg;", "RearCameraMonitor Cam.axisDeg 필드 없음"),
+        ("ax = normalizeHeading(a);", "RearCameraMonitor axisDeg 읽기 없음"),
+    ]:
+        check(needle in rear_mon_src, msg)
 
     # ── v2.22.0: 📍 행촌삼거리(gw-137) 후면 단속카메라 좌표 교정 (사장님 현장 실측 37.8614256,127.7280139) ──
     _gw137 = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-137"), {})
@@ -489,7 +518,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.22.0", "www/index.html 현재 버전 v2.22.0 아님"),
+        ("현재 버전: v2.23.0", "www/index.html 현재 버전 v2.23.0 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -602,7 +631,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22200")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22300")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:

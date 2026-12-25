@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.22.0)
+ * 라이더 보이스 - styles.css (v2.23.0)
+ * v2.23.0: 📍 양방향 카메라 도로 위 판정 + gw-133 재교정 — 스타일 변경 없음(버전 표기만 v2.23.0)
  * v2.22.0: 📍 행촌삼거리(gw-137) 카메라 좌표 교정 — 스타일 변경 없음(버전 표기만 v2.22.0)
  * v2.21.0: 🔧 온의사거리(gw-133) 우회전 합류 오알림 수리 — 스타일 변경 없음(버전 표기만 v2.21.0)
  * v2.20.0: 🚀 구글 플레이 정식 준비 + 🗺️ 오늘 동선 업그레이드 — ① .track-canvas touch-action none · grab 커서 · ⛶ 크게 보기(.is-track-full 전체 화면) · 재생 박스(.track-play-info · .track-scrub · .track-speed-seg · .track-play-hint) · #trackBgNote ② 동네 심부름 개인정보 동의 체크박스(.errand-consent-box/.errand-consent-label/.errand-consent-check/.errand-consent-view keep-all) ③ 큰 글씨 360px 잘림 위험 정리: .urgent-bar-place/.urgent-bar-body/.urgent-bar-who 두 줄 허용(keep-all · overflow-wrap anywhere) · .auto-map-bar .btn 줄바꿈 허용

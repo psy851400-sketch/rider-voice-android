@@ -18,6 +18,11 @@ import java.util.Set;
  * 웹앱 extras.js (v2.21.0 검증 로직)를 그대로 포팅했다. 전경 서비스(RiderMonitorService)가
  * 화면이 꺼진 상태에서도 같은 안전 규칙으로 판단한다.
  *
+ *  · v2.23.0 양방향 카메라 도로 위 판정: 양방향 카메라 7곳의 도로 축 방위각 axisDeg(OSM 접선 · bearingDeg 는 null 유지)를 읽고,
+ *           bidirOnRoad() — 횡거리 lateral = d × sin(bearingDiffDeg(라이더→카메라, axisDeg)) > LATERAL_MAX_M(25m) 이면 제외 ·
+ *           앞·뒤 양쪽 허용 유지(alongAxis·합류 차단은 양방향에 적용 안 함) · 진행 방향을 알면(headingDeg 또는 travelDeg)
+ *           도로 축 mod 180° 와의 최소 각도가 BIDIR_HEADING_MAX_DIFF_DEG(60°) 초과면(교차·측면 도로) 제외 ·
+ *           axisDeg 없는 양방향(사용자 직접 추가 등)은 기존처럼 반경만으로 울림(폴백). 단방향 로직은 변경 없음 (extras.js rearCamBidirOnRoad 와 동일).
  *  · v2.21.0 합류(뒤에서 진입) 차단 게이트: alongAxisM() — 카메라 단속 방향 축에서 라이더가 카메라보다
  *           지난 쪽(하류 · alongAxis ≥ MERGE_BLOCK_DIST_M = 0m)이면 카메라를 지나지 않고 단속 도로로
  *           뒤에서 합류한 것으로 보고 알리지 않는다 (extras.js rearAlongAxisM · REAR_MERGE_BLOCK_DIST_M 과 동일).
@@ -44,6 +49,7 @@ final class RearCameraMonitor {
     static final double GEOMETRY_MIN_DIST_M = 15.0;    // REAR_GEOMETRY_MIN_DIST_M (참고용)
     static final double GEOMETRY_MAX_DIFF_DEG = 60.0;  // REAR_GEOMETRY_MAX_DIFF_DEG (v2.19.1: 95 → 60°)
     static final double LATERAL_MAX_M = 25.0;          // REAR_LATERAL_MAX_M (v2.19.1: 측방 거리 d×sin(geomDiff) ≤ 25m — 웹 extras.js 와 동일)
+    static final double BIDIR_HEADING_MAX_DIFF_DEG = 60.0; // REAR_BIDIR_HEADING_MAX_DIFF_DEG (v2.23.0: 양방향 도로 축 mod 180° 와 진행 방향 최소 각도 상한 — 같으면 웹 extras.js 와 동일)
     static final double MERGE_BLOCK_DIST_M = 0.0;      // REAR_MERGE_BLOCK_DIST_M (v2.21.0: 합류 차단 — 단속축에서 카메라보다 이만큼 이상 지난 쪽이면 차단)
     static final double HEADING_MAX_ACCURACY_M = 25.0; // REAR_HEADING_MAX_ACCURACY_M
     static final double STATIONARY_SPEED_MPS = 0.5;    // REAR_STATIONARY_SPEED_MPS
@@ -75,14 +81,20 @@ final class RearCameraMonitor {
         final double lat;
         final double lng;
         final Double bearingDeg;   // null = 양방향 또는 방위각 미확인
+        final Double axisDeg;      // v2.23.0: 양방향 카메라가 단속하는 도로 축 방위각 (없으면 null → 반경만 폴백)
 
         Cam(String id, String kind, String name, double lat, double lng, Double bearingDeg) {
+            this(id, kind, name, lat, lng, bearingDeg, null);
+        }
+
+        Cam(String id, String kind, String name, double lat, double lng, Double bearingDeg, Double axisDeg) {
             this.id = id == null ? "" : id;
             this.kind = kind == null ? "후면" : kind;
             this.name = name == null ? "" : name;
             this.lat = lat;
             this.lng = lng;
             this.bearingDeg = bearingDeg;
+            this.axisDeg = axisDeg;
         }
 
         boolean isBidirectional() {
@@ -193,7 +205,13 @@ final class RearCameraMonitor {
                     if (!Double.isNaN(b) && !Double.isInfinite(b)) bd = normalizeHeading(b);
                 }
                 String kind = o.optString("kind", "후면");
-                cameras.add(new Cam(o.optString("id", ""), kind, o.optString("name", ""), lat, lng, bd));
+                // v2.23.0: 양방향 카메라의 도로 축 방위각 axisDeg (bearingDeg 는 null 유지) — 없으면 null → 반경만 폴백
+                Double ax = null;
+                if (KIND_BIDIRECTIONAL.equals(kind) && !o.isNull("axisDeg")) {
+                    double a = o.optDouble("axisDeg", Double.NaN);
+                    if (!Double.isNaN(a) && !Double.isInfinite(a)) ax = normalizeHeading(a);
+                }
+                cameras.add(new Cam(o.optString("id", ""), kind, o.optString("name", ""), lat, lng, bd, ax));
             }
         } catch (Exception ignored) {
         }
@@ -205,8 +223,12 @@ final class RearCameraMonitor {
         final String id, kind, name;
         final double lat, lng;
         final Double bearingDeg;
+        final Double axisDeg;   // v2.23.0: 양방향 도로 축 방위각
         CameraDto(String id, String kind, String name, double lat, double lng, Double bearingDeg) {
-            this.id = id; this.kind = kind; this.name = name; this.lat = lat; this.lng = lng; this.bearingDeg = bearingDeg;
+            this(id, kind, name, lat, lng, bearingDeg, null);
+        }
+        CameraDto(String id, String kind, String name, double lat, double lng, Double bearingDeg, Double axisDeg) {
+            this.id = id; this.kind = kind; this.name = name; this.lat = lat; this.lng = lng; this.bearingDeg = bearingDeg; this.axisDeg = axisDeg;
         }
     }
 
@@ -216,7 +238,7 @@ final class RearCameraMonitor {
         if (list == null) return;
         for (CameraDto c : list) {
             if (c == null || !validLatLng(c.lat, c.lng)) continue;
-            cameras.add(new Cam(c.id, c.kind, c.name, c.lat, c.lng, c.bearingDeg));
+            cameras.add(new Cam(c.id, c.kind, c.name, c.lat, c.lng, c.bearingDeg, c.axisDeg));
         }
     }
 
@@ -395,6 +417,42 @@ final class RearCameraMonitor {
         return diff <= AHEAD_MAX_DIFF_DEG;
     }
 
+    /**
+     * v2.23.0: 양방향 카메라가 단속하는 도로 축(axisDeg) 위에 라이더가 있는지 — extras.js rearCamBidirOnRoad 와 같은 계산.
+     *  - axisDeg 없음 → true (기존처럼 반경만 · 안전 폴백)
+     *  - 횡거리 lateral = d × sin(bearingDiffDeg(라이더→카메라, axisDeg)) > LATERAL_MAX_M(25m) → false
+     *  - 앞·뒤 양쪽 허용 (alongAxis·합류 차단은 적용하지 않음)
+     *  - 진행 방향(headingDeg·travelDeg)을 알면 도로 축 mod 180° 와의 최소 각도 ≤ BIDIR_HEADING_MAX_DIFF_DEG(60°) 여야 함 — 모르면(null) 횡거리만
+     */
+    static boolean bidirOnRoad(double lat, double lng, Cam cam, Double headingDeg, Double travelDeg) {
+        if (cam == null || !cam.isBidirectional()) return true;
+        Double ax = normalizeHeading(cam.axisDeg);
+        if (ax == null) return true;
+        double d = haversineM(lat, lng, cam.lat, cam.lng);
+        if (Double.isNaN(d) || Double.isInfinite(d)) return true;
+        Double toCam = computeBearing(lat, lng, cam.lat, cam.lng);
+        if (toCam == null) return true;
+        Double geomDiff = bearingDiff(toCam, ax);
+        if (geomDiff == null) return true;
+        double lateral = d * Math.sin(Math.toRadians(geomDiff));
+        if (lateral > LATERAL_MAX_M) return false;
+        Double rider = normalizeHeading(headingDeg);
+        if (rider != null) {
+            Double d1 = bearingDiff(rider, ax);
+            Double d2 = bearingDiff(rider, ax + 180.0);
+            double hAlign = Math.min(d1 == null ? 180.0 : d1, d2 == null ? 180.0 : d2);
+            if (hAlign > BIDIR_HEADING_MAX_DIFF_DEG) return false;
+        }
+        Double travel = normalizeHeading(travelDeg);
+        if (travel != null) {
+            Double d1 = bearingDiff(travel, ax);
+            Double d2 = bearingDiff(travel, ax + 180.0);
+            double tAlign = Math.min(d1 == null ? 180.0 : d1, d2 == null ? 180.0 : d2);
+            if (tAlign > BIDIR_HEADING_MAX_DIFF_DEG) return false;
+        }
+        return true;
+    }
+
     private Cam findCamById(String id) {
         if (id == null) return null;
         for (Cam c : cameras) {
@@ -420,7 +478,12 @@ final class RearCameraMonitor {
             if (!validLatLng(c.lat, c.lng)) continue;
             double d = haversineM(lat, lng, c.lat, c.lng);
             if (Double.isInfinite(d) || Double.isNaN(d)) continue;
-            if (radius > 0 && d <= radius && !isAhead(lat, lng, c, headingDeg, d)) continue;
+            // v2.23.0: 양방향 카메라도 단속 도로 축 위(횡거리 ≤ 25m · 진행 방향이 축 mod 180° 안)일 때만 후보로 남긴다. 단방향은 기존 isAhead 그대로
+            if (radius > 0 && d <= radius) {
+                if (c.isBidirectional()) {
+                    if (!bidirOnRoad(lat, lng, c, headingDeg, travel)) continue;
+                } else if (!isAhead(lat, lng, c, headingDeg, d)) continue;
+            }
             if (best == null || d < best.distance) best = new Nearest(c, d);
         }
         return best;
