@@ -54,7 +54,7 @@ import java.util.Map;
  *      startMonitor({supabaseUrl, supabaseAnonKey, rearEnabled, urgentEnabled, region, radiusM}) · stopMonitor()
  *      getMonitorStatus() · updateMonitorConfig(...) · requestIgnoreBatteryOptimizations()
  * ④ 이중 울림 방지 동기화
- *      notifyRearFromWeb({camId}) · markUrgentSeen({id})
+ *      notifyRearFromWeb({camId}) · markUrgentSeen({id}) · markErrandSeen({id}) (v2.19.0 🙋 동네 심부름)
  */
 @CapacitorPlugin(
         name = "RiderNative",
@@ -710,6 +710,9 @@ public class RiderNativePlugin extends Plugin {
         o.put("lastUrgentCheckAt", p.getLong(RiderMonitorService.KEY_LAST_URGENT_CHECK_AT, 0L));
         o.put("lastUrgentAlertId", p.getString(RiderMonitorService.KEY_LAST_URGENT_ALERT_ID, ""));
         o.put("lastUrgentAlertAt", p.getLong(RiderMonitorService.KEY_LAST_URGENT_ALERT_AT, 0L));
+        o.put("lastErrandCheckAt", p.getLong(RiderMonitorService.KEY_LAST_ERRAND_CHECK_AT, 0L));
+        o.put("lastErrandAlertId", p.getString(RiderMonitorService.KEY_LAST_ERRAND_ALERT_ID, ""));
+        o.put("lastErrandAlertAt", p.getLong(RiderMonitorService.KEY_LAST_ERRAND_ALERT_AT, 0L));
         o.put("lastRearAlertId", p.getString(RiderMonitorService.KEY_LAST_REAR_ALERT_ID, ""));
         o.put("lastRearAlertAt", p.getLong(RiderMonitorService.KEY_LAST_REAR_ALERT_AT, 0L));
         o.put("startFailedReason", p.getString(RiderMonitorService.KEY_START_FAILED_REASON, ""));
@@ -814,6 +817,36 @@ public class RiderNativePlugin extends Plugin {
                 JSONArray out = new JSONArray();
                 for (String s : list) out.put(s);
                 p.edit().putString(RiderMonitorService.KEY_SEEN_URGENT_IDS, out.toString()).apply();
+            } catch (Exception ignored) {
+            }
+        }
+        call.resolve(new JSObject().put("ok", true));
+    }
+
+    /** v2.19.0 🙋 웹앱이 동네 심부름을 목록에서 봤다/알렸다 — 서비스가 같은 심부름을 다시 울리지 않게 seen_errand_ids 에 넣는다. */
+    @PluginMethod
+    public void markErrandSeen(PluginCall call) {
+        String id = call.getString("id", "");
+        if (id == null) id = "";
+        id = id.trim();
+        if (!id.isEmpty()) {
+            try {
+                SharedPreferences p = prefs();
+                JSONArray a = new JSONArray();
+                try {
+                    a = new JSONArray(p.getString(RiderMonitorService.KEY_SEEN_ERRAND_IDS, "[]"));
+                } catch (Exception ignored) {
+                }
+                List<String> list = new ArrayList<>();
+                for (int i = 0; i < a.length(); i++) {
+                    String s = a.optString(i, "");
+                    if (!s.isEmpty() && !s.equals(id)) list.add(s);
+                }
+                list.add(id);
+                while (list.size() > 40) list.remove(0);
+                JSONArray out = new JSONArray();
+                for (String s : list) out.put(s);
+                p.edit().putString(RiderMonitorService.KEY_SEEN_ERRAND_IDS, out.toString()).apply();
             } catch (Exception ignored) {
             }
         }

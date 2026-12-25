@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.18.1)
+ * 라이더 보이스 - app.js (v2.19.0)
+ * v2.19.0: 🙋 동네 심부름 요청·알림 — ① 홈 큰 카드 #homeErrandBtn → #errandSheet (2개 서브탭: 🙋 심부름 보기 | ✍️ 요청 올리기) ② 요청 올리기: 공개 칸(지역·출발 동·도착 동·할 일·수고비) + 🔒 비공개 칸(출발 상세 주소·도착 상세 주소·연락처 — 수락한 라이더에게만) · 희망 이동수단 칩 3개(상관없음 any · 🏍️ 오토바이 bike · 🚗 차량(큰 짐·많음) car) · 🎤 말로 적기 · 📏 실거리로 수고비 추천(OSRM 무료 도로 실거리 → 기본 5,000원 + 2km 초과 1km당 1,000원 · 500원 반올림) ③ 심부름 보기: 같은 지역(기본 지역/전국) open·accepted 목록 · 🚗 차량 필요/🏍️ 오토바이 배지 · 🚗 차량만 필터 · 🤝 심부름 수락(1회 확인 · 선택 라이더 연락처) → accept_errand_request 반환값(phone·pickup_detail·dropoff_detail)을 localStorage 에 저장 → 🗺️ 출발 티맵 · 🗺️ 도착 티맵(intent:// tmap) · 📞 전화(tel:) · 💬 문자(sms:) · ✅ 완료 · ❌ 요청 취소 · 요청자용 get_my_errand_contact 라이더 연락처 ④ 15초 포그라운드 폴링: 새 같은 지역 open 심부름 → 상단 토스트 + TTS "딩동! 새 심부름 요청이 왔어요…"(차량 필요면 "차량 필요한 심부름이 왔어요!") — 내가 올린 글·본 id 중복 0 · 네이티브 markErrandSeen 공유 ⑤ 뒤로 가기 __rvHandleBack 에 errandSheet 추가 · 정적 캐시 v69 · SW_APP_VERSION = 'v2.19.0'
  * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — ① capacitor.config.json captureInput: false (삼성/Android 한글 IME 조합 입력 수리, 앱 설정) · ② 설정 기본 지역 원탭 버튼(#cityChips · #cityChipsWide 의 .city-chip(data-city) · selectCityChip → #setCity.value → saveCitySetting() → 헤더·notifySwRegionScope·푸시 구독 region·네이티브 updateMonitorConfig 즉시 동기화 + 토스트 · updateCityChipsUI 로 현재 지역 칩 is-active 주황 강조 — regionScopeOf 로 느슨하게 비교해 '춘천'·'강원특별자치도 춘천시' 직접 입력도 '춘천시' 칩 강조) · ③ 📍 내 위치로 자동 맞추기(#detectCityBtn · detectCityByLocation · getCurrentPosition 8초 → reverseGeocodeCity Nominatim HTTPS 8초 타임아웃 accept-language=ko · cityFromReverseGeocode: '강원특별자치도 춘천시' → '춘천시', 광역시·제주는 '서울'·'부산'·'제주' · 실패 시 솔직한 토스트) · ④ #setCity 키보드 Enter → saveCitySetting() + blur() · ⑤ 채팅방 안내 글 #communityAdminBar '광/고' 줄바꿈 keep-all(CSS) · 정적 캐시 v68 · SW_APP_VERSION = 'v2.18.1'
  * v2.18.0: 🚀 라이더 보이스 2단계 네이티브 앱 (Capacitor RiderNative 플러그인 연동) — ① 안드로이드 앱(APK)에서만 window.Capacitor.Plugins.RiderNative 자동 감지(riderNativePlugin · 웹에서는 기존 코드 100% 그대로) ② 네이티브 SpeechRecognizer 어댑터(RiderNativeSpeechRecognition · speechState ready/sound/speech/end · speechRms · speechPartial · speechFinal · speechError · 미지원 시 webkitSpeechRecognition 자동 폴백 · 긴급 말하기·말로 주소 찾기·말해서 올리기·긴급 확인 듣기·정산/전화/정비 음성 전부 적용) ③ 네이티브 TextToSpeech(speakNativeTts · 오디오 포커스 덕킹 · priority rear/urgent/normal · speakStart/speakDone · 실패 시 speechSynthesis 폴백) ④ '꺼져 있을 때도 긴급 알림 받기' 토글 → APK 에서는 '배달 중 감시 (화면 꺼져도 알림)' 전경 서비스(RiderMonitorService) 토글로 동작(startMonitor·stopMonitor·getMonitorStatus·updateMonitorConfig·requestIgnoreBatteryOptimizations · 🔋 배터리 제한 없음 버튼) ⑤ 이중 울림 방지 — 앱이 보일 때는 JS 가 알리고 notifyRearFromWeb(같은 camId 쿨다운 공유)·markUrgentSeen(읽은 긴급 id 공유) 로 서비스와 동기화 ⑥ 탭 전환 시 두 번 scrollTo + --topbar-h 측정(상단 스크롤 제목 잘림 수정) · 정적 캐시 v67 · SW_APP_VERSION = 'v2.18.0'
  * v2.17.32: 🔧 APK 1차 실기기 수리 — 🔙 안드로이드 뒤로 가기 훅 window.__rvHandleBack(① 열린 시트·모달 하나 닫기 closed → ② 홈이 아닌 탭이면 홈으로 home → ③ 홈이면 exit(moveTaskToBack)) · 큰 글씨 레이아웃: 하단 탭 바·광고/긴급 바 실제 높이를 재서 --tabbar-h·--adbar-h·--urgentbar-h 갱신(syncBottomBarVars · ResizeObserver · resize) · 정적 캐시 v66 · SW_APP_VERSION = 'v2.17.32'
@@ -277,7 +278,11 @@
     urgentCooldown: 'rider_voice_urgent_cooldown_v1',
     urgentDedupe: 'rider_voice_urgent_dedupe_v1',   // v2.18.1: 마지막 긴급 글 { region, body, at } — 같은 곳·같은 문구 30초 중복 방지
     alertInbox: 'rider_voice_alert_inbox_v1',   // v2.16.5: 🔔 알림함 (긴급·공지 모아보기 · 최대 100건 · 최신순)
-    rearAlertLog: 'rider_voice_rear_alert_log_v1'   // v2.17.29: 📋 최근 후면 카메라 알림 기록 (최대 20건 · 재발 확정 진단용)
+    rearAlertLog: 'rider_voice_rear_alert_log_v1',   // v2.17.29: 📋 최근 후면 카메라 알림 기록 (최대 20건 · 재발 확정 진단용)
+    errandRequester: 'rider_voice_errand_requester_v1',   // v2.19.0: 🙋 심부름 요청자 토큰 (취소·완료·라이더 연락처 확인용)
+    errandRider: 'rider_voice_errand_rider_v1',           // v2.19.0: 🙋 심부름 수락 라이더 토큰
+    errandMine: 'rider_voice_errand_mine_v1',             // v2.19.0: 🙋 내가 올린/수락한 심부름 기록 (수락한 연락처·상세 주소 포함 · 이 기기에만)
+    errandSeen: 'rider_voice_errand_seen_v1'              // v2.19.0: 🙋 이미 본/알린 심부름 id (중복 알림 0)
   };
 
   var COMMUNITY_CATEGORIES = ['콜 많음', '도로 막힘', '단속 주의', '노면 미끄러움', '기타', '배민', '쿠팡', '장비', '사고·보험'];
@@ -298,7 +303,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.18.1';
+  var APP_VERSION = 'v2.19.0';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -318,6 +323,13 @@
   var PUSH_SPEECH_START_TIMEOUT_MS = 1200;   // 자동재생 정책으로 낭독이 시작 안 되면 큰 🔊 듣기 배너
   var PUSH_BAR_LINGER_MS = 10000;            // v2.17.10: 낭독이 빨리 끝나도 빨간 긴급 바·글자를 10초 유지 (1.2초 → 10초)
   var URGENT_PUSH_DEDUPE_MS = 10000;         // v2.17.7: 같은 글(postId) 푸시가 10초 안에 두 번 와도 한 번만 읽는다
+  // v2.19.0 🙋 동네 심부름 — 15초 폴링 · 2시간 만료 · Nominatim/OSRM 8초 타임아웃 · 본 id 기억 200개
+  var ERRAND_POLL_MS = 15000;
+  var ERRAND_TTL_MS = 2 * 60 * 60 * 1000;
+  var ERRAND_GEO_TIMEOUT_MS = 8000;
+  var ERRAND_SEEN_MAX = 200;
+  var ERRAND_REGION_CHIPS = ['춘천시', '원주시', '강릉시', '속초시', '화천군', '서울'];
+  var ERRAND_FEE_QUICK = [5000, 10000, 15000, 20000];
   var urgentLastSpoken = { id: '', at: 0 };  // v2.17.7: 마지막으로 읽은 긴급 글 ID·시각 (폴링·푸시 중복 낭독 방지)
   var SHARE_CACHE_NAME = 'rider-voice-share-v1';
   // v2.16.1 📲 홈 화면에 설치 띠 (× 닫으면 다시 안 보임)
@@ -691,7 +703,24 @@
     currentAnswer: null,
     currentMapQuery: '',
     voices: [],
-    querySeq: 0
+    querySeq: 0,
+    // v2.19.0 🙋 동네 심부름
+    errands: [],
+    errandLoaded: false,
+    errandBusy: false,
+    errandPosting: false,
+    errandFilter: 'all',        // all | car
+    errandSub: 'list',          // list | post
+    errandVehicle: 'any',       // any | bike | car
+    errandDistanceKm: null,     // OSRM 실거리(km) — 추천 수고비 계산 결과
+    errandAcceptConfirmId: '',  // 수락 1회 확인 중인 심부름 id
+    errandSeenInit: false,      // 첫 목록은 조용히 기준으로만 저장
+    errandMine: null,
+    errandRiderPhoneEl: null,   // v2.19.0 수락 1회 확인 상자의 선택 라이더 연락처 입력칸(동적 생성)
+    errandVoiceListening: false,
+    errandRec: null,
+    errandGotFinal: false,
+    errandInterim: ''
   };
 
   var toastTimer = null;
@@ -12332,6 +12361,51 @@
     }
     if ($('urgentTestBtn')) $('urgentTestBtn').addEventListener('click', testUrgentSound);
     // v2.16.5 🔔 알림함 — 헤더 🔔 · 채팅방 🔔 · 닫기 · 필터(전체/긴급/공지) · 전체 비우기
+    // v2.19.0 🙋 동네 심부름 — 홈 큰 카드 · 시트 · 서브탭 · 요청 올리기 폼 · 목록 위임 클릭
+    if ($('homeErrandBtn')) $('homeErrandBtn').addEventListener('click', function () { openErrandSheet('list'); });
+    if ($('errandCloseBtn')) $('errandCloseBtn').addEventListener('click', closeErrandSheet);
+    if ($('errandSheet')) $('errandSheet').addEventListener('click', function (ev) { if (ev.target === this) closeErrandSheet(); });
+    if ($('errandTabList')) $('errandTabList').addEventListener('click', function () { setErrandSub('list'); loadErrands({ silent: true }); });
+    if ($('errandTabPost')) $('errandTabPost').addEventListener('click', function () { setErrandSub('post'); });
+    if ($('errandRefreshBtn')) $('errandRefreshBtn').addEventListener('click', function () { loadErrands({}); });
+    if ($('errandVehicleFilter')) {
+      $('errandVehicleFilter').addEventListener('click', function (ev) {
+        var t = ev.target;
+        while (t && t !== this && (!t.getAttribute || t.getAttribute('data-errandfilter') === null)) t = t.parentNode;
+        if (!t || t === this) return;
+        state.errandFilter = t.getAttribute('data-errandfilter') === 'car' ? 'car' : 'all';
+        renderErrandList();
+      });
+    }
+    if ($('errandRegionChips')) {
+      $('errandRegionChips').addEventListener('click', function (ev) {
+        var t = ev.target;
+        while (t && t !== this && (!t.getAttribute || t.getAttribute('data-errandregion') === null)) t = t.parentNode;
+        if (!t || t === this) return;
+        if ($('errandRegion')) $('errandRegion').value = t.getAttribute('data-errandregion') || '';
+      });
+    }
+    if ($('errandFeeQuick')) {
+      $('errandFeeQuick').addEventListener('click', function (ev) {
+        var t = ev.target;
+        while (t && t !== this && (!t.getAttribute || t.getAttribute('data-fee') === null)) t = t.parentNode;
+        if (!t || t === this) return;
+        if ($('errandFee')) $('errandFee').value = t.getAttribute('data-fee') || '';
+      });
+    }
+    if ($('errandVehicleSeg')) {
+      $('errandVehicleSeg').addEventListener('click', function (ev) {
+        var t = ev.target;
+        while (t && t !== this && (!t.getAttribute || t.getAttribute('data-vehicle') === null)) t = t.parentNode;
+        if (!t || t === this) return;
+        state.errandVehicle = C.errandVehicleOf(t.getAttribute('data-vehicle'));
+        updateErrandVehicleUI();
+      });
+    }
+    if ($('errandFeeRecommendBtn')) $('errandFeeRecommendBtn').addEventListener('click', recommendErrandFee);
+    if ($('errandVoiceBtn')) $('errandVoiceBtn').addEventListener('click', startErrandVoice);
+    if ($('errandPostForm')) $('errandPostForm').addEventListener('submit', submitErrandRequest);
+    if ($('errandList')) $('errandList').addEventListener('click', onErrandListClick);
     if ($('inboxBtn')) $('inboxBtn').addEventListener('click', openInbox);
     if ($('communityInboxBtn')) $('communityInboxBtn').addEventListener('click', openInbox);
     if ($('inboxCloseBtn')) $('inboxCloseBtn').addEventListener('click', closeInbox);
@@ -13303,6 +13377,946 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * v2.19.0 🙋 동네 심부름 — 요청 올리기 · 같은 지역 목록 · 수락/완료/취소
+   *  · 공개 목록(list_errand_requests)에는 연락처·상세 주소가 없다 — has_phone·has_* boolean 만.
+   *  · 수락(accept_errand_request)을 성공한 바로 그 라이더의 반환값으로만 phone·pickup_detail·
+   *    dropoff_detail 을 받아 이 기기(localStorage)에 저장한다. (재접속해도 유지)
+   *  · 요청자는 get_my_errand_contact 로 수락 라이더의 연락처(선택 입력)를 확인한다.
+   *  · 결제·수수료 없음 — 앱은 연결만, 수고비는 당사자끼리 직접 거래.
+   * ------------------------------------------------------------------ */
+
+  function errandRandomToken(prefix) {
+    return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function errandRequesterToken() {
+    var t = '';
+    try { t = String(window.localStorage.getItem(KEYS.errandRequester) || ''); } catch (e) { t = ''; }
+    t = String(t || '').trim();
+    if (t.length < 8) {
+      t = errandRandomToken('req');
+      try { window.localStorage.setItem(KEYS.errandRequester, t); } catch (e) {}
+    }
+    return t;
+  }
+
+  function errandRiderToken() {
+    var t = '';
+    try { t = String(window.localStorage.getItem(KEYS.errandRider) || ''); } catch (e) { t = ''; }
+    t = String(t || '').trim();
+    if (t.length < 8) {
+      t = errandRandomToken('rid');
+      try { window.localStorage.setItem(KEYS.errandRider, t); } catch (e) {}
+    }
+    return t;
+  }
+
+  function loadErrandMine() {
+    var raw = readJSON(KEYS.errandMine, null);
+    var out = { posted: {}, accepted: {} };
+    if (raw && typeof raw === 'object') {
+      if (raw.posted && typeof raw.posted === 'object') out.posted = raw.posted;
+      if (raw.accepted && typeof raw.accepted === 'object') out.accepted = raw.accepted;
+    }
+    state.errandMine = out;
+    return out;
+  }
+
+  function errandMine() {
+    if (!state.errandMine) loadErrandMine();
+    return state.errandMine;
+  }
+
+  function saveErrandMine() {
+    writeJSON(KEYS.errandMine, errandMine());
+  }
+
+  function errandSeenMap() {
+    var raw = readJSON(KEYS.errandSeen, null);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
+    return raw;
+  }
+
+  function saveErrandSeen(map) {
+    var keys = [];
+    for (var k in map) {
+      if (Object.prototype.hasOwnProperty.call(map, k)) keys.push(k);
+    }
+    keys.sort(function (a, b) { return (Number(map[a]) || 0) - (Number(map[b]) || 0); });
+    if (keys.length > ERRAND_SEEN_MAX) {
+      var out = {};
+      for (var i = keys.length - ERRAND_SEEN_MAX; i < keys.length; i++) out[keys[i]] = map[keys[i]];
+      map = out;
+    }
+    writeJSON(KEYS.errandSeen, map);
+  }
+
+  function markErrandSeenId(id, notifyNative) {
+    var key = String(id || '').trim();
+    if (!key) return false;
+    var map = errandSeenMap();
+    if (map[key]) return false;
+    map[key] = Date.now();
+    saveErrandSeen(map);
+    if (notifyNative && riderNativePlugin()) {
+      try { riderNativeCall('markErrandSeen', { id: key }); } catch (e) {}
+    }
+    return true;
+  }
+
+  function errandInScope(region) {
+    var viewer = viewerRegionScope();
+    if (!viewer) return true;   // 전국
+    var scope = regionScopeOf(region);
+    if (!scope) return true;
+    return scope === viewer;
+  }
+
+  function errandIsActive(e, now) {
+    if (!e) return false;
+    if (e.status !== 'open' && e.status !== 'accepted') return false;
+    var exp = Date.parse(e.expires_at || '');
+    if (isFinite(exp) && exp <= (Number(now) || Date.now())) return false;
+    return true;
+  }
+
+  function errandRemainingText(expiresAt, now) {
+    var exp = Date.parse(expiresAt || '');
+    var t = Number(now) || Date.now();
+    if (!isFinite(exp)) return '';
+    var left = exp - t;
+    if (left <= 0) return '만료됨';
+    var min = Math.ceil(left / 60000);
+    if (min >= 60) {
+      var h = Math.floor(min / 60), mm = min % 60;
+      return '남은 시간 ' + h + '시간' + (mm ? ' ' + mm + '분' : '');
+    }
+    return '남은 시간 ' + min + '분';
+  }
+
+  function errandAgoText(createdAt, now) {
+    var t0 = Date.parse(createdAt || '');
+    var t = Number(now) || Date.now();
+    if (!isFinite(t0)) return '';
+    var min = Math.max(0, Math.floor((t - t0) / 60000));
+    if (min < 1) return '방금 전';
+    if (min < 60) return min + '분 전';
+    var h = Math.floor(min / 60);
+    if (h < 24) return h + '시간 전';
+    return Math.floor(h / 24) + '일 전';
+  }
+
+  function errandAlertSpeech(e) {
+    if (!e) return '';
+    var who = String(e.pickup || e.region || '동네');
+    var fee = X.formatWon(e.fee_krw || 0);
+    if (e.vehicle_type === 'car') return '딩동! 차량 필요한 심부름이 왔어요! ' + who + '에서 수고비 ' + fee + '.';
+    return '딩동! 새 심부름 요청이 왔어요. ' + who + '에서 수고비 ' + fee + '.';
+  }
+
+  function errandFindById(id) {
+    var key = String(id || '');
+    var list = state.errands || [];
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].id) === key) return list[i];
+    }
+    return null;
+  }
+
+  function errandVisibleList() {
+    var list = state.errands || [];
+    var now = Date.now();
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!errandIsActive(e, now)) continue;
+      if (state.errandFilter === 'car' && e.vehicle_type !== 'car') continue;
+      out.push(e);
+    }
+    return out;
+  }
+
+  function errandEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function errandPhoneDigits(p) {
+    return String(p || '').replace(/[^0-9+]/g, '');
+  }
+
+  function errandTmapHref(place) {
+    var q = String(place || '').trim();
+    if (!q) return '#';
+    var links = X.mapLinks(q);
+    if (!links) return '#';
+    var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+    if (/android/i.test(ua)) return links.tmapApp || links.tmap;
+    if (/iphone|ipad|ipod/i.test(ua)) return links.tmap;
+    return links.tmap;
+  }
+
+  function errandOpenTmap(place) {
+    var q = String(place || '').trim();
+    if (!q) { toast('안내할 주소가 없어요.'); return; }
+    var href = errandTmapHref(q);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { navigator.clipboard.writeText(q).then(function () {}, function () {}); } catch (e) {}
+    }
+    toast('티맵으로 길 안내를 열어요');
+    try { window.location.href = href; } catch (e2) {}
+  }
+
+  function errandAnchor(text, href, cls, tmapKind, id) {
+    var a = document.createElement('a');
+    a.className = 'btn ' + cls;
+    a.setAttribute('href', href || '#');
+    a.textContent = text;
+    if (tmapKind) a.setAttribute('data-errand-tmap', tmapKind);
+    a.setAttribute('data-errand-id', id);
+    return a;
+  }
+
+  function buildErrandCard(e) {
+    var now = Date.now();
+    var mine = errandMine();
+    var mAccepted = mine.accepted[e.id] || null;
+    var mPosted = mine.posted[e.id] || null;
+    var isMineAccepted = !!mAccepted;
+    var isMinePosted = !!mPosted;
+
+    var card = errandEl('article', 'errand-card is-' + e.status + (e.vehicle_type === 'car' ? ' is-car' : ''));
+    card.setAttribute('data-id', e.id);
+
+    var head = errandEl('div', 'errand-card-head');
+    head.appendChild(errandEl('span', 'errand-badge ' + (e.status === 'accepted' ? 'is-accepted' : 'is-open'), e.status === 'accepted' ? '진행 중' : '대기 중'));
+    if (e.vehicle_type === 'car') head.appendChild(errandEl('span', 'errand-badge is-vehicle is-car', '🚗 차량 필요'));
+    else if (e.vehicle_type === 'bike') head.appendChild(errandEl('span', 'errand-badge is-vehicle', '🏍️ 오토바이'));
+    if (e.region) head.appendChild(errandEl('span', 'errand-region', e.region));
+    card.appendChild(head);
+
+    card.appendChild(errandEl('strong', 'errand-route', e.pickup + ' → ' + e.dropoff));
+    card.appendChild(errandEl('p', 'errand-body', e.body));
+
+    var feeLine = errandEl('div', 'errand-fee-line');
+    feeLine.appendChild(errandEl('strong', 'errand-fee', '수고비 ' + X.formatWon(e.fee_krw)));
+    if (e.distance_km !== null && e.distance_km !== undefined) {
+      feeLine.appendChild(errandEl('span', 'errand-distance', '(실거리 ' + Number(e.distance_km).toFixed(1) + 'km)'));
+    }
+    card.appendChild(feeLine);
+
+    card.appendChild(errandEl('p', 'hint errand-meta', [errandAgoText(e.created_at, now), errandRemainingText(e.expires_at, now)].filter(Boolean).join(' · ')));
+
+    if (isMineAccepted) {
+      // 내가 수락한 심부름 — 비공개 정보(연락처·상세 주소) + 원탭 4종(티맵 2 · 전화 · 문자) + 완료
+      var rec = mAccepted;
+      var pTarget = rec.pickup_detail || e.pickup;
+      var dTarget = rec.dropoff_detail || e.dropoff;
+      var box = errandEl('div', 'errand-private errand-accepted-box');
+      box.appendChild(errandEl('p', 'errand-private-badge', '🔒 수락했어요 — 수락한 라이더에게만 보여요'));
+      box.appendChild(errandEl('p', 'errand-contact', '📞 요청자 연락처: ' + (rec.phone || '없음')));
+      box.appendChild(errandEl('p', 'errand-detail-line', '📍 출발: ' + pTarget + (rec.pickup_detail ? '' : ' (상세 주소 없음 · 동 이름으로 안내)')));
+      box.appendChild(errandEl('p', 'errand-detail-line', '📍 도착: ' + dTarget + (rec.dropoff_detail ? '' : ' (상세 주소 없음 · 동 이름으로 안내)')));
+
+      var copyBtn = errandEl('button', 'btn btn-ghost btn-small errand-copy-btn', '📋 주소·연락처 복사');
+      copyBtn.type = 'button';
+      copyBtn.setAttribute('data-errand-copy', e.id);
+      box.appendChild(copyBtn);
+
+      var actions = errandEl('div', 'errand-actions');
+      actions.appendChild(errandAnchor('🗺️ 출발 티맵', errandTmapHref(pTarget), 'errand-action-btn is-tmap', 'pickup', e.id));
+      actions.appendChild(errandAnchor('🗺️ 도착 티맵', errandTmapHref(dTarget), 'errand-action-btn is-tmap', 'dropoff', e.id));
+      if (rec.phone) {
+        actions.appendChild(errandAnchor('📞 전화 걸기', 'tel:' + errandPhoneDigits(rec.phone), 'errand-action-btn is-call', '', e.id));
+        actions.appendChild(errandAnchor('💬 문자', 'sms:' + errandPhoneDigits(rec.phone), 'errand-action-btn is-sms', '', e.id));
+      }
+      var doneBtn = errandEl('button', 'btn btn-primary errand-action-btn is-done is-accepted-done', '✅ 완료');
+      doneBtn.type = 'button';
+      doneBtn.setAttribute('data-errand-complete', e.id);
+      actions.appendChild(doneBtn);
+      box.appendChild(actions);
+      card.appendChild(box);
+    } else if (isMinePosted) {
+      // 내가 올린 심부름 — 취소/완료 + 수락 라이더 연락처(요청자만 확인)
+      var prec = mPosted;
+      var pbox = errandEl('div', 'errand-private errand-posted-box');
+      pbox.appendChild(errandEl('p', 'errand-private-badge', '🔒 내가 올린 심부름 — 수락한 라이더에게만 보여요'));
+      if (prec.phone) pbox.appendChild(errandEl('p', 'errand-contact', '📞 내 연락처: ' + prec.phone));
+      if (prec.pickup_detail) pbox.appendChild(errandEl('p', 'errand-detail-line', '📍 출발: ' + prec.pickup_detail));
+      if (prec.dropoff_detail) pbox.appendChild(errandEl('p', 'errand-detail-line', '📍 도착: ' + prec.dropoff_detail));
+      if (e.status === 'accepted' && prec.rider_phone) {
+        pbox.appendChild(errandEl('p', 'errand-contact', '🏍️ 라이더 연락처: ' + prec.rider_phone));
+        var ract = errandEl('div', 'errand-actions');
+        ract.appendChild(errandAnchor('📞 라이더에게 전화', 'tel:' + errandPhoneDigits(prec.rider_phone), 'errand-action-btn is-call', '', e.id));
+        ract.appendChild(errandAnchor('💬 문자', 'sms:' + errandPhoneDigits(prec.rider_phone), 'errand-action-btn is-sms', '', e.id));
+        pbox.appendChild(ract);
+      } else if (e.status === 'accepted') {
+        pbox.appendChild(errandEl('p', 'hint errand-rider-note', '라이더가 수락했어요. 라이더가 연락처를 남기면 여기에 보여요.'));
+      }
+      var pact = errandEl('div', 'errand-actions');
+      var cancelBtn = errandEl('button', 'btn btn-danger errand-action-btn is-cancel', '❌ 요청 취소');
+      cancelBtn.type = 'button';
+      cancelBtn.setAttribute('data-errand-cancel', e.id);
+      pact.appendChild(cancelBtn);
+      var pdone = errandEl('button', 'btn btn-primary errand-action-btn is-done', '✅ 완료');
+      pdone.type = 'button';
+      pdone.setAttribute('data-errand-complete', e.id);
+      pact.appendChild(pdone);
+      pbox.appendChild(pact);
+      card.appendChild(pbox);
+    } else if (e.status === 'open') {
+      if (state.errandAcceptConfirmId === e.id) {
+        var conf = errandEl('div', 'errand-confirm');
+        conf.appendChild(errandEl('p', 'errand-confirm-text', '수락하면 요청자 연락처와 상세 주소가 보이고 직접 전화할 수 있어요.'));
+        var rp = document.createElement('input');
+        rp.id = 'errandRiderPhoneInput';
+        rp.className = 'text-input errand-rider-phone';
+        rp.type = 'tel';
+        rp.maxLength = 30;
+        rp.setAttribute('maxlength', '30');
+        rp.setAttribute('inputmode', 'tel');
+        rp.setAttribute('placeholder', '내 연락처 (선택) — 요청자가 확인해요');
+        state.errandRiderPhoneEl = rp;
+        conf.appendChild(rp);
+        var crow = errandEl('div', 'errand-confirm-actions');
+        var yes = errandEl('button', 'btn btn-primary errand-action-btn is-accept-yes', '🤝 수락하기');
+        yes.type = 'button';
+        yes.setAttribute('data-errand-accept-yes', e.id);
+        crow.appendChild(yes);
+        var no = errandEl('button', 'btn btn-ghost errand-action-btn is-accept-no', '취소');
+        no.type = 'button';
+        no.setAttribute('data-errand-accept-no', e.id);
+        crow.appendChild(no);
+        conf.appendChild(crow);
+        card.appendChild(conf);
+      } else {
+        var act = errandEl('div', 'errand-actions');
+        var ab = errandEl('button', 'btn btn-primary errand-action-btn is-accept', '🤝 심부름 수락');
+        ab.type = 'button';
+        ab.setAttribute('data-errand-accept', e.id);
+        act.appendChild(ab);
+        card.appendChild(act);
+      }
+    } else if (e.status === 'accepted') {
+      card.appendChild(errandEl('p', 'hint errand-taken', '다른 라이더가 수락했어요.'));
+    }
+    return card;
+  }
+
+  function updateErrandBadge() {
+    var b = $('homeErrandBadge');
+    if (!b) return;
+    var list = state.errands || [];
+    var now = Date.now();
+    var n = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].status === 'open' && errandIsActive(list[i], now) && errandInScope(list[i].region)) n++;
+    }
+    b.hidden = n === 0;
+    b.textContent = String(n);
+  }
+
+  function renderErrandList() {
+    var box = $('errandList');
+    var empty = $('errandListEmpty');
+    var status = $('errandListStatus');
+    var scopeEl = $('errandListScope');
+    var rawCity = String(state.settings.city || '').trim();
+    if (scopeEl) scopeEl.textContent = rawCity ? ('📍 ' + rawCity + ' · 같은 지역 심부름') : '📍 전국 심부름';
+    var list = errandVisibleList();
+    if (box) {
+      box.textContent = '';
+      for (var i = 0; i < list.length; i++) box.appendChild(buildErrandCard(list[i]));
+    }
+    if (empty) {
+      empty.hidden = list.length > 0;
+      if (!list.length) {
+        if (!cloudConfigured()) empty.textContent = '서버 연결 후에 같은 지역 심부름을 볼 수 있어요.';
+        else if (state.errandFilter === 'car') empty.textContent = '🚗 차량이 필요한 심부름이 아직 없어요. [전체]를 눌러 보세요.';
+        else empty.textContent = '아직 같은 지역에 올라온 심부름이 없어요. ✍️ 요청 올리기로 첫 요청을 올려 보세요.';
+      }
+    }
+    if (status) status.textContent = state.errandBusy ? '불러오는 중…' : (list.length ? ('심부름 ' + list.length + '건') : '');
+    var fchips = document.querySelectorAll('#errandVehicleFilter .chip');
+    for (var j = 0; j < fchips.length; j++) {
+      var on = fchips[j].getAttribute('data-errandfilter') === (state.errandFilter || 'all');
+      fchips[j].classList.toggle('is-active', on);
+      fchips[j].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    updateErrandBadge();
+  }
+
+  function maybeAlertNewErrands(list, opts) {
+    var now = Date.now();
+    var seen = errandSeenMap();
+    var mine = errandMine();
+    var fresh = [];
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!errandIsActive(e, now)) continue;
+      if (e.status !== 'open') continue;
+      if (!errandInScope(e.region)) continue;
+      if (mine.posted[e.id] || mine.accepted[e.id]) continue;
+      if (seen[e.id]) continue;
+      fresh.push(e);
+    }
+    if (!state.errandSeenInit) {
+      state.errandSeenInit = true;
+      for (var a = 0; a < list.length; a++) markErrandSeenId(list[a].id, true);
+      return;
+    }
+    if (!fresh.length) {
+      for (var b = 0; b < list.length; b++) markErrandSeenId(list[b].id, true);
+      return;
+    }
+    fresh.sort(function (x, y) { return (Date.parse(y.created_at) || 0) - (Date.parse(x.created_at) || 0); });
+    var top = fresh[0];
+    for (var c = 0; c < fresh.length; c++) markErrandSeenId(fresh[c].id, true);
+    for (var d = 0; d < list.length; d++) markErrandSeenId(list[d].id, true);
+    if (opts && opts.noAlert) return;
+    var msg = errandAlertSpeech(top);
+    toast(msg);
+    speak(msg, { force: true });
+  }
+
+  async function loadErrands(opts) {
+    opts = opts || {};
+    if (!cloudConfigured()) {
+      state.errands = [];
+      state.errandLoaded = true;
+      renderErrandList();
+      if (!opts.silent) toast('서버 연결 후에 심부름을 볼 수 있어요.');
+      return;
+    }
+    state.errandBusy = true;
+    var res = await supaFetch(C.listErrandRequestsRequest(cloudConfig(), 30));
+    state.errandBusy = false;
+    if (!res.ok) {
+      if (!opts.silent) toast('심부름 목록을 불러오지 못했어요: ' + C.apiErrorMessage(res.status, res.json));
+      renderErrandList();
+      return;
+    }
+    var list = C.parseErrandRequests(res.json);
+    var now = Date.now();
+    var ids = {};
+    var inScope = [];
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      ids[e.id] = true;
+      if (errandIsActive(e, now) && errandInScope(e.region)) inScope.push(e);
+    }
+    var mine = errandMine();
+    var changed = false;
+    // 6시간 지난 내 기록만 정리 (완료·취소는 completeErrand·cancelErrand 가 바로 지운다 — 목록에 안 보여도 수락 연락처는 유지)
+    var pruneBefore = now - 6 * 60 * 60 * 1000;
+    for (var pid in mine.posted) {
+      if (!Object.prototype.hasOwnProperty.call(mine.posted, pid)) continue;
+      var pt = Date.parse((mine.posted[pid] && mine.posted[pid].created_at) || '');
+      if (!ids[pid] && isFinite(pt) && pt < pruneBefore) { delete mine.posted[pid]; changed = true; }
+    }
+    for (var aid in mine.accepted) {
+      if (!Object.prototype.hasOwnProperty.call(mine.accepted, aid)) continue;
+      var at = Date.parse((mine.accepted[aid] && (mine.accepted[aid].accepted_at || mine.accepted[aid].created_at)) || '');
+      if (!ids[aid] && isFinite(at) && at < pruneBefore) { delete mine.accepted[aid]; changed = true; }
+    }
+    // 내가 올린 심부름이 수락됐고 라이더 연락처가 없으면 요청자 토큰으로 확인 (양방향 연결)
+    var contacts = [];
+    for (var j = 0; j < list.length && contacts.length < 3; j++) {
+      var row = list[j];
+      var pr = mine.posted[row.id];
+      if (pr && row.status === 'accepted' && !pr.rider_phone) contacts.push(row.id);
+    }
+    for (var k = 0; k < contacts.length; k++) {
+      var cid = contacts[k];
+      var prec = mine.posted[cid];
+      var creq = C.getMyErrandContactRequest(cloudConfig(), cid, (prec && prec.requester_token) || '');
+      if (!creq) continue;
+      var cres = await supaFetch(creq);
+      if (cres.ok && Array.isArray(cres.json) && cres.json.length) {
+        var rphone = String(cres.json[0].rider_phone || '').trim();
+        if (rphone && prec) { prec.rider_phone = rphone; changed = true; }
+      }
+    }
+    if (changed) saveErrandMine();
+    state.errands = inScope;
+    state.errandLoaded = true;
+    renderErrandList();
+    maybeAlertNewErrands(inScope, opts);
+  }
+
+  function findErrandAttrTarget(node, attr) {
+    var cur = node;
+    for (var i = 0; i < 8 && cur && cur.getAttribute; i++) {
+      if (cur.getAttribute(attr) !== null) return cur;
+      cur = cur.parentNode;
+    }
+    return null;
+  }
+
+  async function acceptErrand(id) {
+    var e = errandFindById(id);
+    if (!e) return;
+    if (!cloudConfigured()) { toast('서버 연결 후에 수락할 수 있어요.'); return; }
+    var riderPhoneEl = state.errandRiderPhoneEl;
+    var riderPhone = String((riderPhoneEl && riderPhoneEl.value) || '').trim();
+    state.errandRiderPhoneEl = null;
+    var req = C.acceptErrandRequest(cloudConfig(), id, errandRiderToken(), riderPhone);
+    if (!req) return;
+    state.errandAcceptConfirmId = '';
+    var res = await supaFetch(req);
+    if (!res.ok) {
+      var emsg = (res.json && res.json.message) || C.apiErrorMessage(res.status, res.json);
+      toast('수락하지 못했어요: ' + emsg);
+      renderErrandList();
+      return;
+    }
+    var rows = C.parsePrivateErrandRows(res.json);
+    if (!rows.length) {
+      toast('이미 다른 라이더가 받았어요!');
+      renderErrandList();
+      loadErrands({ silent: true });
+      return;
+    }
+    var row = rows[0];
+    var mine = errandMine();
+    mine.accepted[id] = {
+      id: id,
+      region: row.region,
+      pickup: row.pickup,
+      dropoff: row.dropoff,
+      pickup_detail: row.pickup_detail,
+      dropoff_detail: row.dropoff_detail,
+      phone: row.phone,
+      body: row.body,
+      fee_krw: row.fee_krw,
+      distance_km: row.distance_km,
+      vehicle_type: row.vehicle_type,
+      accepted_at: new Date().toISOString(),
+      created_at: row.created_at,
+      expires_at: row.expires_at
+    };
+    saveErrandMine();
+    state.errands = (state.errands || []).map(function (x) {
+      if (x.id !== id) return x;
+      return Object.assign({}, x, { status: 'accepted', has_phone: true, has_pickup_detail: !!row.pickup_detail, has_dropoff_detail: !!row.dropoff_detail });
+    });
+    markErrandSeenId(id, true);
+    renderErrandList();
+    toast('🤝 심부름을 수락했어요! 연락처와 상세 주소가 보여요.');
+  }
+
+  async function completeErrand(id) {
+    var mine = errandMine();
+    var token = '';
+    if (mine.accepted[id]) token = errandRiderToken();
+    else if (mine.posted[id]) token = mine.posted[id].requester_token || errandRequesterToken();
+    if (!token) { toast('내가 수락하거나 올린 심부름만 완료할 수 있어요.'); return; }
+    if (!cloudConfigured()) { toast('서버 연결 후에 완료할 수 있어요.'); return; }
+    var req = C.completeErrandRequest(cloudConfig(), id, token);
+    if (!req) return;
+    var res = await supaFetch(req);
+    if (!res.ok) {
+      toast('완료하지 못했어요: ' + C.apiErrorMessage(res.status, res.json));
+      return;
+    }
+    if (res.json !== true) {
+      toast('이미 끝났거나 내 심부름이 아니에요.');
+      loadErrands({ silent: true });
+      return;
+    }
+    delete mine.accepted[id];
+    delete mine.posted[id];
+    saveErrandMine();
+    state.errands = (state.errands || []).filter(function (x) { return x.id !== id; });
+    renderErrandList();
+    toast('✅ 심부름을 완료했어요');
+  }
+
+  async function cancelErrand(id) {
+    var mine = errandMine();
+    var rec = mine.posted[id];
+    if (!rec) { toast('내가 올린 심부름만 취소할 수 있어요.'); return; }
+    if (!cloudConfigured()) { toast('서버 연결 후에 취소할 수 있어요.'); return; }
+    var req = C.cancelErrandRequest(cloudConfig(), id, rec.requester_token || errandRequesterToken());
+    if (!req) return;
+    var res = await supaFetch(req);
+    if (!res.ok) {
+      toast('취소하지 못했어요: ' + C.apiErrorMessage(res.status, res.json));
+      return;
+    }
+    if (res.json !== true) {
+      toast('이미 끝났거나 내 심부름이 아니에요.');
+      loadErrands({ silent: true });
+      return;
+    }
+    delete mine.posted[id];
+    saveErrandMine();
+    state.errands = (state.errands || []).filter(function (x) { return x.id !== id; });
+    renderErrandList();
+    toast('❌ 심부름 요청을 취소했어요');
+  }
+
+  function copyErrandDetails(id) {
+    var e = errandFindById(id);
+    var rec = errandMine().accepted[id];
+    if (!e || !rec) return;
+    var lines = [];
+    lines.push('🙋 동네 심부름: ' + e.pickup + ' → ' + e.dropoff);
+    lines.push('출발: ' + (rec.pickup_detail || e.pickup));
+    lines.push('도착: ' + (rec.dropoff_detail || e.dropoff));
+    if (rec.phone) lines.push('요청자 연락처: ' + rec.phone);
+    copyToClipboard(lines.join('\n'));
+    toast('주소와 연락처를 복사했어요');
+  }
+
+  function onErrandListClick(ev) {
+    var t = ev && ev.target;
+    if (!t) return;
+    var el;
+    el = findErrandAttrTarget(t, 'data-errand-accept');
+    if (el) { state.errandAcceptConfirmId = el.getAttribute('data-errand-accept'); renderErrandList(); return; }
+    el = findErrandAttrTarget(t, 'data-errand-accept-no');
+    if (el) { state.errandAcceptConfirmId = ''; renderErrandList(); return; }
+    el = findErrandAttrTarget(t, 'data-errand-accept-yes');
+    if (el) { acceptErrand(el.getAttribute('data-errand-accept-yes')); return; }
+    el = findErrandAttrTarget(t, 'data-errand-complete');
+    if (el) { completeErrand(el.getAttribute('data-errand-complete')); return; }
+    el = findErrandAttrTarget(t, 'data-errand-cancel');
+    if (el) { cancelErrand(el.getAttribute('data-errand-cancel')); return; }
+    el = findErrandAttrTarget(t, 'data-errand-copy');
+    if (el) { copyErrandDetails(el.getAttribute('data-errand-copy')); return; }
+    el = findErrandAttrTarget(t, 'data-errand-tmap');
+    if (el) {
+      if (ev.preventDefault) ev.preventDefault();
+      var kind = el.getAttribute('data-errand-tmap');
+      var id = el.getAttribute('data-errand-id');
+      var e = errandFindById(id);
+      var rec = errandMine().accepted[id] || {};
+      var place = kind === 'pickup' ? (rec.pickup_detail || (e && e.pickup) || '') : (rec.dropoff_detail || (e && e.dropoff) || '');
+      errandOpenTmap(place);
+      return;
+    }
+  }
+
+  /* ── 실거리 추천 수고비 (Nominatim → OSRM · 요청자가 버튼을 누를 때만) ── */
+  function errandPublicPlace(text) {
+    var s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    // 동·호수·번지·층 같은 상세 숫자는 지오코딩 질의에서 뺀다 (개인정보 보호)
+    s = s.replace(/\s*\d+\s*동(\s*\d+\s*호)?/g, '')
+      .replace(/\s*\d+\s*호/g, '')
+      .replace(/\s*\d+\s*층/g, '')
+      .replace(/\s*\d+\s*번지/g, '')
+      .replace(/\s*\d+\s*-\s*\d+/g, '');
+    var tokens = s.split(' ').filter(Boolean);
+    if (tokens.length > 3) tokens = tokens.slice(0, 3);
+    return tokens.join(' ').trim();
+  }
+
+  function errandGeocodeQuery(region, place) {
+    var p = errandPublicPlace(place);
+    var r = String(region || '').trim();
+    if (!p) return '';
+    if (r && p.indexOf(r) !== 0) return r + ' ' + p;
+    return p;
+  }
+
+  function fetchJsonWithTimeout(url, opts, timeoutMs) {
+    if (!url) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; resolve(null); } }, timeoutMs || ERRAND_GEO_TIMEOUT_MS);
+      Promise.resolve().then(function () { return fetch(url, opts); }).then(function (res) {
+        if (!res || !res.ok) { if (!done) { done = true; try { clearTimeout(timer); } catch (e) {} resolve(null); } return; }
+        return res.json().then(function (j) {
+          if (!done) { done = true; try { clearTimeout(timer); } catch (e) {} resolve(j); }
+        }, function () {
+          if (!done) { done = true; try { clearTimeout(timer); } catch (e) {} resolve(null); }
+        });
+      }).catch(function () {
+        if (!done) { done = true; try { clearTimeout(timer); } catch (e) {} resolve(null); }
+      });
+    });
+  }
+
+  async function recommendErrandFee() {
+    var status = $('errandFeeStatus');
+    var btn = $('errandFeeRecommendBtn');
+    if (btn && btn.disabled) return;
+    var region = String(($('errandRegion') && $('errandRegion').value) || '').trim();
+    var pickupFull = String(($('errandPickupDetail') && $('errandPickupDetail').value) || '').trim() || String(($('errandPickup') && $('errandPickup').value) || '').trim();
+    var dropoffFull = String(($('errandDropoffDetail') && $('errandDropoffDetail').value) || '').trim() || String(($('errandDropoff') && $('errandDropoff').value) || '').trim();
+    if (!pickupFull || !dropoffFull) {
+      if (status) status.textContent = '출발·도착을 먼저 적어 주세요.';
+      toast('출발·도착을 먼저 적어 주세요');
+      return;
+    }
+    var q1 = errandGeocodeQuery(region, pickupFull);
+    var q2 = errandGeocodeQuery(region, dropoffFull);
+    if (btn) { btn.disabled = true; btn.textContent = '📏 실거리 계산 중…'; }
+    if (status) status.textContent = '출발·도착 위치를 찾아 도로 실거리를 재는 중…';
+    try {
+      var h1 = await fetchJsonWithTimeout(C.errandGeocodeUrl(q1), null, ERRAND_GEO_TIMEOUT_MS);
+      var hit1 = C.parseGeocodeHit(h1);
+      var h2 = await fetchJsonWithTimeout(C.errandGeocodeUrl(q2), null, ERRAND_GEO_TIMEOUT_MS);
+      var hit2 = C.parseGeocodeHit(h2);
+      if (!hit1 || !hit2) {
+        if (status) status.textContent = '위치를 찾지 못했어요. 수고비를 직접 적어 주세요.';
+        toast('위치를 찾지 못했어요 — 수고비를 직접 적어 주세요');
+        return;
+      }
+      var osrm = await fetchJsonWithTimeout(C.errandOsrmUrl(hit1, hit2), null, ERRAND_GEO_TIMEOUT_MS);
+      var km = C.parseOsrmKm(osrm);
+      if (km === null) {
+        if (status) status.textContent = '실거리를 재지 못했어요. 수고비를 직접 적어 주세요.';
+        toast('실거리를 재지 못했어요 — 수고비를 직접 적어 주세요');
+        return;
+      }
+      var fee = C.estimateErrandFee(km);
+      var feeEl = $('errandFee');
+      if (feeEl) feeEl.value = String(fee);
+      state.errandDistanceKm = km;
+      if (status) status.textContent = '📏 실거리 약 ' + km.toFixed(1) + 'km → 참고용 예상 수고비 ' + X.formatWon(fee) + ' (기본 5,000원 + 2km 초과 1km당 1,000원)';
+      toast('📏 참고용 예상 수고비예요: ' + X.formatWon(fee));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '📏 실거리로 수고비 추천'; }
+    }
+  }
+
+  function setErrandPostStatus(msg) {
+    var st = $('errandPostStatus');
+    if (st) st.textContent = String(msg || '');
+  }
+
+  async function submitErrandRequest(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (state.errandPosting) return;
+    var region = A.cleanLine($('errandRegion') && $('errandRegion').value, 20);
+    var pickup = A.cleanLine($('errandPickup') && $('errandPickup').value, 60);
+    var dropoff = A.cleanLine($('errandDropoff') && $('errandDropoff').value, 60);
+    var body = A.cleanLine($('errandBody') && $('errandBody').value, 240);
+    var feeRaw = $('errandFee') ? String($('errandFee').value || '').trim() : '';
+    var fee = Number(feeRaw);
+    var phoneRaw = String(($('errandPhone') && $('errandPhone').value) || '').trim();
+    var phone = phoneRaw.replace(/[^0-9+\-]/g, '').slice(0, 30);
+    var pickupDetail = A.cleanLine($('errandPickupDetail') && $('errandPickupDetail').value, 120);
+    var dropoffDetail = A.cleanLine($('errandDropoffDetail') && $('errandDropoffDetail').value, 120);
+    var vehicle = C.errandVehicleOf(state.errandVehicle);
+
+    if (!region) { setErrandPostStatus('지역을 적어 주세요.'); toast('지역을 적어 주세요'); return; }
+    if (!pickup || !dropoff) { setErrandPostStatus('출발·도착 동 이름을 적어 주세요.'); toast('출발·도착 동 이름을 적어 주세요'); return; }
+    if (body.length < 2) { setErrandPostStatus('할 일 내용을 2자 이상 적어 주세요.'); toast('할 일 내용을 적어 주세요'); return; }
+    if (feeRaw === '' || !isFinite(fee) || fee < 0 || fee > 500000) { setErrandPostStatus('수고비를 0~500,000원 사이로 적어 주세요.'); toast('수고비를 적어 주세요'); return; }
+    if (phone.length < 4) { setErrandPostStatus('연락처를 적어 주세요 (수락한 라이더에게만 보여요).'); toast('연락처를 적어 주세요'); return; }
+    if (!cloudConfigured()) { setErrandPostStatus('서버 연결 후에 올릴 수 있어요.'); toast('서버 연결 후에 올릴 수 있어요'); return; }
+
+    state.errandPosting = true;
+    try {
+      var req = C.createErrandRequest(cloudConfig(), {
+        region: region, pickup: pickup, dropoff: dropoff, body: body,
+        fee_krw: Math.round(fee), distance_km: state.errandDistanceKm,
+        phone: phone, requester_token: errandRequesterToken(),
+        pickup_detail: pickupDetail, dropoff_detail: dropoffDetail,
+        vehicle_type: vehicle
+      });
+      var res = await supaFetch(req);
+      if (!res.ok) {
+        var emsg = (res.json && (res.json.message || res.json.hint)) || C.apiErrorMessage(res.status, res.json);
+        setErrandPostStatus('올리지 못했어요: ' + emsg);
+        toast('심부름 요청을 올리지 못했어요');
+        return;
+      }
+      var created = C.parseErrandRequests(res.json)[0] || null;
+      if (created) {
+        var mine = errandMine();
+        mine.posted[created.id] = {
+          requester_token: errandRequesterToken(),
+          phone: phone,
+          pickup_detail: pickupDetail,
+          dropoff_detail: dropoffDetail,
+          created_at: created.created_at,
+          rider_phone: ''
+        };
+        saveErrandMine();
+        markErrandSeenId(created.id, true);   // 내가 올린 글은 알림 0
+      }
+      if ($('errandPickup')) $('errandPickup').value = '';
+      if ($('errandDropoff')) $('errandDropoff').value = '';
+      if ($('errandBody')) $('errandBody').value = '';
+      if ($('errandFee')) $('errandFee').value = '';
+      if ($('errandPickupDetail')) $('errandPickupDetail').value = '';
+      if ($('errandDropoffDetail')) $('errandDropoffDetail').value = '';
+      state.errandDistanceKm = null;
+      state.errandVehicle = 'any';
+      updateErrandVehicleUI();
+      setErrandPostStatus('요청을 올렸어요! 같은 지역 라이더에게 알림이 가요.');
+      toast('🙋 심부름 요청을 올렸어요');
+      setErrandSub('list');
+      await loadErrands({ silent: true });
+    } finally {
+      state.errandPosting = false;
+    }
+  }
+
+  function updateErrandVehicleUI() {
+    var btns = document.querySelectorAll('#errandVehicleSeg .seg-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-vehicle') === state.errandVehicle;
+      btns[i].classList.toggle('is-active', on);
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function setErrandSub(sub) {
+    var s = (sub === 'post') ? 'post' : 'list';
+    state.errandSub = s;
+    var lp = $('errandListPanel');
+    var pp = $('errandPostPanel');
+    if (lp) lp.hidden = (s !== 'list');
+    if (pp) pp.hidden = (s !== 'post');
+    var tl = $('errandTabList');
+    var tp = $('errandTabPost');
+    if (tl) { tl.classList.toggle('is-active', s === 'list'); tl.setAttribute('aria-selected', s === 'list' ? 'true' : 'false'); }
+    if (tp) { tp.classList.toggle('is-active', s === 'post'); tp.setAttribute('aria-selected', s === 'post' ? 'true' : 'false'); }
+    if (s === 'post' && $('errandRegion') && !String($('errandRegion').value || '').trim()) {
+      $('errandRegion').value = String(state.settings.city || '');
+    }
+  }
+
+  function openErrandSheet(sub) {
+    var sheet = $('errandSheet');
+    if (!sheet) return;
+    sheet.hidden = false;
+    state.errandAcceptConfirmId = '';
+    if ($('errandRegion') && !String($('errandRegion').value || '').trim()) $('errandRegion').value = String(state.settings.city || '');
+    updateErrandVehicleUI();
+    setErrandSub(sub || state.errandSub || 'list');
+    renderErrandList();
+    loadErrands({ silent: true });
+  }
+
+  function closeErrandSheet() {
+    var sheet = $('errandSheet');
+    if (!sheet || sheet.hidden) return;
+    sheet.hidden = true;
+    state.errandAcceptConfirmId = '';
+    stopErrandVoice();
+  }
+
+  /* ── 🎤 말로 할 일 적기 ── */
+  function setErrandVoiceUI(on) {
+    var b = $('errandVoiceBtn');
+    if (!b) return;
+    b.classList.toggle('is-listening', on);
+    b.textContent = on ? '🎤 듣는 중… (눌러서 멈추기)' : '🎤 말로 적기';
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  function stopErrandVoice() {
+    if (state.errandRec) { try { state.errandRec.stop(); } catch (e) {} }
+    state.errandVoiceListening = false;
+    state.errandRec = null;
+    setErrandVoiceUI(false);
+  }
+
+  function finishErrandVoice(text) {
+    var t = A.cleanLine(text, 240);
+    state.errandVoiceListening = false;
+    state.errandRec = null;
+    setErrandVoiceUI(false);
+    if (!t) return;
+    if ($('errandBody')) $('errandBody').value = t;
+    setErrandPostStatus('들린 내용을 할 일 칸에 넣었어요 — 확인하고 고쳐도 돼요.');
+  }
+
+  function startErrandVoice() {
+    if (!speechRecognitionAvailable()) {
+      setErrandPostStatus('이 브라우저에서는 음성 인식을 쓸 수 없어요. 할 일 칸에 직접 적어 주세요.');
+      toast('할 일 칸에 직접 적어 주세요');
+      return;
+    }
+    if (state.errandVoiceListening && state.errandRec) {
+      try { state.errandRec.stop(); } catch (e) {}
+      return;
+    }
+    try {
+      var rec = newSpeechRecognition();
+      rec.lang = 'ko-KR';
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.maxAlternatives = 5;
+      rec.onresult = function (ev) {
+        var interim = '', finalText = '', hadFinal = false;
+        try {
+          for (var i = 0; i < ev.results.length; i++) {
+            var r = ev.results[i];
+            var t = X.pickBestSpeechAlternative(r, 'community');
+            if (r.isFinal) { hadFinal = true; if (t) finalText += (finalText ? ' ' : '') + t.trim(); }
+            else if (t) interim += (interim ? ' ' : '') + t;
+          }
+        } catch (e) {}
+        var combined = (finalText + (interim ? ' ' + interim.trim() : '')).trim();
+        if (interim) setErrandPostStatus('듣는 중: “' + interim.trim() + '”');
+        if (finalText && finalText.trim()) {
+          state.errandGotFinal = true;
+          state.errandInterim = combined;
+          try { rec.stop(); } catch (e) {}
+          finishErrandVoice(combined);
+        } else if (hadFinal) {
+          state.errandVoiceListening = false;
+          state.errandRec = null;
+          setErrandVoiceUI(false);
+          try { rec.stop(); } catch (e) {}
+          setErrandPostStatus(X.SPEECH_NOISE_ONLY_TEXT);
+          toast(X.SPEECH_NOISE_ONLY_TEXT);
+        }
+      };
+      rec.onerror = function (ev) {
+        var err = (ev && ev.error) ? ev.error : 'unknown';
+        if (err === 'aborted') return;
+        var pending = (state.errandInterim || '').trim();
+        if (err === 'no-speech' && pending.length >= 2) {
+          state.errandGotFinal = true;
+          finishErrandVoice(pending);
+          return;
+        }
+        state.errandVoiceListening = false;
+        state.errandRec = null;
+        setErrandVoiceUI(false);
+        setErrandPostStatus(communityRecErrorText(err));
+      };
+      rec.onend = function () {
+        if (state.errandVoiceListening) {
+          var pending = (state.errandInterim || '').trim();
+          if (!state.errandGotFinal && pending.length >= 2) {
+            state.errandGotFinal = true;
+            finishErrandVoice(pending);
+          } else {
+            state.errandVoiceListening = false;
+            state.errandRec = null;
+            setErrandVoiceUI(false);
+          }
+        }
+      };
+      rec.onstart = function () { setErrandPostStatus('듣는 중… 예) “편의점에서 약 받아서 전달해 주세요”'); };
+      state.errandRec = rec;
+      state.errandVoiceListening = true;
+      state.errandGotFinal = false;
+      state.errandInterim = '';
+      setErrandVoiceUI(true);
+      setErrandPostStatus('듣는 중… 예) “편의점에서 약 받아서 전달해 주세요”');
+      rec.start();
+    } catch (e) {
+      state.errandVoiceListening = false;
+      state.errandRec = null;
+      setErrandVoiceUI(false);
+      setErrandPostStatus('마이크를 시작할 수 없어요: ' + ((e && e.message) ? e.message : '알 수 없는 오류'));
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
    * v2.17.32 🔙 안드로이드 뒤로 가기 · 하단 바 높이 동기화
    * ------------------------------------------------------------------ */
 
@@ -13319,6 +14333,7 @@
       return 'exit';
     }
     var sheets = [
+      ['errandSheet', closeErrandSheet],   // v2.19.0 🙋 동네 심부름 시트
       ['urgentGuideSheet', closeUrgentGuide],
       ['urgentSheet', closeUrgentSheet],
       ['inboxSheet', closeInbox],
@@ -13452,6 +14467,7 @@
     setDeliveryQuickPlatform(state.deliveryQuickPlatform);
     refreshBannerAds();
     loadCommunity({ silent: true });
+    loadErrands({ silent: true });   // v2.19.0 🙋 동네 심부름 — 첫 목록은 조용히 기준으로만 저장
     refreshPhotos();
     consumeShareTargetIfAny();
     // v2.16.1: 📲 홈 화면에 설치 띠 (beforeinstallprompt · 이미 앱 모드거나 × 닫았으면 안 보임)
@@ -13487,6 +14503,13 @@
         loadCommunity({ silent: true, watch: true });
       }
     }, COMMUNITY_POLL_MS);
+
+    // v2.19.0 🙋 동네 심부름 새 요청 확인 (15초마다 · 화면이 보일 때만 · 같은 지역 open 만 알림)
+    setInterval(function () {
+      try { if (document.hidden) return; } catch (e) {}
+      if (!cloudConfigured()) return;
+      loadErrands({ silent: true, watch: true });
+    }, ERRAND_POLL_MS);
 
     // 서비스 워커 (PWA 오프라인 캐시)
     if ('serviceWorker' in navigator) {

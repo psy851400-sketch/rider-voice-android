@@ -52,6 +52,11 @@ import java.util.TimeZone;
  * v2.18.0 라이더 보이스 — 전경 서비스(Foreground Service) 감시.
  *  (Firebase·Google Play Services 없이 순수 Android SDK 만으로 동작)
  *
+ *  ⓪ v2.19.0 🙋 동네 심부름 백그라운드 폴링 — 같은 10초 루프에서 list_errand_requests RPC({"p_limit":5})를
+ *     가볍게 함께 조회(실패해도 긴급 폴링에 영향 0) · 같은 지역 open 새 심부름이면 rider_errand 채널
+ *     IMPORTANCE_HIGH 헤드업 알림 + 진동 + 네이티브 TTS("새 심부름 요청이 왔어요! ○○, 수고비 ○원."
+ *     · vehicle_type=car 이면 "차량 필요한 심부름이 왔어요!") · seen_errand_ids 중복 0 ·
+ *     앱이 보이면 WebView JS 가 알리고 markErrandSeen 으로 공유한다.
  *  ① 긴급 단속 알림 백그라운드 폴링 — Supabase community_posts(urgent=true)를 10초마다 HttpURLConnection 으로 조회,
  *     30분 만료·같은 지역(scope) 필터·확인한 id(SharedPreferences) 기억으로 중복 울림 0건.
  *     새 긴급 글이면 헤드업 알림(rider_urgent 채널) + 진동 + 네이티브 TTS 낭독.
@@ -80,6 +85,10 @@ public class RiderMonitorService extends Service {
     public static final String KEY_RADIUS_M = "radius_m";
     public static final String KEY_RUNNING = "running";
     public static final String KEY_SEEN_URGENT_IDS = "seen_urgent_ids";
+    public static final String KEY_SEEN_ERRAND_IDS = "seen_errand_ids";   // v2.19.0 🙋 동네 심부름 — 이미 알린 심부름 id
+    public static final String KEY_LAST_ERRAND_CHECK_AT = "last_errand_check_at";
+    public static final String KEY_LAST_ERRAND_ALERT_ID = "last_errand_alert_id";
+    public static final String KEY_LAST_ERRAND_ALERT_AT = "last_errand_alert_at";
     public static final String KEY_REAR_ALERTED = "rear_alerted_json";
     public static final String KEY_LAST_URGENT_CHECK_AT = "last_urgent_check_at";
     public static final String KEY_LAST_URGENT_ALERT_ID = "last_urgent_alert_id";
@@ -91,9 +100,12 @@ public class RiderMonitorService extends Service {
     static final String CHANNEL_MONITOR = "rider_monitor";
     static final String CHANNEL_URGENT = "rider_urgent";
     static final String CHANNEL_REAR = "rider_rear";
+    static final String CHANNEL_ERRAND = "rider_errand";   // v2.19.0 🙋 동네 심부름 알림
     private static final int NOTIF_ID_MONITOR = 4101;
     private static final int NOTIF_ID_URGENT = 4102;
     private static final int NOTIF_ID_REAR = 4103;
+    private static final int NOTIF_ID_ERRAND = 4104;
+    private static final int SEEN_ERRAND_MAX = 40;
     private static final long URGENT_POLL_INTERVAL_MS = 10000L;
     private static final long URGENT_TTL_MS = 30L * 60L * 1000L;
     private static final long CONFIG_TICK_MS = 2000L;
@@ -276,6 +288,14 @@ public class RiderMonitorService extends Service {
             urgent.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             if (sound != null) urgent.setSound(sound, notifAttrs);
             nm.createNotificationChannel(urgent);
+
+            NotificationChannel errand = new NotificationChannel(CHANNEL_ERRAND, "동네 심부름 요청", NotificationManager.IMPORTANCE_HIGH);
+            errand.setDescription("같은 지역 라이더가 도와줄 동네 심부름 요청 (소리·진동·음성 · 차량 필요는 먼저 안내)");
+            errand.enableVibration(true);
+            errand.setVibrationPattern(new long[]{0, 300, 150, 300});
+            errand.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            if (sound != null) errand.setSound(sound, notifAttrs);
+            nm.createNotificationChannel(errand);
 
             NotificationChannel rear = new NotificationChannel(CHANNEL_REAR, "후면 단속카메라 알림", NotificationManager.IMPORTANCE_HIGH);
             rear.setDescription("후면 단속카메라가 가까워지면 알려 주는 알림 (소리·진동·음성)");
@@ -559,6 +579,10 @@ public class RiderMonitorService extends Service {
                     pollUrgentOnce();
                 } catch (Exception ignored) {
                 }
+                try {
+                    pollErrandOnce();   // v2.19.0 🙋 동네 심부름 — 실패해도 긴급 폴링에 영향 0
+                } catch (Exception ignored) {
+                }
             });
             scheduleUrgentPoll(URGENT_POLL_INTERVAL_MS);
         }
@@ -642,6 +666,133 @@ public class RiderMonitorService extends Service {
         }
     }
 
+    /* ───────────────────────── v2.19.0 🙋 동네 심부름 폴링 (같은 10초 루프) ───────────────────────── */
+
+    private void pollErrandOnce() {
+        if (!running) return;
+        String base = prefs.getString(KEY_SUPA_URL, "");
+        String key = prefs.getString(KEY_SUPA_KEY, "");
+        if (base == null || base.isEmpty() || key == null || key.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        String url = base.replaceAll("/+$", "") + "/rest/v1/rpc/list_errand_requests";
+        String json = httpPostJson(url, key, "{\"p_limit\":5}");
+        if (json == null || json.trim().isEmpty()) return;
+        prefs.edit().putLong(KEY_LAST_ERRAND_CHECK_AT, now).apply();
+
+        JSONArray arr;
+        try {
+            arr = new JSONArray(json);
+        } catch (Exception e) {
+            return;
+        }
+        String viewerScope = regionScopeOf(prefs.getString(KEY_REGION, ""));
+        List<String> seen = loadSeenIds(KEY_SEEN_ERRAND_IDS);
+        JSONObject newest = null;
+        long newestAt = 0;
+        List<JSONObject> active = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject p = arr.optJSONObject(i);
+            if (p == null) continue;
+            if (!"open".equals(p.optString("status", ""))) continue;   // open 만 알림 (accepted 제외)
+            long created = parseIsoMs(p.optString("created_at", ""));
+            if (created <= 0) continue;
+            String scope = regionScopeOf(p.optString("region", ""));
+            if (!sameUrgentRegion(scope, viewerScope)) continue;       // 같은 지역만 (기본 지역 비면 전국)
+            active.add(p);
+            String id = p.optString("id", "");
+            if (id.isEmpty() || seen.contains(id)) continue;
+            if (newest == null || created > newestAt) {
+                newest = p;
+                newestAt = created;
+            }
+        }
+        if (newest == null) return;
+        if (appForeground) return;   // 앱이 보이면 WebView JS 가 알린다 (JS 가 markErrandSeen 호출)
+
+        // 밀린 심부름을 무더기로 울리지 않도록: 가장 최신 1건만 울리고 나머지 활성 글은 조용히 확인 처리
+        for (JSONObject p : active) {
+            long c = parseIsoMs(p.optString("created_at", ""));
+            if (c <= newestAt) addSeenId(seen, p.optString("id", ""));
+        }
+        addSeenId(seen, newest.optString("id", ""));
+        saveSeenIds(KEY_SEEN_ERRAND_IDS, seen);
+
+        fireErrandAlert(newest);
+    }
+
+    private void fireErrandAlert(JSONObject errand) {
+        try {
+            String id = errand.optString("id", "");
+            String region = errand.optString("region", "");
+            String pickup = errand.optString("pickup", "");
+            String dropoff = errand.optString("dropoff", "");
+            int fee = errand.optInt("fee_krw", 0);
+            String vehicle = errand.optString("vehicle_type", "any");
+            String where = pickup.isEmpty() ? region : pickup;
+            String feeText = String.format(Locale.US, "%,d원", fee);
+            String route = pickup.isEmpty() ? "" : (pickup + (dropoff.isEmpty() ? "" : " → " + dropoff) + " · ");
+            String text = route + "수고비 " + feeText;
+            String title = "car".equals(vehicle) ? "🚗 차량 필요한 심부름" : "🙋 동네 심부름 요청";
+            postHighNotification(NOTIF_ID_ERRAND, CHANNEL_ERRAND, title, text, NotificationCompat.CATEGORY_SOCIAL);
+            vibrate(new long[]{0, 300, 150, 300});
+            mainHandler.post(() -> speakNow("errand-" + (++ttsSeq), errandSpeechText(vehicle, where, fee), 1.0f, "normal"));
+            prefs.edit()
+                    .putString(KEY_LAST_ERRAND_ALERT_ID, id)
+                    .putLong(KEY_LAST_ERRAND_ALERT_AT, System.currentTimeMillis())
+                    .apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** v2.19.0: "새 심부름 요청이 왔어요! 퇴계동, 수고비 10000원." · 차량 필요면 "차량 필요한 심부름이 왔어요!" 먼저 */
+    static String errandSpeechText(String vehicle, String place, int fee) {
+        String p = place == null ? "" : place.trim();
+        String head = "car".equals(vehicle) ? "차량 필요한 심부름이 왔어요! " : "새 심부름 요청이 왔어요! ";
+        if (p.isEmpty()) return head + "수고비 " + fee + "원.";
+        return head + p + ", 수고비 " + fee + "원.";
+    }
+
+    private String httpPostJson(String urlStr, String anonKey, String jsonBody) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("apikey", anonKey);
+            // sb_publishable_… 신형 키는 JWT 가 아니라 Authorization 에 넣지 않는다 (cloud.js 와 같은 규칙)
+            if (anonKey != null && !anonKey.toLowerCase(Locale.ROOT).startsWith("sb_")) {
+                conn.setRequestProperty("Authorization", "Bearer " + anonKey);
+            }
+            byte[] out = (jsonBody == null ? "{}" : jsonBody).getBytes("UTF-8");
+            java.io.OutputStream os = conn.getOutputStream();
+            os.write(out);
+            os.flush();
+            os.close();
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.disconnect();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
     private String httpGet(String urlStr, String anonKey) {
         HttpURLConnection conn = null;
         try {
@@ -679,9 +830,13 @@ public class RiderMonitorService extends Service {
     /* ── 긴급 확인 id 저장 ── */
 
     private List<String> loadSeenUrgentIds() {
+        return loadSeenIds(KEY_SEEN_URGENT_IDS);
+    }
+
+    private List<String> loadSeenIds(String prefKey) {
         List<String> out = new ArrayList<>();
         try {
-            JSONArray a = new JSONArray(prefs.getString(KEY_SEEN_URGENT_IDS, "[]"));
+            JSONArray a = new JSONArray(prefs.getString(prefKey, "[]"));
             for (int i = 0; i < a.length(); i++) {
                 String s = a.optString(i, "");
                 if (!s.isEmpty()) out.add(s);
@@ -695,14 +850,19 @@ public class RiderMonitorService extends Service {
         if (id == null || id.isEmpty()) return;
         seen.remove(id);
         seen.add(id);
-        while (seen.size() > SEEN_URGENT_MAX) seen.remove(0);
+        int max = Math.max(SEEN_URGENT_MAX, SEEN_ERRAND_MAX);
+        while (seen.size() > max) seen.remove(0);
     }
 
     private void saveSeenUrgentIds(List<String> seen) {
+        saveSeenIds(KEY_SEEN_URGENT_IDS, seen);
+    }
+
+    private void saveSeenIds(String prefKey, List<String> seen) {
         try {
             JSONArray a = new JSONArray();
             for (String s : seen) a.put(s);
-            prefs.edit().putString(KEY_SEEN_URGENT_IDS, a.toString()).apply();
+            prefs.edit().putString(prefKey, a.toString()).apply();
         } catch (Exception ignored) {
         }
     }

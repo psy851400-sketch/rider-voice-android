@@ -258,17 +258,84 @@ def main() -> int:
     # www/app.js 쪽 뒤로가기 훅이 있어야 MainActivity 와 짝이 맞는다
     app_js_www = (ROOT / "www" / "app.js").read_text(encoding="utf-8")
     check("window.__rvHandleBack = rvHandleBack;" in app_js_www, "www/app.js 에 뒤로가기 훅(__rvHandleBack) 없음")
-    # v2.18.1: 설정 기본 지역 원탭 버튼(전국·춘천시·…·📍 내 위치로 자동 맞추기) + 앱 버전 v2.18.1
+    # v2.18.1: 설정 기본 지역 원탭 버튼(전국·춘천시·…·📍 내 위치로 자동 맞추기) + 앱 버전 v2.18.1 (v2.19.0 으로 갱신)
+    app_html_www = (ROOT / "www" / "index.html").read_text(encoding="utf-8")
     for needle, msg in [
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.18.1';", "www/app.js APP_VERSION 이 v2.18.1 이 아님"),
+        ("var APP_VERSION = 'v2.19.0';", "www/app.js APP_VERSION 이 v2.19.0 이 아님"),
     ]:
-        check(needle in app_js_www or needle in (ROOT / "www" / "index.html").read_text(encoding="utf-8"), msg)
+        check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.18.1';" in sw_js_www and "rider-voice-app-v68" in sw_js_www,
-          "www/sw.js 가 v68 / SW_APP_VERSION v2.18.1 이 아님")
+    check("var SW_APP_VERSION = 'v2.19.0';" in sw_js_www and "rider-voice-app-v69" in sw_js_www,
+          "www/sw.js 가 v69 / SW_APP_VERSION v2.19.0 이 아님")
+
+    # v2.19.0: 🙋 동네 심부름 요청·알림 — 웹앱(www) + 네이티브(RiderMonitorService·RiderNativePlugin)
+    for needle, msg in [
+        ("id=\"homeErrandBtn\"", "www/index.html 에 홈 동네 심부름 카드(#homeErrandBtn) 없음"),
+        ("id=\"errandSheet\"", "www/index.html 에 #errandSheet 시트 없음"),
+        ("id=\"errandTabList\"", "www/index.html 에 🙋 심부름 보기 서브탭 없음"),
+        ("id=\"errandTabPost\"", "www/index.html 에 ✍️ 요청 올리기 서브탭 없음"),
+        ("id=\"errandPickupDetail\"", "www/index.html 에 출발 상세 주소(🔒 비공개) 칸 없음"),
+        ("id=\"errandDropoffDetail\"", "www/index.html 에 도착 상세 주소(🔒 비공개) 칸 없음"),
+        ("id=\"errandVehicleSeg\"", "www/index.html 에 희망 이동수단 칩(상관없음/오토바이/차량) 없음"),
+        ("data-vehicle=\"car\"", "www/index.html 에 🚗 차량(큰 짐·많음) 칩 없음"),
+        ("id=\"errandFeeRecommendBtn\"", "www/index.html 에 📏 실거리로 수고비 추천 버튼 없음"),
+        ("🔒 수락한 라이더에게만 보여요", "www/index.html 에 🔒 비공개 안내 배지 없음"),
+    ]:
+        check(needle in app_html_www, msg)
+    for needle, msg in [
+        ("function loadErrands(", "www/app.js 에 loadErrands 없음"),
+        ("function maybeAlertNewErrands(", "www/app.js 에 새 심부름 알림(maybeAlertNewErrands) 없음"),
+        ("function acceptErrand(", "www/app.js 에 acceptErrand 없음"),
+        ("function completeErrand(", "www/app.js 에 completeErrand 없음"),
+        ("function cancelErrand(", "www/app.js 에 cancelErrand 없음"),
+        ("function recommendErrandFee(", "www/app.js 에 OSRM 수고비 추천(recommendErrandFee) 없음"),
+        ("function errandTmapHref(", "www/app.js 에 티맵 연결(errandTmapHref) 없음"),
+        ("function errandAlertSpeech(", "www/app.js 에 심부름 알림 음성(errandAlertSpeech) 없음"),
+        ("차량 필요한 심부름이 왔어요!", "www/app.js 에 차량 필요 알림 문구 없음"),
+        ("riderNativeCall('markErrandSeen'", "www/app.js 에 markErrandSeen 네이티브 공유 없음"),
+        ("['errandSheet', closeErrandSheet]", "www/app.js 뒤로 가기(__rvHandleBack)에 errandSheet 없음"),
+        ("'rider_voice_errand_mine_v1'", "www/app.js 에 수락한 연락처 저장 키 없음"),
+        ("C.listErrandRequestsRequest(", "www/app.js list_errand_requests 호출 없음"),
+    ]:
+        check(needle in app_js_www, msg)
+    cloud_js_www = (ROOT / "www" / "cloud.js").read_text(encoding="utf-8")
+    for needle, msg in [
+        ("/rest/v1/rpc/list_errand_requests", "www/cloud.js list_errand_requests RPC 없음"),
+        ("/rest/v1/rpc/create_errand_request", "www/cloud.js create_errand_request RPC 없음"),
+        ("/rest/v1/rpc/accept_errand_request", "www/cloud.js accept_errand_request RPC 없음"),
+        ("/rest/v1/rpc/complete_errand_request", "www/cloud.js complete_errand_request RPC 없음"),
+        ("/rest/v1/rpc/cancel_errand_request", "www/cloud.js cancel_errand_request RPC 없음"),
+        ("/rest/v1/rpc/get_my_errand_contact", "www/cloud.js get_my_errand_contact RPC 없음"),
+        ("router.project-osrm.org", "www/cloud.js OSRM 실거리 URL 없음"),
+        ("function estimateErrandFee(", "www/cloud.js OSRM 수고비 계산(estimateErrandFee) 없음"),
+        ("p_vehicle_type", "www/cloud.js vehicle_type 전달 없음"),
+        ("p_pickup_detail", "www/cloud.js pickup_detail 전달 없음"),
+    ]:
+        check(needle in cloud_js_www, msg)
+    for needle, msg in [
+        ("CHANNEL_ERRAND = \"rider_errand\"", "RiderMonitorService 에 rider_errand 채널 없음"),
+        ("NOTIF_ID_ERRAND", "RiderMonitorService 에 심부름 알림 id 없음"),
+        ("KEY_SEEN_ERRAND_IDS", "RiderMonitorService 에 seen_errand_ids 없음"),
+        ("private void pollErrandOnce()", "RiderMonitorService 에 pollErrandOnce 없음"),
+        ("private void fireErrandAlert(JSONObject", "RiderMonitorService 에 fireErrandAlert 없음"),
+        ("/rest/v1/rpc/list_errand_requests", "RiderMonitorService 에 list_errand_requests 폴링 없음"),
+        ("\\\"p_limit\\\":5", "RiderMonitorService 에 p_limit 5 요청 없음"),
+        ("httpPostJson(", "RiderMonitorService 에 POST JSON 헬퍼 없음"),
+        ("static String errandSpeechText(", "RiderMonitorService 에 errandSpeechText 없음"),
+        ("차량 필요한 심부름이 왔어요!", "RiderMonitorService 에 차량 필요 알림 문구 없음"),
+        ("새 심부름 요청이 왔어요!", "RiderMonitorService 에 심부름 알림 문구 없음"),
+        ("pollErrandOnce();", "RiderMonitorService 10초 루프에서 pollErrandOnce 호출 없음"),
+    ]:
+        check(needle in service_src, msg)
+    for needle, msg in [
+        ("public void markErrandSeen(PluginCall call)", "RiderNativePlugin 에 markErrandSeen 없음"),
+        ("KEY_SEEN_ERRAND_IDS", "RiderNativePlugin 에 seen_errand_ids 저장 없음"),
+        ("lastErrandAlertId", "RiderNativePlugin 상태에 lastErrandAlertId 없음"),
+    ]:
+        check(needle in plugin_src, msg)
 
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}

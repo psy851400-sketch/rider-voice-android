@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - cloud.js (v2.18.1)
+ * 라이더 보이스 - cloud.js (v2.19.0)
+ * v2.19.0: 🙋 동네 심부름 요청·알림 — ① errand_requests RPC 빌더·파서 추가: list_errand_requests(공개 목록 — phone·pickup_detail·dropoff_detail·requester_token·rider_token·rider_phone 없음 · has_* boolean · vehicle_type 만) · create_errand_request(30초 1건 · pickup_detail·dropoff_detail·vehicle_type 포함) · accept_errand_request(성공한 라이더에게만 phone·상세 주소 1회 반환) · complete_errand_request · cancel_errand_request · get_my_errand_contact(요청자만 라이더 연락처) ② 실거리 추천 수고비: estimateErrandFee = 기본 5,000원 + 2km 초과 1km당 1,000원(500원 반올림) ③ Nominatim 검색(errandGeocodeUrl·parseGeocodeHit) → OSRM 도로 실거리(errandOsrmUrl·parseOsrmKm) — 요청자가 버튼을 누를 때만 호출 ④ 차량 필요(car)·오토바이(bike)·무관(any) vehicle_type 정규화
  * v2.18.1: ✍️ 한글 입력·원탭 지역 버튼 — 서버 통신 변경 없음(버전 표기만 v2.18.1 · 기본 지역은 기존과 같이 push_subscriptions.region 으로 갱신)
  * v2.18.0: 🚀 2단계 네이티브 앱 — 서버 통신 변경 없음(버전 표기만 v2.18.0 · 전경 서비스도 같은 community_posts urgent 조회 규칙 사용)
  * v2.17.32: 🔧 큰 글씨 레이아웃 수리 + 뒤로 가기 훅 — 서버 통신 변경 없음(버전 표기만 v2.17.32 · Supabase 경로 그대로)
@@ -686,6 +687,247 @@
     };
   }
 
+  /* ───────────── v2.19.0 🙋 동네 심부름 (errand_requests) ─────────────
+   *  · 공개 목록(list_errand_requests RPC): phone·pickup_detail·dropoff_detail·requester_token·
+   *    rider_token·rider_phone 은 내려오지 않는다 — has_phone·has_pickup_detail·has_dropoff_detail·
+   *    vehicle_type 만 공개. (다른 사람의 연락처를 공개 SELECT 로 절대 내려주지 않는다)
+   *  · 비공개 값(phone·상세 주소·라이더 연락처)은 ① accept_errand_request 를 성공한 라이더의
+   *    반환값 ② 요청자 토큰으로 확인하는 get_my_errand_contact 반환값에만 들어 있다.
+   *  · 결제·수수료 없음(앱은 연결만) · 수고비 = 기본 5,000원 + 2km 초과 1km당 1,000원(500원 단위 반올림).
+   *  · 실거리: Nominatim 검색(무료·HTTPS) → OSRM route/v1/driving(무료·HTTPS) — 요청자가 버튼을
+   *    누를 때만 호출하고, 상세 동·호수는 빼고 동/도로명까지만 질의한다.
+   */
+  var ERRAND_VEHICLES = ['any', 'bike', 'car'];
+  var ERRAND_FEE_BASE = 5000;
+  var ERRAND_FEE_BASE_KM = 2;
+  var ERRAND_FEE_PER_KM = 1000;
+  var ERRAND_FEE_STEP = 500;
+  var ERRAND_FEE_MAX = 500000;
+
+  function cleanErrandField(raw, max) {
+    var s = String(raw == null ? '' : raw)
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
+      .replace(/[<>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return (max && s.length > max) ? s.slice(0, max) : s;
+  }
+
+  function errandVehicleOf(v) {
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    return ERRAND_VEHICLES.indexOf(s) >= 0 ? s : 'any';
+  }
+
+  function errandFeeKrw(raw) {
+    var n = Math.round(Number(raw) || 0);
+    if (!isFinite(n) || n < 0) return 0;
+    return n > ERRAND_FEE_MAX ? ERRAND_FEE_MAX : n;
+  }
+
+  function errandDistanceKm(raw) {
+    if (raw === null || raw === undefined || raw === '') return null;
+    var n = Number(raw);
+    if (!isFinite(n) || n <= 0 || n > 999) return null;
+    return Math.round(n * 100) / 100;
+  }
+
+  /** 실거리(km)로 참고용 수고비 계산: 기본 5,000원 + 2km 초과 1km당 1,000원 (500원 단위 반올림) */
+  function estimateErrandFee(distanceKm) {
+    var km = Number(distanceKm);
+    if (!isFinite(km) || km <= 0) return ERRAND_FEE_BASE;
+    var extra = Math.max(0, km - ERRAND_FEE_BASE_KM);
+    var raw = ERRAND_FEE_BASE + extra * ERRAND_FEE_PER_KM;
+    var rounded = Math.round(raw / ERRAND_FEE_STEP) * ERRAND_FEE_STEP;
+    if (rounded < ERRAND_FEE_BASE) rounded = ERRAND_FEE_BASE;
+    return rounded > ERRAND_FEE_MAX ? ERRAND_FEE_MAX : rounded;
+  }
+
+  /** 목록 행 → 화면용 객체. opts.private === true 인 accept 반환값에서만 비공개 값(phone·상세 주소)을 읽는다. */
+  function normalizeErrandRow(row, opts) {
+    if (!row || typeof row !== 'object') return null;
+    var id = String(row.id || '').trim();
+    if (!/^[a-f0-9\-]{8,40}$/i.test(id)) return null;
+    var status = String(row.status || '');
+    if (['open', 'accepted', 'done', 'cancelled'].indexOf(status) < 0) status = 'open';
+    var pickup = cleanErrandField(row.pickup, 60);
+    var dropoff = cleanErrandField(row.dropoff, 60);
+    var body = cleanErrandField(row.body, 240);
+    if (!pickup || !dropoff || !body) return null;
+    var out = {
+      id: id,
+      region: cleanErrandField(row.region, 20),
+      pickup: pickup,
+      dropoff: dropoff,
+      body: body,
+      fee_krw: errandFeeKrw(row.fee_krw),
+      distance_km: errandDistanceKm(row.distance_km),
+      status: status,
+      vehicle_type: errandVehicleOf(row.vehicle_type),
+      created_at: String(row.created_at || ''),
+      expires_at: String(row.expires_at || ''),
+      has_phone: row.has_phone === true,
+      has_pickup_detail: row.has_pickup_detail === true,
+      has_dropoff_detail: row.has_dropoff_detail === true,
+      phone: '',
+      pickup_detail: '',
+      dropoff_detail: '',
+      rider_phone: ''
+    };
+    if (opts && opts.private === true) {
+      out.phone = cleanErrandField(row.phone, 30);
+      out.pickup_detail = cleanErrandField(row.pickup_detail, 120);
+      out.dropoff_detail = cleanErrandField(row.dropoff_detail, 120);
+      out.rider_phone = cleanErrandField(row.rider_phone, 30);
+    }
+    return out;
+  }
+
+  /** 공개 목록 응답 — 비공개 값(phone·상세 주소·토큰)은 읽지 않는다 */
+  function parseErrandRequests(json) {
+    var out = [];
+    if (!Array.isArray(json)) return out;
+    for (var i = 0; i < json.length; i++) {
+      var r = normalizeErrandRow(json[i]);
+      if (r) out.push(r);
+    }
+    return out;
+  }
+
+  /** accept_errand_request / get_my_errand_contact 등 비공개 값이 오는 응답 전용 */
+  function parsePrivateErrandRows(json) {
+    var out = [];
+    if (!Array.isArray(json)) return out;
+    for (var i = 0; i < json.length; i++) {
+      var r = normalizeErrandRow(json[i], { private: true });
+      if (r) out.push(r);
+    }
+    return out;
+  }
+
+  function errandToken(raw) {
+    var t = String(raw == null ? '' : raw).trim().slice(0, 100);
+    return t.length >= 8 ? t : '';
+  }
+
+  function listErrandRequestsRequest(config, limit) {
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    var n = Math.round(Number(limit) || 30);
+    if (n < 1) n = 1;
+    if (n > 50) n = 50;
+    return {
+      url: base + '/rest/v1/rpc/list_errand_requests',
+      options: { method: 'POST', headers: authHeaders(key, null), body: JSON.stringify({ p_limit: n }) }
+    };
+  }
+
+  function createErrandRequest(config, data) {
+    var d = data || {};
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    var token = errandToken(d.requester_token);
+    if (!token) return null;
+    var body = {
+      p_region: cleanErrandField(d.region, 20),
+      p_pickup: cleanErrandField(d.pickup, 60),
+      p_dropoff: cleanErrandField(d.dropoff, 60),
+      p_body: cleanErrandField(d.body, 240),
+      p_fee_krw: errandFeeKrw(d.fee_krw),
+      p_distance_km: errandDistanceKm(d.distance_km),
+      p_phone: cleanErrandField(d.phone, 30),
+      p_requester_token: token,
+      p_pickup_detail: cleanErrandField(d.pickup_detail, 120),
+      p_dropoff_detail: cleanErrandField(d.dropoff_detail, 120),
+      p_vehicle_type: errandVehicleOf(d.vehicle_type)
+    };
+    return {
+      url: base + '/rest/v1/rpc/create_errand_request',
+      options: { method: 'POST', headers: authHeaders(key, null), body: JSON.stringify(body) }
+    };
+  }
+
+  function acceptErrandRequest(config, id, riderToken, riderPhone) {
+    var sid = safeId(id);
+    var tok = errandToken(riderToken);
+    if (!sid || !tok) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/rpc/accept_errand_request',
+      options: {
+        method: 'POST',
+        headers: authHeaders(key, null),
+        body: JSON.stringify({ p_id: sid, p_rider_token: tok, p_rider_phone: cleanErrandField(riderPhone, 30) })
+      }
+    };
+  }
+
+  function completeErrandRequest(config, id, token) {
+    var sid = safeId(id);
+    var tok = errandToken(token);
+    if (!sid || !tok) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/rpc/complete_errand_request',
+      options: { method: 'POST', headers: authHeaders(key, null), body: JSON.stringify({ p_id: sid, p_token: tok }) }
+    };
+  }
+
+  function cancelErrandRequest(config, id, requesterToken) {
+    var sid = safeId(id);
+    var tok = errandToken(requesterToken);
+    if (!sid || !tok) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/rpc/cancel_errand_request',
+      options: { method: 'POST', headers: authHeaders(key, null), body: JSON.stringify({ p_id: sid, p_requester_token: tok }) }
+    };
+  }
+
+  function getMyErrandContactRequest(config, id, requesterToken) {
+    var sid = safeId(id);
+    var tok = errandToken(requesterToken);
+    if (!sid || !tok) return null;
+    var base = normalizeBaseUrl(config && config.url);
+    var key = cleanAnonKey(config && config.anonKey);
+    return {
+      url: base + '/rest/v1/rpc/get_my_errand_contact',
+      options: { method: 'POST', headers: authHeaders(key, null), body: JSON.stringify({ p_id: sid, p_requester_token: tok }) }
+    };
+  }
+
+  function errandGeocodeUrl(query) {
+    var q = cleanErrandField(query, 80);
+    if (!q) return '';
+    return 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(q);
+  }
+
+  function parseGeocodeHit(json) {
+    if (!Array.isArray(json) || !json.length) return null;
+    var hit = json[0] || {};
+    var lat = Number(hit.lat), lon = Number(hit.lon);
+    if (!isFinite(lat) || !isFinite(lon) || lat < 33 || lat > 39 || lon < 124 || lon > 132) return null;
+    return { lat: lat, lon: lon, label: cleanErrandField(hit.display_name, 120) };
+  }
+
+  function errandOsrmUrl(from, to) {
+    if (!from || !to) return '';
+    var a = Number(from.lon).toFixed(6) + ',' + Number(from.lat).toFixed(6);
+    var b = Number(to.lon).toFixed(6) + ',' + Number(to.lat).toFixed(6);
+    return 'https://router.project-osrm.org/route/v1/driving/' + a + ';' + b + '?overview=false';
+  }
+
+  function parseOsrmKm(json) {
+    try {
+      if (!json || json.code !== 'Ok' || !Array.isArray(json.routes) || !json.routes.length) return null;
+      var m = Number(json.routes[0].distance);
+      if (!isFinite(m) || m <= 0) return null;
+      return Math.round(m / 10) / 100;
+    } catch (e) { return null; }
+  }
+
   function apiErrorMessage(statusCode, json) {
     if (statusCode === 401 || statusCode === 403) return '권한이 없어요. 관리자 로그인을 다시 해 주세요.';
     if (json && (json.message || json.error_description || json.hint)) return String(json.message || json.error_description || json.hint);
@@ -735,6 +977,29 @@
     deletePushSubscriptionRequest: deletePushSubscriptionRequest,
     insertAiCallRequest: insertAiCallRequest,
     claimAiCallRequests: claimAiCallRequests,
+    ERRAND_VEHICLES: ERRAND_VEHICLES,
+    ERRAND_FEE_BASE: ERRAND_FEE_BASE,
+    ERRAND_FEE_BASE_KM: ERRAND_FEE_BASE_KM,
+    ERRAND_FEE_PER_KM: ERRAND_FEE_PER_KM,
+    ERRAND_FEE_STEP: ERRAND_FEE_STEP,
+    ERRAND_FEE_MAX: ERRAND_FEE_MAX,
+    errandVehicleOf: errandVehicleOf,
+    errandFeeKrw: errandFeeKrw,
+    errandDistanceKm: errandDistanceKm,
+    estimateErrandFee: estimateErrandFee,
+    normalizeErrandRow: normalizeErrandRow,
+    parseErrandRequests: parseErrandRequests,
+    parsePrivateErrandRows: parsePrivateErrandRows,
+    listErrandRequestsRequest: listErrandRequestsRequest,
+    createErrandRequest: createErrandRequest,
+    acceptErrandRequest: acceptErrandRequest,
+    completeErrandRequest: completeErrandRequest,
+    cancelErrandRequest: cancelErrandRequest,
+    getMyErrandContactRequest: getMyErrandContactRequest,
+    errandGeocodeUrl: errandGeocodeUrl,
+    parseGeocodeHit: parseGeocodeHit,
+    errandOsrmUrl: errandOsrmUrl,
+    parseOsrmKm: parseOsrmKm,
     cleanPhotoUrl: cleanPhotoUrl,
     apiErrorMessage: apiErrorMessage
   };
