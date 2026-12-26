@@ -14,6 +14,6 @@ ext {
     androidxEspressoCoreVersion = '3.6.1'
     cordovaAndroidVersion = '10.1.1'
 
-    // 웹앱(www/app.js)의 APP_VERSION 을 못 읽었을 때만 쓰는 앱 버전 (v2.25.0)
-    appVersionName = '2.25.0'
+    // 웹앱(www/app.js)의 APP_VERSION 을 못 읽었을 때만 쓰는 앱 버전 (v2.25.1)
+    appVersionName = '2.25.1'
 }

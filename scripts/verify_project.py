@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.25.0';", "www/app.js APP_VERSION 이 v2.25.0 이 아님"),
+        ("var APP_VERSION = 'v2.25.1';", "www/app.js APP_VERSION 이 v2.25.1 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.25.0';" in sw_js_www and "rider-voice-app-v77" in sw_js_www,
-          "www/sw.js 가 v77 / SW_APP_VERSION v2.25.0 이 아님")
+    check("var SW_APP_VERSION = 'v2.25.1';" in sw_js_www and "rider-voice-app-v78" in sw_js_www,
+          "www/sw.js 가 v78 / SW_APP_VERSION v2.25.1 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -427,7 +427,7 @@ def main() -> int:
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.25.0'" in _vg, "android/variables.gradle appVersionName 이 2.25.0 아님")
+    check("appVersionName = '2.25.1'" in _vg, "android/variables.gradle appVersionName 이 2.25.1 아님")
 
     # ── v2.23.0: 📍 양방향 카메라 도로 위 판정(axisDeg · 횡거리 25m · 진행방향 60°) + gw-133 기둥 실측 재교정 ──
     _gw133n = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
@@ -518,7 +518,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.25.0", "www/index.html 현재 버전 v2.25.0 아님"),
+        ("현재 버전: v2.25.1", "www/index.html 현재 버전 v2.25.1 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -628,6 +628,33 @@ def main() -> int:
         check(needle in _java, msg)
     check("public void setSplashVisible(PluginCall call)" in _plugin, "RiderNativePlugin.setSplashVisible 없음")
     check("USE_FULL_SCREEN_INTENT" not in _manifest, "AndroidManifest 에 USE_FULL_SCREEN_INTENT 권한 추가됨(금지)")
+    # ── v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 → Cloudflare /get ZIP 설치 페이지 연결 ──
+    #   · INVITE_URL = APK_UPDATE_URL = https://steep-disk-8d9a.psy851400.workers.dev/get (GitHub 링크 제거)
+    #   · INVITE_TEXT 안내 3줄(ZIP 받기 → 압축 풀기 → 설치) · 기능 100% 무변경(버전 표기만)
+    _get_url = "https://steep-disk-8d9a.psy851400.workers.dev/get"
+    for needle, msg in [
+        ("var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get';", "www/app.js INVITE_URL 이 Cloudflare /get 이 아님"),
+        ("var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get';", "www/app.js APK_UPDATE_URL 이 Cloudflare /get 이 아님"),
+        ("1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]", "www/app.js INVITE_TEXT 안내 1번(ZIP 받기) 없음"),
+        ("2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)", "www/app.js INVITE_TEXT 안내 2번(압축 풀기·설치) 없음"),
+        ("return INVITE_TEXT + '\\n' + INVITE_URL;", "www/app.js inviteFullText() 가 INVITE_TEXT + 줄바꿈 + INVITE_URL 이 아님"),
+        ("var data = { title: INVITE_TITLE, text: inviteFullText() };", "www/app.js shareInvite() data.text 가 inviteFullText() 가 아님"),
+        ("window.open(APK_UPDATE_URL, '_blank')", "www/app.js openApkUpdatePage 가 APK_UPDATE_URL 을 열지 않음"),
+    ]:
+        check(needle in app_js_www, msg)
+    check("github.com/psy851400-sketch/rider-voice-android" not in app_js_www,
+          "www/app.js 에 옛 GitHub Release 링크가 남아 있음")
+    check("url:" not in app_js_www[app_js_www.find("function shareInvite()"):app_js_www.find("function isStandaloneApp", app_js_www.find("function shareInvite()"))],
+          "www/app.js shareInvite() 에 url 필드가 생김(text 중복 방지 규칙)")
+    check("var APP_VERSION = 'v2.25.1';" in app_js_www and "var SW_APP_VERSION = 'v2.25.1';" in sw_js_www
+          and "var CACHE_NAME = 'rider-voice-app-v78';" in sw_js_www and "현재 버전: v2.25.1" in app_html_www,
+          "www 버전 표기 v2.25.1 / sw v78 / 현재 버전 v2.25.1 아님")
+    _assets_www = sw_js_www.split("var STATIC_ASSETS = [", 1)[1].split("];", 1)[0] if "var STATIC_ASSETS = [" in sw_js_www else ""
+    check(bool(_assets_www) and ".apk" not in _assets_www and ".zip" not in _assets_www and "/get" not in _assets_www,
+          "www/sw.js 정적 캐시 목록에 zip/apk 가 들어감(금지)")
+    _pkg_v = json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version")
+    check(_pkg_v == "2.25.1", f"package.json version 이 2.25.1 이 아님({_pkg_v})")
+
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
     check(smap.get("app_name") == "라이더 보이스", "app_name")
@@ -717,7 +744,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22500")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22501")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:

@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.25.0)
+ * 라이더 보이스 - styles.css (v2.25.1)
+ * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 → Cloudflare /get ZIP 설치 페이지 연결 — 스타일 변경 없음(버전 표기만 v2.25.1)
  * v2.25.0: 🚨 긴급 알림창 미표시 수리 — #adBar(빨간 긴급 바)·#urgentPushBanner 를 <body> 직계( #app 바깥)로 옮겨도 레이아웃 그대로 (.ad-bar fixed left 50% · z-index 35 / .is-over-splash 270 · .urgent-push-banner 280 · body.ad-bar-visible .app / .urgent-fab / .toast 규칙 변경 없음)
  * v2.24.0: 🗺️ 오늘 동선 「⛶ 크게 보기」 지도가 화면 가득 + 🏍️ 내 이름·전화 카드(.rider-info-card) · 🔐 관리자 화면(.admin-card/.admin-badge/.admin-call/.admin-filter) — .track-top/.track-lower/.track-lower-toggle 일반 흐름 + .sheet.track-sheet.is-track-full(fixed inset 0 · 100dvh · flex 세로 · 지도 flex:1 1 0 · 재생·통계 접힘/펼침 .is-track-lower-open · 가로 회전 max-height 480px) · 일반 화면 여백 약간 축소 · 정적 캐시 v76
  * v2.23.0: 📍 양방향 카메라 도로 위 판정 + gw-133 재교정 — 스타일 변경 없음(버전 표기만 v2.23.0)
