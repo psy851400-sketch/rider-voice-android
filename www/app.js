@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.6)
+ * 라이더 보이스 - app.js (v2.25.7)
+ * v2.25.7: 🗺️ 오늘 동선 지도 드래그 패닝 방향 수정 — 2026-12-26 22:45 사장님 통화: "동선 지도가 손가락으로 우측으로 밀면 좌측으로 가고, 좌측으로 밀면 우측으로 가고 그래. 그거 수정해야 되겠어." · panTrackBy(dx,dy) 의 중심 이동을 view.cx + dx → view.cx - dx · view.cy + dy → view.cy - dy 로 뒤집음(그리기 좌표 screenX = W/2 + (worldX - cx) 규약에 맞춰 손가락을 민 방향으로 지도 내용이 따라 움직임) · 한 손가락 드래그 · 두 손가락 핀치 중점 패닝 · PC 마우스 드래그 모두 같은 감각 · 경계 클램프(0~world) · trackZoomOverride 유지 · applyTrackZoomAt 앵커 줌 그대로 · 버전 v2.25.7 · 정적 캐시 v84 · 이번 버전은 이 수정 하나만(광고 사진·동영상 링크 없음 · 🤖 AI 전화 하기 버튼 그대로)
  * v2.25.6: 🎧 헬멧 블루투스 마이크(SCO)로 듣기 + 거리·잡음 보강 — ① 네이티브 RiderNativePlugin 이 블루투스 SCO 입력(헬멧·이어폰 마이크)을 권한 없이 감지(AudioManager.getDevices inputs TYPE_BLUETOOTH_SCO)해, 연결돼 있으면 설정 스위치 없이 항상 자동으로 헬멧 마이크로 듣는다(연결 없으면 기존처럼 휴대폰 마이크) ② startSpeech/speechState 에 bluetooth 플래그 — 긴급 듣기 상태 문구 “🎧 헬멧 마이크로 듣는 중…”·“🎧 헬멧 마이크로 이어서 듣는 중…” + 한 줄 힌트 #urgentBtHint · 일반 말로 주소 찾기도 “🎧 헬멧 마이크로 듣는 중…” ③ 거리·잡음 보강: 긴급 최소 발화 길이 2500 → 3000ms(네이티브) · 후보 선택 confidence 가중 6→8 + 장소·긴급 낱말을 다 갖춘 후보 가산(extras.js) · 1글자 listenCarry 는 accumText 가 있을 때 이어 듣기를 덮지 않게 · audio-capture 라도 2자 이상 들렸으면 그 말로 진행 · 정적 캐시 v83 · SW_APP_VERSION = 'v2.25.6'
  * v2.25.5: 🚨 긴급음성 이어 듣기 누적 루프 · '단속 중' 자동 문구 전수 제거 (2026-12-26 15:58~15:59 사장님 실기기 제보 2건, v2.25.4 설치 직후) — ① "15자정도되면 끈어져": 갤럭시/구글 SpeechRecognizer 가 한 숨(~15자) 뒤 speechFinal 을 보내고 끝내는 것 → startUrgentQuickListen 에 자동 이어 듣기 누적 루프: speechFinal 덩어리를 urgent.accumText 에 mergeUrgentTranscript 로 이어 붙여 미리보기 계속 누적 · JS 실제 침묵 타이머 URGENT_SILENCE_MS = 5000ms 재시작 · 220ms(URGENT_CONTINUE_GAP_MS) 뒤 자동으로 인식기 재시작 · 전체 상한 URGENT_LISTEN_TOTAL_MAX_MS = 45000ms · 최대 6덩어리(URGENT_ACCUM_MAX_SEGMENTS) · 듣는 중 초록 [✅ 다 말했어요] 버튼(#urgentQuickDone) 즉시 확정 · 취소/닫기/이탈 시 continueToken++ 로 백그라운드 마이크 재시작 0 · 일반 주소 검색·확인 듣기(올려/취소)는 기존 단일 발화 그대로 ② "단속 중이라는 말을 안 했는데 자기가 알아서 단속 중이라고 그러네": urgentParseSpeech 의 ' 단속 중' 자동 추가 삭제 · urgentPlaceOf 의 ' 단속 중' 덧붙임 삭제 · urgentAlertSpeech 는 본문에 '단속'이 있을 때만 '긴급 단속 알림!' / 없으면 '긴급 알림! [본문]. 지금 확인하세요.' · renderUrgentBar 장소 기본값 '긴급' · pushPostFromPayload·sw.js·send-urgent-push·RiderMonitorService 제목/본문/TTS 통일 · 긴급 말하기는 말한 내용 4자 이상이면 행정동 없는 일반 공지도 통과('긴급'·'단속'·'네' 1~3자는 차단) · 장소 추출은 사거리·동·로·길 단서 앞부분만 ③ COMMUNITY_MAX_BODY 는 DB RLS public_insert_community_posts 의 char_length(btrim(body)) <= 80 확인으로 80 유지 · 정적 캐시 v82 · SW_APP_VERSION = 'v2.25.5'
  * v2.25.4: 🚨 긴급음성 5초 · 🗺️ 오늘 동선 0m 누락 방지 · 💌 카톡공유 (2026-12-26 실사용 제보 3건) — ① 긴급 버튼 음성 대기 2초 → 5초: URGENT_SILENCE_MS = 5000 · URGENT_SILENCE_SHORT_MS = 5500 · URGENT_MAX_LISTEN_MS = 25000 · URGENT_MAX_LISTEN_EXTENDED_MS = 35000 · URGENT_LISTEN_TOTAL_MAX_MS = 35000 · 상태 문구 “듣는 중… (5초 조용하면 자동 완료)” · RiderNativeSpeechRecognition.silenceMs (기본 2200ms 그대로 — 일반 주소 검색 등) · startUrgentQuickListen 만 rec.silenceMs = URGENT_SILENCE_MS(5000) · 확인 듣기(올려/취소)는 2200ms 유지(URGENT_CONFIRM_LISTEN_MS 6500 그대로) ② 🗺️ 오늘 동선: getMonitorStatus() running = 실제 서비스 생존(isServiceRunning) + prefRunning 별도 · hasFineLocationPermission · locationRegistered · pendingTrackCount · lastLocationAt · lastLocationAcc · locationIssue(coarse_only) · drainTrackPoints({ clear: false }) 로 꺼내고 saveTracks() 가 true 일 때만 ackTrackPoints({ maxT }) · #trackStatusLine 상태 한 줄(최근 GPS 수신 HH:MM · 아직 GPS 수신 없음 · 정확한 위치 꺼짐 안내 · 배달 중 감시 꺼짐) · #trackBgNote “15m 이상 움직이거나 30초마다 자동 기록해요.” 한 줄(중복 문구 0) · 포그라운드 복귀 시 죽어 있던 감시 1회 자동 재기동(nativeReviveTried) ③ 💌 초대 보내기: APK 는 RiderNative.shareText({ title, text }) 로 안드로이드 공유창(카톡 바로 선택) 먼저 → 실패 시에만 클립보드 복사 폴백 · INVITE_URL · APK_UPDATE_URL = /get?v=2254 · 정적 캐시 v81 · SW_APP_VERSION = 'v2.25.4'
@@ -317,7 +318,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.6';
+  var APP_VERSION = 'v2.25.7';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -326,7 +327,7 @@
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
   // v2.16.1 💌 친구 초대 — v2.25.6: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2256 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2256';
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2257';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -7803,7 +7804,7 @@
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
   // v2.25.6: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2256 캐시 무효화)
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2256';
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2257';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 
@@ -12868,7 +12869,10 @@
     applyTrackZoomAt(cur + delta, W / 2, H / 2);   // v2.20.0: 줌 버튼도 현재 중심 유지
   }
 
-  /** v2.20.0: 화면 픽셀만큼 지도를 끌어 옮긴다(패닝). */
+  /** v2.20.0: 화면 픽셀만큼 지도를 끌어 옮긴다(패닝).
+   *  v2.25.7: 손가락(마우스)을 민 방향으로 지도 내용이 따라 움직이게 부호를 뒤집는다 — 표준 지도 앱 감각.
+   *  그리기 좌표는 screenX = W/2 + (worldX - cx) 라서, 손가락을 오른쪽(+dx)으로 밀면 cx 가 dx 만큼 줄어야
+   *  지도 내용이 +dx 픽셀만큼 오른쪽으로 간다(예전에는 cx + dx 여서 지도가 손가락 반대로 움직였다). */
   function panTrackBy(dx, dy) {
     var pts = trackTodayPoints();
     if (!pts.length) return;
@@ -12877,7 +12881,7 @@
     var W = sz.W, H = sz.H;
     var view = computeTrackView(pts, W, H);
     var world = trackWorldSize(view.zoom);
-    var nx = view.cx + (Number(dx) || 0), ny = view.cy + (Number(dy) || 0);
+    var nx = view.cx - (Number(dx) || 0), ny = view.cy - (Number(dy) || 0);   // v2.25.7: 민 방향으로 지도가 따라오게(중심은 반대로)
     nx = Math.max(0, Math.min(world, nx));
     ny = Math.max(0, Math.min(world, ny));
     trackPan = { x: nx - view.baseCx, y: ny - view.baseCy };

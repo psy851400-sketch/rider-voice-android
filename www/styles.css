@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.25.6)
+ * 라이더 보이스 - styles.css (v2.25.7)
+ * v2.25.7: 🗺️ 오늘 동선 지도 드래그 패닝 방향 수정 — 스타일 변경 없음(버전 표기만 v2.25.7) · 정적 캐시 v84
  * v2.25.6: 🎧 헬멧 블루투스 마이크(SCO)로 듣는 중 힌트 한 줄 .urgent-bt-hint 추가(연한 파란 회색 · 작은 글씨 · keep-all · 360px 줄바꿈 OK) · 나머지 스타일 그대로 · 정적 캐시 v83
  * v2.25.5: 🚨 긴급음성 이어 듣기 누적 루프 + 초록 [✅ 다 말했어요] 버튼 — .urgent-quick-done-row(가운데 정렬) · .urgent-quick-done-btn(뚜렷한 초록 그라데이션 #22c55e→#15803d · 흰 글씨 17px 900 · width 100% max-width 320px · min-height 50px · white-space: nowrap · 360px 폭에서도 한 줄 겹침 0) 추가 · 나머지 스타일 그대로 · 정적 캐시 v82
  * v2.25.4: 🗺️ 오늘 동선 시트 여백 — .sheet.track-sheet 위쪽 여백 20px · .track-sheet .track-date 아래 여백 8px(-4px 위쪽 당김 제거) 로 제목·날짜 줄이 시트 맨 위에 바짝 붙지 않게 · 나머지 스타일 변경 없음(긴급음성 5초·동선 상태 한 줄·카톡공유는 JS 만 바뀜)
