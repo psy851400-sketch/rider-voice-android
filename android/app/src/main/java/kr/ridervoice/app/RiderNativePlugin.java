@@ -1,10 +1,13 @@
 package kr.ridervoice.app;
 
 import android.Manifest;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
@@ -74,6 +77,29 @@ public class RiderNativePlugin extends Plugin {
     private SpeechRecognizer recognizer = null;
     private int speechGen = 0;
     private Object speechFocusToken = null;
+
+    /* ── v2.25.6: 🎧 블루투스 헬멧 마이크(SCO) 라우팅 ──
+     *  · 설정 스위치 없음 — 블루투스 SCO 입력(헬멧·이어폰 마이크)이 연결돼 있으면 항상 자동으로 헬멧 마이크로 듣는다.
+     *  · 감지는 AudioManager.getDevices(GET_DEVICES_INPUTS) 의 TYPE_BLUETOOTH_SCO 만 사용(런타임 권한 불필요).
+     *    BluetoothAdapter·BluetoothHeadset·BLUETOOTH_CONNECT 권한은 쓰지 않는다.
+     *  · BluetoothHeadset 의 startVoiceRecognition 은 쓰지 않는다(삼성 갤럭시 가상 통화로 SCO 가 막히는 사례 방지).
+     *  · MODE_IN_COMMUNICATION + startBluetoothSco + setBluetoothScoOn(true) → SCO_AUDIO_STATE_CONNECTED 뒤에만
+     *    SpeechRecognizer.startListening() — 연결 전에 시작하면 여전히 휴대폰 마이크로 잡히기 때문. */
+    private static final long SCO_CONNECT_TIMEOUT_MS = 1400L;   // SCO 연결 대기 상한 — 넘으면 휴대폰 마이크로 폴백(그대로 진행)
+    private static final long SCO_KEEP_WARM_MS = 900L;          // 자동 이어 듣기 재시작(220ms) 사이 동안 SCO 연결 유지
+    private boolean btScoRequested = false;     // 이번 듣기에서 SCO 통로를 요청/사용 중
+    private boolean btScoConnected = false;     // SCO_AUDIO_STATE_CONNECTED 수신됨
+    private boolean btScoSawConnecting = false; // CONNECTING 을 본 뒤의 DISCONNECTED/ERROR 만 실패로 본다(등록 직후 sticky DISCONNECTED 무시)
+    private boolean btRouteActive = false;      // 현재 SpeechRecognizer 가 SCO(헬멧 마이크)로 듣고 있는지 → JS speechState.bluetooth
+    private int btPrevAudioMode = AudioManager.MODE_NORMAL;   // SCO 열기 전 원래 오디오 모드(정리 때 복원)
+    private BroadcastReceiver btScoReceiver = null;
+    private Runnable btScoReleaseTask = null;
+    private PluginCall pendingSpeechCall = null;   // SCO 연결을 기다리는 중인 startSpeech 요청
+    private int pendingSpeechGen = -1;
+    private String pendingSpeechLang = "ko-KR";
+    private int pendingSpeechMaxAlt = 8;
+    private int pendingSpeechSilenceMs = 2200;
+    private Runnable pendingScoTimeout = null;
 
     /* ── TTS ── */
     private TextToSpeech tts = null;
@@ -185,10 +211,53 @@ public class RiderNativePlugin extends Plugin {
 
     private void startSpeechOnMain(PluginCall call, String lang, int maxAlt, int silenceMs) {
         try {
-            destroySpeech();
+            destroySpeech();              // 이전 인식기 정리 — v2.25.6: SCO 연결은 warm 으로 유지
+            cancelPendingSpeechStart();   // v2.25.6: SCO 연결을 기다리던 이전 시작 요청 정리
             final int gen = ++speechGen;
+            final AudioManager am = audioManager();
+            // v2.25.6: 🎧 블루투스 헬멧 마이크 자동 라우팅 — 설정 스위치 없이 SCO 입력이 연결돼 있으면 항상 SCO 로 듣는다.
+            //   연결이 없으면 기존 그대로 휴대폰 마이크(조건문 없이 감지 결과로만 자동 판단).
+            if (!hasBluetoothScoInput(am) || !canUseBluetoothSco(am)) {
+                releaseBluetoothScoNow();   // 이전에 열어 둔 SCO 가 남아 있으면 끄고 원래 오디오 모드로 복원
+                beginNativeListening(call, gen, lang, maxAlt, silenceMs, false);
+                return;
+            }
+            cancelBluetoothScoRelease();
+            if (btScoRequested && btScoConnected) {
+                // 자동 이어 듣기 재시작(220ms) — 이미 연결된 SCO 를 그대로 쓴다(재협상·비프음 없음)
+                beginNativeListening(call, gen, lang, maxAlt, silenceMs, true);
+                return;
+            }
+            openBluetoothScoAndStart(call, gen, lang, maxAlt, silenceMs, am);
+        } catch (Exception e) {
+            cleanupSpeech(speechGen);
+            releaseBluetoothScoNow();
+            JSObject r = new JSObject();
+            r.put("started", false);
+            r.put("available", true);
+            r.put("reason", "start_failed");
+            r.put("message", String.valueOf(e.getMessage()));
+            call.resolve(r);
+        }
+    }
+
+    /** v2.25.6: 실제 SpeechRecognizer 를 만들고 듣기 시작 — SCO 연결이 끝난 뒤(또는 블루투스 없음/폴백)에만 불린다. */
+    private void beginNativeListening(final PluginCall call, final int gen, final String lang, final int maxAlt, final int silenceMs, final boolean bluetooth) {
+        if (gen != speechGen) {
+            try {
+                JSObject r = new JSObject();
+                r.put("started", false);
+                r.put("available", true);
+                r.put("reason", "aborted");
+                call.resolve(r);
+            } catch (Exception ignored) {
+            }
+            return;
+        }
+        try {
             recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
             if (recognizer == null) {
+                releaseBluetoothScoNow();
                 JSObject r = new JSObject();
                 r.put("started", false);
                 r.put("available", false);
@@ -196,7 +265,8 @@ public class RiderNativePlugin extends Plugin {
                 call.resolve(r);
                 return;
             }
-            recognizer.setRecognitionListener(new RecognitionListener() {
+            btRouteActive = bluetooth;
+            recognizer.setRecognitionListener(new RecognitionListener() { 
                 @Override
                 public void onReadyForSpeech(Bundle params) {
                     if (gen != speechGen) return;
@@ -290,7 +360,8 @@ public class RiderNativePlugin extends Plugin {
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, maxAlt);
             // v2.25.4: 긴급 발화(silenceMs >= 4000 · 5000)는 짧은 헛기침·숨소리에 1초 만에 끊기지 않게 최소 길이도 2.5초로
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, silenceMs >= 4000 ? 2500L : 1000L);
+            // v2.25.6: 거리가 조금 떨어져 조용히·늦게 말을 시작해도 너무 빨리 끝나지 않게 긴급(>= 4000)은 최소 길이 3000ms 로 더 넉넉하게
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, silenceMs >= 4000 ? 3000L : 1000L);
             intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, (long) silenceMs);
             intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (long) Math.max(3000, silenceMs + 1200));
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
@@ -299,9 +370,11 @@ public class RiderNativePlugin extends Plugin {
             JSObject r = new JSObject();
             r.put("started", true);
             r.put("available", true);
+            r.put("bluetooth", bluetooth);   // v2.25.6: 헬멧 마이크(SCO)로 듣는 중인지 웹으로 알려 준다
             call.resolve(r);
         } catch (Exception e) {
-            cleanupSpeech(speechGen);
+            cleanupSpeech(gen);
+            releaseBluetoothScoNow();
             JSObject r = new JSObject();
             r.put("started", false);
             r.put("available", true);
@@ -311,9 +384,282 @@ public class RiderNativePlugin extends Plugin {
         }
     }
 
+    /* ═════════════════════════ v2.25.6 🎧 블루투스 헬멧 마이크(SCO) 라우팅 ═════════════════════════ */
+
+    private AudioManager audioManager() {
+        try {
+            return (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** v2.25.6: 블루투스 SCO 입력(헬멧·이어폰 마이크)이 연결돼 있는지 — AudioManager.getDevices 만 사용(런타임 권한 불필요). */
+    private boolean hasBluetoothScoInput(AudioManager am) {
+        if (am == null) return false;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                AudioDeviceInfo[] inputs = am.getDevices(AudioManager.GET_DEVICES_INPUTS);
+                if (inputs != null) {
+                    for (AudioDeviceInfo d : inputs) {
+                        if (d != null && d.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) return true;
+                    }
+                }
+                return false;
+            }
+            return am.isBluetoothScoAvailableOffCall();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** v2.25.6: 통화 밖에서도 블루투스 SCO 를 쓸 수 있는 기기인지 */
+    private boolean canUseBluetoothSco(AudioManager am) {
+        try {
+            return am != null && am.isBluetoothScoAvailableOffCall();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** v2.25.6: SCO 통로를 연다 — 원래 모드 저장 → MODE_IN_COMMUNICATION → startBluetoothSco/setBluetoothScoOn(true)
+     *  → ACTION_SCO_AUDIO_STATE_UPDATED(SCO_AUDIO_STATE_CONNECTED) 를 최대 SCO_CONNECT_TIMEOUT_MS(1400ms) 기다린 뒤
+     *  CONNECTED 면 즉시, 시간이 넘으면 휴대폰 마이크로 폴백해 그대로 듣기 시작한다. */
+    private void openBluetoothScoAndStart(final PluginCall call, final int gen, final String lang, final int maxAlt, final int silenceMs, final AudioManager am) {
+        if (am == null) {
+            beginNativeListening(call, gen, lang, maxAlt, silenceMs, false);
+            return;
+        }
+        if (!btScoRequested) {
+            try {
+                btPrevAudioMode = am.getMode();
+            } catch (Exception e) {
+                btPrevAudioMode = AudioManager.MODE_NORMAL;
+            }
+            btScoRequested = true;
+        }
+        btScoConnected = false;
+        try {
+            am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+        } catch (Exception ignored) {
+        }
+        applyPlatformNoiseHints(am, true);   // v2.25.6: 통화 경로 잡음 제거·음성 처리 힌트 시도(지원 안 하면 조용히 무시)
+        registerBluetoothScoReceiver(gen);
+        pendingSpeechCall = call;
+        pendingSpeechGen = gen;
+        pendingSpeechLang = lang;
+        pendingSpeechMaxAlt = maxAlt;
+        pendingSpeechSilenceMs = silenceMs;
+        pendingScoTimeout = new Runnable() {
+            @Override
+            public void run() {
+                pendingScoTimeout = null;
+                if (pendingSpeechCall != null && pendingSpeechGen == gen) finishBluetoothScoWait(false);
+            }
+        };
+        mainHandler.postDelayed(pendingScoTimeout, SCO_CONNECT_TIMEOUT_MS);
+        try {
+            am.startBluetoothSco();
+            am.setBluetoothScoOn(true);
+        } catch (Exception e) {
+            finishBluetoothScoWait(false);   // 여는 것 자체가 실패 → 휴대폰 마이크로 그대로 진행
+        }
+    }
+
+    /** v2.25.6: SCO 연결을 기다리던 시작 요청을 마무리한다 — connected 면 SCO 로, 아니면 휴대폰 마이크로 폴백 */
+    private void finishBluetoothScoWait(boolean connected) {
+        if (pendingScoTimeout != null) {
+            try {
+                mainHandler.removeCallbacks(pendingScoTimeout);
+            } catch (Exception ignored) {
+            }
+            pendingScoTimeout = null;
+        }
+        final PluginCall call = pendingSpeechCall;
+        final int gen = pendingSpeechGen;
+        final String lang = pendingSpeechLang;
+        final int maxAlt = pendingSpeechMaxAlt;
+        final int silenceMs = pendingSpeechSilenceMs;
+        pendingSpeechCall = null;
+        pendingSpeechGen = -1;
+        if (call == null) return;
+        if (gen != speechGen) {
+            try {
+                JSObject r = new JSObject();
+                r.put("started", false);
+                r.put("available", true);
+                r.put("reason", "aborted");
+                call.resolve(r);
+            } catch (Exception ignored) {
+            }
+            return;
+        }
+        if (connected) {
+            btScoConnected = true;
+            beginNativeListening(call, gen, lang, maxAlt, silenceMs, true);
+        } else {
+            // 시간 초과·연결 실패 → SCO 를 끄고 원래 오디오 모드로 복원한 뒤 휴대폰 마이크로 폴백 (마이크 잡지 않고 그대로 진행)
+            btScoConnected = false;
+            releaseBluetoothScoNow();
+            beginNativeListening(call, gen, lang, maxAlt, silenceMs, false);
+        }
+    }
+
+    private void registerBluetoothScoReceiver(final int gen) {
+        unregisterBluetoothScoReceiver();
+        btScoSawConnecting = false;
+        try {
+            btScoReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (intent == null) return;
+                    int state = intent.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, AudioManager.SCO_AUDIO_STATE_ERROR);
+                    onBluetoothScoState(state, gen);
+                }
+            };
+            IntentFilter filter = new IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED);
+            Context ctx = getContext();
+            if (Build.VERSION.SDK_INT >= 33) {
+                ctx.registerReceiver(btScoReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                ctx.registerReceiver(btScoReceiver, filter);
+            }
+        } catch (Exception e) {
+            // 등록이 막힌 기기·정책에서는 브로드캐스트 없이 시간 초과 폴백으로 동작한다
+            btScoReceiver = null;
+        }
+    }
+
+    private void unregisterBluetoothScoReceiver() {
+        if (btScoReceiver == null) return;
+        try {
+            getContext().unregisterReceiver(btScoReceiver);
+        } catch (Exception ignored) {
+        }
+        btScoReceiver = null;
+    }
+
+    private void onBluetoothScoState(int state, int gen) {
+        if (state == AudioManager.SCO_AUDIO_STATE_CONNECTING) {
+            btScoSawConnecting = true;
+            return;
+        }
+        if (state == AudioManager.SCO_AUDIO_STATE_CONNECTED) {
+            btScoSawConnecting = false;
+            btScoConnected = true;
+            if (pendingSpeechCall != null && pendingSpeechGen == gen) finishBluetoothScoWait(true);
+            return;
+        }
+        if (state == AudioManager.SCO_AUDIO_STATE_ERROR || state == AudioManager.SCO_AUDIO_STATE_DISCONNECTED) {
+            // 등록 직후 바로 오는 sticky DISCONNECTED(이전 상태)는 무시 — CONNECTING 을 본 뒤의 끊김이나 오류만 실패로 본다
+            if (pendingSpeechCall != null && pendingSpeechGen == gen && btScoSawConnecting) {
+                btScoSawConnecting = false;
+                btScoConnected = false;
+                finishBluetoothScoWait(false);
+            } else if (btScoRequested && recognizer == null && pendingSpeechCall == null) {
+                btScoConnected = false;
+                releaseBluetoothScoNow();
+            }
+        }
+    }
+
+    /** v2.25.6: 듣기 세션이 끝난 뒤 900ms 동안은 SCO 연결을 유지한다 — 자동 이어 듣기 재시작(220ms)이면 재협상 없이 그대로 재사용 */
+    private void scheduleBluetoothScoRelease() {
+        cancelBluetoothScoRelease();
+        if (!btScoRequested) return;
+        btScoReleaseTask = new Runnable() {
+            @Override
+            public void run() {
+                btScoReleaseTask = null;
+                if (pendingSpeechCall == null && recognizer == null) releaseBluetoothScoNow();
+            }
+        };
+        mainHandler.postDelayed(btScoReleaseTask, SCO_KEEP_WARM_MS);
+    }
+
+    private void cancelBluetoothScoRelease() {
+        if (btScoReleaseTask != null) {
+            try {
+                mainHandler.removeCallbacks(btScoReleaseTask);
+            } catch (Exception ignored) {
+            }
+            btScoReleaseTask = null;
+        }
+    }
+
+    /** v2.25.6: SCO 정리 — 끄기 · setBluetoothScoOn(false) · 원래 오디오 모드 복원 */
+    private void releaseBluetoothScoNow() {
+        cancelBluetoothScoRelease();
+        unregisterBluetoothScoReceiver();
+        boolean wasRequested = btScoRequested;
+        int prevMode = btPrevAudioMode;
+        btScoRequested = false;
+        btScoConnected = false;
+        btScoSawConnecting = false;
+        btRouteActive = false;
+        if (!wasRequested) return;
+        AudioManager am = audioManager();
+        if (am == null) return;
+        applyPlatformNoiseHints(am, false);   // v2.25.6: 힌트 되돌리기(실패해도 무시)
+        try {
+            am.stopBluetoothSco();
+        } catch (Exception ignored) {
+        }
+        try {
+            am.setBluetoothScoOn(false);
+        } catch (Exception ignored) {
+        }
+        // 원래 오디오 모드 복원 (TTS·내비 재생이 끼어 있어도 깨지지 않게 조용히 되돌린다)
+        try {
+            am.setMode(prevMode);
+        } catch (Exception ignored) {
+        }
+        btPrevAudioMode = AudioManager.MODE_NORMAL;
+    }
+
+    /** v2.25.6: 플랫폼 통화 경로 잡음 제거·음성 처리 힌트 시도.
+     *  SpeechRecognizer 는 입력 게인·노이즈 서프레션을 직접 조절하는 API 가 없어, 통화 경로(MODE_IN_COMMUNICATION + SCO)에
+     *  붙는 플랫폼 힌트만 try/catch 로 넣는다 — 기기·제조사가 지원하지 않으면 조용히 무시된다(기능은 그대로 동작). */
+    private void applyPlatformNoiseHints(AudioManager am, boolean on) {
+        if (am == null) return;
+        String v = on ? "on" : "off";
+        String[] keys = {"noise_suppression", "call_noise_suppression", "speech_processing"};
+        for (String k : keys) {
+            try {
+                am.setParameters(k + "=" + v);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /** v2.25.6: SCO 연결을 기다리던 시작 요청을 취소하고 호출을 정리한다 */
+    private void cancelPendingSpeechStart() {
+        if (pendingScoTimeout != null) {
+            try {
+                mainHandler.removeCallbacks(pendingScoTimeout);
+            } catch (Exception ignored) {
+            }
+            pendingScoTimeout = null;
+        }
+        PluginCall call = pendingSpeechCall;
+        pendingSpeechCall = null;
+        pendingSpeechGen = -1;
+        if (call != null) {
+            try {
+                JSObject r = new JSObject();
+                r.put("started", false);
+                r.put("available", true);
+                r.put("reason", "aborted");
+                call.resolve(r);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     private void emitSpeechState(String state) {
         JSObject d = new JSObject();
         d.put("state", state);
+        d.put("bluetooth", btRouteActive);   // v2.25.6: 🎧 헬멧 마이크로 듣는 중 표시용
         notifyListeners("speechState", d);
     }
 
@@ -325,8 +671,11 @@ public class RiderNativePlugin extends Plugin {
         } catch (Exception ignored) {
         }
         recognizer = null;
+        btRouteActive = false;
         RiderAudioFocus.release(getContext(), speechFocusToken);
         speechFocusToken = null;
+        // v2.25.6: 자동 이어 듣기 재시작(220ms) 동안은 SCO 를 유지 — 900ms 안에 다음 듣기가 없으면 끈다
+        scheduleBluetoothScoRelease();
     }
 
     private void destroySpeech() {
@@ -339,6 +688,7 @@ public class RiderNativePlugin extends Plugin {
         } catch (Exception ignored) {
         }
         recognizer = null;
+        btRouteActive = false;
         RiderAudioFocus.release(getContext(), speechFocusToken);
         speechFocusToken = null;
     }
@@ -349,7 +699,9 @@ public class RiderNativePlugin extends Plugin {
         mainHandler.post(() -> {
             try {
                 if (abort) {
+                    cancelPendingSpeechStart();
                     destroySpeech();
+                    releaseBluetoothScoNow();   // v2.25.6: 취소·닫기·종료 시 SCO 끄고 원래 오디오 모드 복원
                 } else if (recognizer != null) {
                     recognizer.stopListening();
                 }
@@ -1034,5 +1386,19 @@ public class RiderNativePlugin extends Plugin {
             r.put("message", String.valueOf(e.getMessage()));
         }
         call.resolve(r);
+    }
+
+    /* ═════════════════════════ v2.25.6 🎧 플러그인 종료 정리 ═════════════════════════ */
+
+    /** 액티비티가 닫히면 SCO 연결을 반드시 끄고 원래 오디오 모드로 돌린다(다른 앱 소리 라우팅에 남지 않게). */
+    @Override
+    protected void handleOnDestroy() {
+        try {
+            cancelPendingSpeechStart();
+            destroySpeech();
+            releaseBluetoothScoNow();
+        } catch (Exception ignored) {
+        }
+        super.handleOnDestroy();
     }
 }

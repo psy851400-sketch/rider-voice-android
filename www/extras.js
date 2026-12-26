@@ -1,5 +1,6 @@
 /*!
- * 라이더 음성주소 - extras.js (v2.25.5)
+ * 라이더 음성주소 - extras.js (v2.25.6)
+ *  - v2.25.6 🎧 헬멧 블루투스 마이크(SCO) 자동 라우팅 · 거리·잡음 보강 — scoreSpeechAlternative urgent 가산(confidence 가중 6→8 · 장소 단서+긴급 낱말 완전 제보 +2 · 4음절 이상 +1 · 1음절 -1) · 나머지 로직 그대로
  *  - v2.25.5 🚨 긴급음성 이어 듣기 누적 루프 · '단속 중' 자동 문구 전수 제거 — 계산 로직 변경 없음(버전 표기만 v2.25.5)
  *  - v2.25.4 🚨 긴급음성 5초 · 🗺️ 오늘 동선 0m 누리 방지 · 💌 카톡공유 — 계산 로직 변경 없음(버전 표기만 v2.25.4)
  *  - v2.25.3 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 — 계산 로직 변경 없음(버전 표기만 v2.25.3)
@@ -2723,7 +2724,8 @@
     var score = 0;
     if (/[가-힣]/.test(text)) score += 1;
     var conf = Number(confidence);
-    if (isFinite(conf) && conf > 0) score += Math.min(1, conf) * 6;
+    // v2.25.6: 작은 소리·먼 거리·잡음 속에서도 더 그럴듯한 후보를 고르도록 confidence 가중 6 → 8
+    if (isFinite(conf) && conf > 0) score += Math.min(1, conf) * 8;
     var places = (opts && opts.places) || null;
     var contacts = (opts && opts.contacts) || null;
     if (mode === 'address') {
@@ -2738,9 +2740,17 @@
       if (hasAnyPlace(text, places)) score += 3;
       if (/(?:신주소|구주소|지번|도로명)/.test(text)) score += 1;
     } else if (mode === 'urgent') {
-      if (/(?:사거리|삼거리|교차로|네거리|오거리|로터리|역|IC|나들목|육교|지하차도|고가교)/.test(text)) score += 3;
-      if (/(?:단속|막힘|정체|사고|빙판|공사|미끄러|미끄|카메라|위험|추돌|고장|경찰|음주|통제)/.test(text)) score += 3;
+      var hasCue = /(?:사거리|삼거리|교차로|네거리|오거리|로터리|역|IC|나들목|육교|지하차도|고가교)/.test(text);
+      var hasWord = /(?:단속|막힘|정체|사고|빙판|공사|미끄러|미끄|카메라|위험|추돌|고장|경찰|음주|통제)/.test(text);
+      if (hasCue) score += 3;
+      if (hasWord) score += 3;
       if (hasAnyPlace(text, places)) score += 3;
+      // v2.25.6: 장소 단서 + 긴급 낱말을 갖춘 ‘완전한 제보’ 후보에 보너스 — 조각난 후보보다 온전한 문장을 고른다
+      if (hasCue && hasWord) score += 2;
+      // v2.25.6: 한글 음절이 너무 짧으면(1음절) 보류, 어느 정도 문장이 되면 가산 — 작은 소리로 짧게 들린 후보에 과한 가산은 피한다
+      var hanUrg = (text.match(/[가-힣]/g) || []).length;
+      if (hanUrg >= 4) score += 1;
+      else if (hanUrg === 1) score -= 1;
     } else if (mode === 'delivery') {
       if (/(?:쿠팡|쿠팡이츠|배민|배달의\s*민족|요기요|땡겨요)/.test(text)) score += 3;
       if (/(?:원|만|천|백)/.test(text)) score += 2;

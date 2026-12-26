@@ -1,6 +1,6 @@
 {
   "name": "rider-voice-android",
-  "version": "2.25.5",
+  "version": "2.25.6",
   "private": true,
   "description": "라이더 보이스 안드로이드 앱 — Capacitor 껍데기 + www/ 동봉 웹앱",
   "license": "UNLICENSED",

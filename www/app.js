@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.5)
+ * 라이더 보이스 - app.js (v2.25.6)
+ * v2.25.6: 🎧 헬멧 블루투스 마이크(SCO)로 듣기 + 거리·잡음 보강 — ① 네이티브 RiderNativePlugin 이 블루투스 SCO 입력(헬멧·이어폰 마이크)을 권한 없이 감지(AudioManager.getDevices inputs TYPE_BLUETOOTH_SCO)해, 연결돼 있으면 설정 스위치 없이 항상 자동으로 헬멧 마이크로 듣는다(연결 없으면 기존처럼 휴대폰 마이크) ② startSpeech/speechState 에 bluetooth 플래그 — 긴급 듣기 상태 문구 “🎧 헬멧 마이크로 듣는 중…”·“🎧 헬멧 마이크로 이어서 듣는 중…” + 한 줄 힌트 #urgentBtHint · 일반 말로 주소 찾기도 “🎧 헬멧 마이크로 듣는 중…” ③ 거리·잡음 보강: 긴급 최소 발화 길이 2500 → 3000ms(네이티브) · 후보 선택 confidence 가중 6→8 + 장소·긴급 낱말을 다 갖춘 후보 가산(extras.js) · 1글자 listenCarry 는 accumText 가 있을 때 이어 듣기를 덮지 않게 · audio-capture 라도 2자 이상 들렸으면 그 말로 진행 · 정적 캐시 v83 · SW_APP_VERSION = 'v2.25.6'
  * v2.25.5: 🚨 긴급음성 이어 듣기 누적 루프 · '단속 중' 자동 문구 전수 제거 (2026-12-26 15:58~15:59 사장님 실기기 제보 2건, v2.25.4 설치 직후) — ① "15자정도되면 끈어져": 갤럭시/구글 SpeechRecognizer 가 한 숨(~15자) 뒤 speechFinal 을 보내고 끝내는 것 → startUrgentQuickListen 에 자동 이어 듣기 누적 루프: speechFinal 덩어리를 urgent.accumText 에 mergeUrgentTranscript 로 이어 붙여 미리보기 계속 누적 · JS 실제 침묵 타이머 URGENT_SILENCE_MS = 5000ms 재시작 · 220ms(URGENT_CONTINUE_GAP_MS) 뒤 자동으로 인식기 재시작 · 전체 상한 URGENT_LISTEN_TOTAL_MAX_MS = 45000ms · 최대 6덩어리(URGENT_ACCUM_MAX_SEGMENTS) · 듣는 중 초록 [✅ 다 말했어요] 버튼(#urgentQuickDone) 즉시 확정 · 취소/닫기/이탈 시 continueToken++ 로 백그라운드 마이크 재시작 0 · 일반 주소 검색·확인 듣기(올려/취소)는 기존 단일 발화 그대로 ② "단속 중이라는 말을 안 했는데 자기가 알아서 단속 중이라고 그러네": urgentParseSpeech 의 ' 단속 중' 자동 추가 삭제 · urgentPlaceOf 의 ' 단속 중' 덧붙임 삭제 · urgentAlertSpeech 는 본문에 '단속'이 있을 때만 '긴급 단속 알림!' / 없으면 '긴급 알림! [본문]. 지금 확인하세요.' · renderUrgentBar 장소 기본값 '긴급' · pushPostFromPayload·sw.js·send-urgent-push·RiderMonitorService 제목/본문/TTS 통일 · 긴급 말하기는 말한 내용 4자 이상이면 행정동 없는 일반 공지도 통과('긴급'·'단속'·'네' 1~3자는 차단) · 장소 추출은 사거리·동·로·길 단서 앞부분만 ③ COMMUNITY_MAX_BODY 는 DB RLS public_insert_community_posts 의 char_length(btrim(body)) <= 80 확인으로 80 유지 · 정적 캐시 v82 · SW_APP_VERSION = 'v2.25.5'
  * v2.25.4: 🚨 긴급음성 5초 · 🗺️ 오늘 동선 0m 누락 방지 · 💌 카톡공유 (2026-12-26 실사용 제보 3건) — ① 긴급 버튼 음성 대기 2초 → 5초: URGENT_SILENCE_MS = 5000 · URGENT_SILENCE_SHORT_MS = 5500 · URGENT_MAX_LISTEN_MS = 25000 · URGENT_MAX_LISTEN_EXTENDED_MS = 35000 · URGENT_LISTEN_TOTAL_MAX_MS = 35000 · 상태 문구 “듣는 중… (5초 조용하면 자동 완료)” · RiderNativeSpeechRecognition.silenceMs (기본 2200ms 그대로 — 일반 주소 검색 등) · startUrgentQuickListen 만 rec.silenceMs = URGENT_SILENCE_MS(5000) · 확인 듣기(올려/취소)는 2200ms 유지(URGENT_CONFIRM_LISTEN_MS 6500 그대로) ② 🗺️ 오늘 동선: getMonitorStatus() running = 실제 서비스 생존(isServiceRunning) + prefRunning 별도 · hasFineLocationPermission · locationRegistered · pendingTrackCount · lastLocationAt · lastLocationAcc · locationIssue(coarse_only) · drainTrackPoints({ clear: false }) 로 꺼내고 saveTracks() 가 true 일 때만 ackTrackPoints({ maxT }) · #trackStatusLine 상태 한 줄(최근 GPS 수신 HH:MM · 아직 GPS 수신 없음 · 정확한 위치 꺼짐 안내 · 배달 중 감시 꺼짐) · #trackBgNote “15m 이상 움직이거나 30초마다 자동 기록해요.” 한 줄(중복 문구 0) · 포그라운드 복귀 시 죽어 있던 감시 1회 자동 재기동(nativeReviveTried) ③ 💌 초대 보내기: APK 는 RiderNative.shareText({ title, text }) 로 안드로이드 공유창(카톡 바로 선택) 먼저 → 실패 시에만 클립보드 복사 폴백 · INVITE_URL · APK_UPDATE_URL = /get?v=2254 · 정적 캐시 v81 · SW_APP_VERSION = 'v2.25.4'
  * v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 (2026-12-26 10:36 사장님 실기기 제보: "숫자하고 0, 0하고 뒤로 가기 화살표가 밑에 그 겹쳐 갖고 클릭하면 엉뚱하게 돼." · 사진 1000021316) — Android targetSdk 36 Edge-to-Edge 로 WebView 가 하단 3버튼 바(||| ○ <) 뒤까지 들어가 비밀번호 키패드 0·지우기와 겹치던 문제를 MainActivity 루트 콘텐츠 뷰 WindowInsets 패딩(systemBars|displayCutout|ime)으로 수리 · 상태바·내비게이션 바 아이콘 어둡게(흰 배경) · 웹앱 기능 변경 없음(버전 표기만 v2.25.3) · 정적 캐시 v80 · SW_APP_VERSION = 'v2.25.3'
@@ -316,7 +317,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.5';
+  var APP_VERSION = 'v2.25.6';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -324,8 +325,8 @@
   var AI_CALL_WAIT_MSG = '이미 전화 부탁했어요. 조금만 기다려 주세요.';
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
-  // v2.16.1 💌 친구 초대 — v2.25.5: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2255 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2255';
+  // v2.16.1 💌 친구 초대 — v2.25.6: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2256 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2256';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -448,6 +449,8 @@
     this.maxAlternatives = 5;
     // v2.25.4: 호출부가 조용해질 때까지 기다리는 시간을 지정할 수 있다 — 기본 2200ms(일반 주소 검색 등은 그대로 빠르게) · 긴급 말하기만 5000ms
     this.silenceMs = 2200;
+    // v2.25.6: 🎧 네이티브가 블루투스 헬멧 마이크(SCO)로 듣고 있으면 true — 상태 문구 표시용
+    this.bluetooth = false;
     this.onstart = null; this.onaudiostart = null; this.onsoundstart = null; this.onspeechstart = null;
     this.onspeechend = null; this.onsoundend = null; this.onaudioend = null;
     this.onresult = null; this.onerror = null; this.onend = null;
@@ -490,6 +493,7 @@
       riderNativeCall('stopSpeech', { abort: true });
     }
     _rnSpeechActive = this;
+    this.bluetooth = false;   // v2.25.6: 새 듣기마다 라우팅 표시 초기화
     var maxAlt = Math.max(1, Math.min(8, Number(this.maxAlternatives) || 5));
     // v2.25.4: this.silenceMs 를 그대로 넘긴다 (기본 2200ms 유지 · 긴급 말하기는 5000ms · 상한 8000ms)
     var reqSilence = Number(this.silenceMs);
@@ -500,6 +504,7 @@
         if (res && res.started) riderNativeCall('stopSpeech', { abort: true });
         return;
       }
+      if (res && res.bluetooth) self.bluetooth = true;   // v2.25.6: 헬멧 마이크(SCO)로 듣는 중
       if (!res || res.available === false || res.started === false) {
         var reason = (res && res.reason) || '';
         if (self._canFallbackWeb()) { self._fallbackToWeb(); return; }
@@ -533,6 +538,7 @@
     if (this._aborted || this._ended) return;
     var st = String((d && d.state) || '');
     if (st === 'ready') {
+      this.bluetooth = !!(d && d.bluetooth);   // v2.25.6: 🎧 헬멧 블루투스 마이크(SCO) 라우팅 여부
       if (!this._started) {
         this._started = true;
         this._audio = true;
@@ -1430,7 +1436,7 @@
         } catch (e) {}
         if (interim) {
           state.interimText = interim;
-          setListenHint('듣는 중: “' + interim.trim() + '”');
+          setListenHint((rec.bluetooth ? '🎧 ' : '') + '듣는 중: “' + interim.trim() + '”');   // v2.25.6: 헬멧 마이크(SCO)로 들을 때 표시
         }
         if (finalText && finalText.trim()) {
           state.gotFinal = true;
@@ -1484,7 +1490,7 @@
         }
       };
 
-      rec.onstart = function () { setListenHint('듣는 중… 말을 마치면 자동으로 찾아드려요'); };
+      rec.onstart = function () { setListenHint((rec.bluetooth ? '🎧 헬멧 마이크로 ' : '') + '듣는 중… 말을 마치면 자동으로 찾아드려요'); };
       rec.start();
     } catch (e) {
       state.listening = false;
@@ -4079,7 +4085,8 @@
     accumText: '',              // 확정된 앞 덩어리들의 누적 문장 (speechFinal 마다 mergeUrgentTranscript 로 이어 붙임)
     accumChunks: 0,             // 누적한 확정 덩어리 수 (최대 URGENT_ACCUM_MAX_SEGMENTS = 6 · 무한 루프 금지)
     silenceAt: 0,               // v2.25.5: JS 실제 침묵 타이머 만료 예정 시각 — 이어 듣기 재시작 사이에도 유지
-    continueToken: 0            // v2.25.5: 자동 이어 듣기 재시작 예약 무효화 토큰 (취소·닫기·새 듣기 때 +1)
+    continueToken: 0,           // v2.25.5: 자동 이어 듣기 재시작 예약 무효화 토큰 (취소·닫기·새 듣기 때 +1)
+    bluetoothMic: false         // v2.25.6: 🎧 헬멧 블루투스 마이크(SCO)로 듣는 중인지 — 상태 문구·힌트 표시
   };
   var _urgSilenceTimer = null;
   var _urgMaxTimer = null;
@@ -4105,6 +4112,12 @@
   var URGENT_CONTINUE_GAP_MS = 220;           // 이어 듣기 재시작까지 짧은 텀
   var URGENT_ACCUM_MAX_SEGMENTS = 6;          // 누적 최대 6덩어리 (무한 루프 금지)
   var URGENT_LISTEN_CONTINUE_STATUS = '🗣️ 이어서 듣는 중… 계속 말씀하시면 더 받아요 (5초 조용하면 자동 완료)';
+  // v2.25.6: 🎧 헬멧 블루투스 마이크(SCO)로 듣고 있을 때 상태 문구 — 연결돼 있으면 네이티브가 자동으로 헬멧 마이크로 듣는다(설정 스위치 없음)
+  var URGENT_LISTEN_BT_STATUS = '🎧 헬멧 마이크로 듣는 중… 바로 말씀하세요';
+  var URGENT_LISTEN_BT_CAPTURE_STATUS = '🎧 헬멧 마이크로 듣는 중… (5초 조용하면 자동 완료)';
+  var URGENT_LISTEN_BT_CONTINUE_STATUS = '🎧 헬멧 마이크로 이어서 듣는 중… 계속 말씀하시면 더 받아요 (5초 조용하면 자동 완료)';
+  function urgentListenBtStatus(rec, fallback) { return (rec && rec.bluetooth) ? URGENT_LISTEN_BT_STATUS : fallback; }
+  function urgentListenBtContinueStatus(bt) { return bt ? URGENT_LISTEN_BT_CONTINUE_STATUS : URGENT_LISTEN_CONTINUE_STATUS; }
   var URGENT_DONE_BTN_LABEL = '✅ 다 말했어요';
   var URGENT_NEED_CONTENT_STATUS = '긴급하게 알릴 내용을 말씀해 주세요';   // v2.25.5: '단속 중'을 강요하지 않는다
   var URGENT_MAX_LISTEN_MS = 25000;
@@ -5411,6 +5424,13 @@
     if (el) el.textContent = String(msg || '');
   }
 
+  // v2.25.6: 🎧 헬멧 블루투스 마이크로 듣고 있을 때만 보이는 한 줄 힌트 (#urgentBtHint)
+  function urgentBtHintSet(on) {
+    var el = $('urgentBtHint');
+    if (!el) return;
+    el.hidden = !on;
+  }
+
   // v2.17.21: 확인 듣기 중 실시간으로 들린 말을 보여 준다 — '들린 말: “…”' (#urgentQuickHeard)
   function urgentQuickSetHeard(msg) {
     var el = $('urgentQuickHeard');
@@ -5686,6 +5706,7 @@
     var doneBtn = $('urgentQuickDone');   // v2.25.5: 듣는 중 초록 [✅ 다 말했어요] — 누르면 지금까지 누적한 말로 바로 확정
     urgentQuickSetHeard('');   // v2.17.21: 단계가 바뀌면 지난 확인 듣기 중간 말은 숨긴다
     if (step !== 'listening') urgentStageSet('');   // v2.17.30: 듣는 중이 아니면 실시간 단계 줄 숨김
+    if (step !== 'listening') urgentBtHintSet(false);   // v2.25.6: 듣는 중이 아니면 헬멧 마이크 힌트도 숨김
     if (ex) ex.hidden = !(step === 'listening' || step === 'input');
     if (retry) retry.hidden = !speechRecognitionAvailable() || step === 'listening';
     if (doneBtn) doneBtn.hidden = !(step === 'listening' && speechRecognitionAvailable());
@@ -5820,6 +5841,7 @@
     urgentDiagReset();           // v2.17.25: 닫으면 진단 한 줄 숨김·초기화
     urgentQuickSetHeard('');
     urgentStageSet('');          // v2.17.30: 실시간 단계 줄도 숨김·초기화
+    urgentBtHintSet(false);      // v2.25.6: 헬멧 마이크 힌트 숨김
     var sheet = $('urgentSheet');
     if (!sheet) return;
     var overSplash = !!(sheet.classList && sheet.classList.contains('is-over-splash'));
@@ -5962,7 +5984,7 @@
     urgent.continueToken = (urgent.continueToken || 0) + 1;
     var token = urgent.continueToken;
     urgentQuickShowStep('listening');
-    urgentQuickSetStatus(URGENT_LISTEN_CONTINUE_STATUS);
+    urgentQuickSetStatus(urgentListenBtContinueStatus(urgent.bluetoothMic));
     _urgContinueTimer = setTimeout(function () {
       _urgContinueTimer = null;
       if (token !== urgent.continueToken) return;
@@ -6108,6 +6130,7 @@
       urgent.accumText = '';
       urgent.accumChunks = 0;
       urgent.silenceAt = 0;
+      urgent.bluetoothMic = false;   // v2.25.6: 새 듣기는 헬멧 마이크 표시 초기화(onstart 에서 다시 판단)
     }
     urgent.listenStoppedByTimer = false;
     urgent.heardAudio = false;   // v2.17.30: 이번 시도 마이크 이벤트(오디오/소리/음성) 초기화
@@ -6132,7 +6155,7 @@
       urgent.gotFinal = false;
       urgent.finalBuf = '';
       urgent.interim = isContinuation ? (urgent.accumText || '') : '';   // v2.25.5: 이어 듣기 재시작이면 누적 문장을 미리보기에 그대로
-      if (isAutoRetry && urgent.listenCarry) urgent.interim = urgent.listenCarry;   // v2.17.30: 1글자라도 들린 말을 다음 시도 미리보기에 이어 보여 준다
+      if (isAutoRetry && urgent.listenCarry && !urgent.accumText) urgent.interim = urgent.listenCarry;   // v2.17.30: 1글자라도 들린 말을 다음 시도 미리보기에 이어 보여 준다 · v2.25.6: 누적 문장이 있으면 덮지 않는다
       urgent.noiseOnly = false;
       // v2.25.5: 이어 듣기 재시작이면 침묵 타이머를 남은 시간만큼 다시 건다 (진짜 5초 동안 새 음성이 없을 때만 종료)
       if (isContinuation) {
@@ -6199,7 +6222,9 @@
           if (urgentListenHeardLen(combined) >= 2) urgent.listenCarry = '';   // v2.17.30: 2자 이상 들리면 이어 듣기 글자 정리
           if (urgent.listenStage !== 'speech') urgentStageSet('speech');   // v2.17.30: 말 알아듣는 중 표시
           urgentQuickShowStep('listening');
-          urgentQuickSetStatus(segGotFinal ? URGENT_LISTEN_CONTINUE_STATUS : '듣는 중… (5초 조용하면 자동 완료)');
+          urgent.bluetoothMic = !!rec.bluetooth;   // v2.25.6: 🎧 헬멧 마이크로 듣는 중인지
+          urgentBtHintSet(urgent.bluetoothMic);
+          urgentQuickSetStatus(segGotFinal ? urgentListenBtContinueStatus(urgent.bluetoothMic) : (urgent.bluetoothMic ? URGENT_LISTEN_BT_CAPTURE_STATUS : '듣는 중… (5초 조용하면 자동 완료)'));
           scheduleSilenceStop();
         }
         if (finalAll) {
@@ -6236,7 +6261,8 @@
           return;
         }
         // v2.17.28: 들린 말(2자 이상)이 있으면 no-speech·aborted·network 오류가 와도 버리지 않고 그 말로 진행
-        if ((err === 'no-speech' || err === 'aborted' || err === 'network') && urgentListenHeardLen(pending) >= 2) {
+        // v2.25.6: audio-capture(마이크 점유)라도 이미 2자 이상 들렸으면 그 말을 잃지 않고 진행
+        if ((err === 'no-speech' || err === 'aborted' || err === 'network' || err === 'audio-capture') && urgentListenHeardLen(pending) >= 2) {
           clearUrgentTimers();
           urgent.listening = false;
           urgent.rec = null;
@@ -6316,7 +6342,10 @@
         if (urgent.rec !== rec) return;
         urgent.listenStartedAt = Date.now();   // 실제 마이크가 켜진 순간부터 이번 시도의 경과를 센다
         if (urgent.diag) urgent.diag.onstart = true;   // v2.17.25: 진단 — onstart 발생 여부
-        urgentQuickSetStatus(isContinuation ? URGENT_LISTEN_CONTINUE_STATUS : urgentListenRetryStatusText(retryAttempt));
+        // v2.25.6: 🎧 네이티브가 헬멧 블루투스 마이크(SCO)로 듣고 있으면 상태 문구·힌트 표시
+        urgent.bluetoothMic = !!(rec && rec.bluetooth);
+        urgentBtHintSet(urgent.bluetoothMic);
+        urgentQuickSetStatus(isContinuation ? urgentListenBtContinueStatus(urgent.bluetoothMic) : urgentListenBtStatus(rec, urgentListenRetryStatusText(retryAttempt)));
       };
       // v2.17.30: 마이크 내장 이벤트 — getUserMedia 없이 "들리는지"를 실시간으로 보여 준다(마이크 점유 충돌 0)
       rec.onaudiostart = function () {
@@ -6372,7 +6401,7 @@
     }
     urgentArmMaxTimer(maxWait);   // v2.17.30: 말이 이어지면 20초 → 30초까지 5초씩 연장
     urgentQuickShowStep('listening');
-    urgentQuickSetStatus(isContinuation ? URGENT_LISTEN_CONTINUE_STATUS : urgentListenRetryStatusText(retryAttempt));
+    urgentQuickSetStatus(isContinuation ? urgentListenBtContinueStatus(urgent.bluetoothMic) : urgentListenBtStatus(rec, urgentListenRetryStatusText(retryAttempt)));
     urgentStageSet('prep');   // v2.17.30: 마이크 준비 중… → 소리 들림 → 말 알아듣는 중
   }
 
@@ -6390,6 +6419,7 @@
     urgent.silenceAt = 0;
     urgentDiagReset();
     urgentStageSet('');   // v2.17.30: 실시간 단계 줄 숨김
+    urgentBtHintSet(false);   // v2.25.6: 헬멧 마이크 힌트 숨김
     setUrgentQuickDraft(text, { autoSubmit: true, voice: true });
   }
 
@@ -6980,7 +7010,7 @@
     if (hint) hint.textContent = info.hint;
     var shint = $('settingsPushHint');
     if (shint) shint.textContent = info.hint;
-    updateOverlayPermUI();   // v2.25.5: APK 전용 — 다른 앱 위 상단 10초 긴급 팝업 권한 카드
+    updateOverlayPermUI();   // v2.25.6: APK 전용 — 다른 앱 위 상단 10초 긴급 팝업 권한 카드
   }
 
   /* ── v2.25.3 🚨 맨 위 상단 10초 오버레이 — 다른 앱 위에 표시(SYSTEM_ALERT_WINDOW) 권한 카드 ──
@@ -7097,7 +7127,7 @@
         if (res && res.running) {
           push.nativeOn = true;
           push.nativeStatus = res;
-          push.nativeReviveTried = false;   // v2.25.5: 손으로 다시 켰으니 다음에 또 죽으면 한 번 더 자동 재기동 허용
+          push.nativeReviveTried = false;   // v2.25.6: 손으로 다시 켰으니 다음에 또 죽으면 한 번 더 자동 재기동 허용
           updatePushUI();
           toast('이제 화면이 꺼져도 긴급·후면 알림을 받아요');
           if (res.ignoringBatteryOptimizations === false && !push.batteryAsked) {
@@ -7359,7 +7389,7 @@
             try {
               if (!document.hidden) {
                 refreshNativeMonitorStatus();
-                refreshOverlayPermission();   // v2.25.5: 폰 설정에서 돌아오면 '다른 앱 위에 표시' 권한을 다시 확인해 문구 갱신
+                refreshOverlayPermission();   // v2.25.6: 폰 설정에서 돌아오면 '다른 앱 위에 표시' 권한을 다시 확인해 문구 갱신
                 drainNativeTrackPoints();   // v2.20.0: 포그라운드 복귀 시 백그라운드 동선 받기
               }
             } catch (e) {}
@@ -7772,8 +7802,8 @@
    *  · 안드로이드 APK(WebView 번들)에서는 서비스워커 새로고침으로 앱을 바꿀 수 없으므로
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
-  // v2.25.5: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2255 캐시 무효화)
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2255';
+  // v2.25.6: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2256 캐시 무효화)
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2256';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 

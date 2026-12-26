@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.25.5)
+ * 라이더 보이스 - styles.css (v2.25.6)
+ * v2.25.6: 🎧 헬멧 블루투스 마이크(SCO)로 듣는 중 힌트 한 줄 .urgent-bt-hint 추가(연한 파란 회색 · 작은 글씨 · keep-all · 360px 줄바꿈 OK) · 나머지 스타일 그대로 · 정적 캐시 v83
  * v2.25.5: 🚨 긴급음성 이어 듣기 누적 루프 + 초록 [✅ 다 말했어요] 버튼 — .urgent-quick-done-row(가운데 정렬) · .urgent-quick-done-btn(뚜렷한 초록 그라데이션 #22c55e→#15803d · 흰 글씨 17px 900 · width 100% max-width 320px · min-height 50px · white-space: nowrap · 360px 폭에서도 한 줄 겹침 0) 추가 · 나머지 스타일 그대로 · 정적 캐시 v82
  * v2.25.4: 🗺️ 오늘 동선 시트 여백 — .sheet.track-sheet 위쪽 여백 20px · .track-sheet .track-date 아래 여백 8px(-4px 위쪽 당김 제거) 로 제목·날짜 줄이 시트 맨 위에 바짝 붙지 않게 · 나머지 스타일 변경 없음(긴급음성 5초·동선 상태 한 줄·카톡공유는 JS 만 바뀜)
  * v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 + 비밀번호 화면 고정 — ① 상·하단 시스템 바 패딩은 MainActivity WindowInsets 가 처리(WebView env(safe-area-inset-*) = 0px · 이중 여백 없음) ② .splash-panel 하단 여백 14px → 16px (잠금 화면 키패드 0·지우기 아래 최소 여유) ③ .splash{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none} · .splash-panel/.splash-keypad/.splash-key/.splash-hero{touch-action:manipulation} · body.is-splash-open{overflow:hidden;overscroll-behavior:none;touch-action:none} · html,body{overflow-x:clip;overscroll-behavior-x:none}(sticky 유지) · 큰 글씨 .splash{overflow-y:auto} → overflow:hidden ④ 나머지 스타일 변경 없음
@@ -2376,6 +2377,8 @@ body.ad-visible .ad-bar.is-urgent {
 .urgent-listen-stage.is-prep { color: #64748b; }
 .urgent-listen-stage.is-sound { color: #15803d; }
 .urgent-listen-stage.is-speech { color: #1d4ed8; }
+/* v2.25.6: 🎧 헬멧 블루투스 마이크(SCO)로 듣고 있을 때만 보이는 한 줄 힌트 */
+.urgent-bt-hint { margin: -2px 0 6px; font-size: 13px; line-height: 1.4; font-weight: 700; color: #1d4ed8; word-break: keep-all; overflow-wrap: anywhere; }
 .urgent-listen-stage.is-quiet { color: #64748b; font-weight: 600; }
 .urgent-listen-stage[hidden] { display: none; }
 .urgent-quick-example { margin: 0 0 8px; font-size: 15px; }

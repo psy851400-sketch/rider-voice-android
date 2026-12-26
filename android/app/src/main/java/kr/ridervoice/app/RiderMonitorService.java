@@ -908,7 +908,7 @@ public class RiderMonitorService extends Service {
                 prefs.edit()
                         .putString(KEY_TRACK_DAY, day)
                         .putString(KEY_TRACK_POINTS, arr.toString())
-                        .putLong(KEY_LAST_TRACK_SAVED_AT, System.currentTimeMillis())   // v2.25.5: 마지막으로 동선 점을 넣은 시각
+                        .putLong(KEY_LAST_TRACK_SAVED_AT, System.currentTimeMillis())   // v2.25.6: 마지막으로 동선 점을 넣은 시각
                         .apply();
             }
         } catch (Exception ignored) {
