@@ -14158,6 +14158,8 @@
 
   function setAppCovered(covered) {
     var app = $('app');
+    // v2.25.3: 비밀번호 잠금 화면이 떠 있는 동안 body 도 스크롤·흔들림 없이 고정 (styles.css body.is-splash-open)
+    if (document.body && document.body.classList) document.body.classList.toggle('is-splash-open', !!covered);
     if (!app) return;
     if (covered) {
       app.setAttribute('aria-hidden', 'true');

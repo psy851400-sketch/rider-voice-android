@@ -37,6 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *               ①열린 시트·모달 하나 닫기 → ②홈 탭으로 → ③홈이면 moveTaskToBack 으로 백그라운드로 내린다.
  * v2.25.3 ③ 시스템 바 인셋 패딩 — targetSdk 36 Edge-to-Edge 로 WebView 가 하단 3버튼 내비게이션 바·상태바 뒤까지
  *               들어가 비밀번호 키패드 0·지우기가 겹치던 문제를 루트 콘텐츠 뷰 패딩(systemBars|displayCutout|ime)으로 수리.
+ * v2.25.3 ④ WebView 오버스크롤·가로 스크롤바 제거(OVER_SCROLL_NEVER) — 비밀번호 화면이 손가락에 좌우·상하로 흔들리지 않게.
  * 2단계(로드맵): 여기서 커스텀 플러그인을 registerPlugin(...) 으로 등록한다.
  *   ① 네이티브 음성 인식(SpeechRecognizer/RecognizerIntent + AudioRecord 게인)
  *   ② 전경 서비스 백그라운드 위치(ACCESS_BACKGROUND_LOCATION · 알림 채널)
@@ -89,6 +90,11 @@ public class MainActivity extends BridgeActivity {
         //              외부 앱 스킴만 확장 처리한다. (super 로 넘긴 http/https 는 예전 그대로 동작)
         if (bridge != null && bridge.getWebView() != null) {
             bridge.setWebViewClient(new RiderWebViewClient(bridge));
+            // v2.25.3 ④: 비밀번호 화면(#splash) 흔들림 방지 보강 — WebView 자체 오버스크롤(glow)·가로 스크롤바 제거
+            //             (페이지 확대는 지도 핀치 등에 쓰므로 setSupportZoom 은 건드리지 않는다 · CSS 고정과 함께 이중 차단)
+            WebView webView = bridge.getWebView();
+            webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            webView.setHorizontalScrollBarEnabled(false);
         }
 
         // v2.17.32 ②: 안드로이드 뒤로 가기 버튼 → WebView 의 window.__rvHandleBack()

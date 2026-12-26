@@ -745,6 +745,30 @@ def main() -> int:
     check("padding: 18px 20px calc(16px + env(safe-area-inset-bottom, 0px));" in css_www,
           "www/styles.css .splash-panel 하단 여백 16px 확인 실패")
     notes.append("v2.25.3: MainActivity WindowInsets 패딩(systemBars|displayCutout|ime) · CONSUMED · 밝은 배경 위 어두운 시스템 바 아이콘")
+    # v2.25.3 추가: 비밀번호 잠금 화면(#splash) 상하좌우 흔들림·스크롤 완전 고정 (2026-12-26 10:39 사장님 제보)
+    for needle, msg in [
+        ("webView.setOverScrollMode(View.OVER_SCROLL_NEVER);", "MainActivity setOverScrollMode(OVER_SCROLL_NEVER) 없음"),
+        ("webView.setHorizontalScrollBarEnabled(false);", "MainActivity setHorizontalScrollBarEnabled(false) 없음"),
+    ]:
+        check(needle in java, f"MainActivity.java(v2.25.3): {msg}")
+    check(".setSupportZoom(" not in java, "MainActivity 에 setSupportZoom(...) 호출이 들어감(지도 핀치 확대 영향 위험)")
+    _sp_i = css_www.find(".splash {\n  position: fixed;")
+    _sp_block = css_www[_sp_i:css_www.find("}", _sp_i) + 1] if _sp_i >= 0 else ""
+    check(_sp_i >= 0 and all(k in _sp_block for k in ("position: fixed;", "inset: 0;", "width: 100%;", "height: 100%;",
+                                                      "overflow: hidden;", "overscroll-behavior: none;", "touch-action: none;")),
+          "www/styles.css .splash 고정 규칙(width/height/overflow:hidden/overscroll-behavior:none/touch-action:none) 누락")
+    for needle, msg in [
+        (".splash-panel, .splash-keypad, .splash-key, .splash-hero { touch-action: manipulation; }", "www/styles.css 잠금 화면 자식 touch-action: manipulation 없음"),
+        ("body.is-splash-open { overflow: hidden; overscroll-behavior: none; touch-action: none; }", "www/styles.css body.is-splash-open 없음"),
+        ("overflow-x: clip;", "www/styles.css html,body overflow-x: clip 없음"),
+        ("overscroll-behavior-x: none;", "www/styles.css html,body overscroll-behavior-x: none 없음"),
+        (".splash { overflow: hidden; }", "www/styles.css 큰 글씨 섹션 .splash overflow: hidden 없음"),
+    ]:
+        check(needle in css_www, msg)
+    check(".splash { overflow-y: auto; }" not in css_www, "www/styles.css 에 .splash { overflow-y: auto; } 가 남아 있음(잠금 화면 스크롤)")
+    check("document.body.classList.toggle('is-splash-open', !!covered);" in app_js_www,
+          "www/app.js setAppCovered → body.is-splash-open 토글 없음")
+    notes.append("v2.25.3: 비밀번호 화면 고정 — .splash overflow:hidden·overscroll-behavior:none·touch-action:none · body.is-splash-open · WebView OVER_SCROLL_NEVER")
 
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}

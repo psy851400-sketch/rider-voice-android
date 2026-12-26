@@ -1,6 +1,6 @@
 /*!
  * 라이더 보이스 - styles.css (v2.25.3)
- * v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 — 상·하단 시스템 바 패딩은 MainActivity WindowInsets 가 처리(WebView env(safe-area-inset-*) = 0px · 이중 여백 없음) · .splash-panel 하단 여백 14px → 16px (잠금 화면 키패드 0·지우기 아래 최소 여유) · 나머지 스타일 변경 없음
+ * v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 + 비밀번호 화면 고정 — ① 상·하단 시스템 바 패딩은 MainActivity WindowInsets 가 처리(WebView env(safe-area-inset-*) = 0px · 이중 여백 없음) ② .splash-panel 하단 여백 14px → 16px (잠금 화면 키패드 0·지우기 아래 최소 여유) ③ .splash{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none} · .splash-panel/.splash-keypad/.splash-key/.splash-hero{touch-action:manipulation} · body.is-splash-open{overflow:hidden;overscroll-behavior:none;touch-action:none} · html,body{overflow-x:clip;overscroll-behavior-x:none}(sticky 유지) · 큰 글씨 .splash{overflow-y:auto} → overflow:hidden ④ 나머지 스타일 변경 없음
  * v2.25.2: 🚨 긴급 바 맨 위 상단 10초 오버레이 — ① .ad-bar.is-urgent(및 body.ad-visible 판)를 화면 맨 위 상단(top: env(safe-area-inset-top)+10px · bottom: auto · 아래 모서리 둥금 14px · border-bottom #ff9aa2 · z-index 270 · translateY(-110%) → .is-show translateY(0) → 10초 뒤 위로 자동 퇴장)로 이동 — 홈·PIN 잠금 화면(#splash)·다른 앱 위 모두 같은 자리 ② 겹침 0 수정: 긴급 바가 맨 위로 갔으니 body.ad-bar-visible.urgent-bar-visible .urgent-fab / .ad-visible.ad-bar-visible.urgent-bar-visible .urgent-fab 의 과도한 상향 이동 제거 → 🚨 긴급 버튼이 '말해서 올리기' 등을 가리지 않는다 (일반 하단 광고 바 .ad-bar:not(.is-urgent) 는 기존 하단 그대로) ③ 설정 #overlayPermCard(.overlay-perm-card) ④ 정적 캐시 v79 · SW_APP_VERSION = 'v2.25.2'
  * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 → Cloudflare /get ZIP 설치 페이지 연결 — 스타일 변경 없음(버전 표기만 v2.25.1)
  * v2.25.0: 🚨 긴급 알림창 미표시 수리 — #adBar(빨간 긴급 바)·#urgentPushBanner 를 <body> 직계( #app 바깥)로 옮겨도 레이아웃 그대로 (.ad-bar fixed left 50% · z-index 35 / .is-over-splash 270 · .urgent-push-banner 280 · body.ad-bar-visible .app / .urgent-fab / .toast 규칙 변경 없음)
@@ -108,6 +108,9 @@ html, body {
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+  /* v2.25.3: 가로 흔들림 방지 — overflow-x: hidden 은 position: sticky(.topbar) 를 깨뜨려서 clip 사용 */
+  overflow-x: clip;
+  overscroll-behavior-x: none;
 }
 
 /* v2.18.0: 상단 고정 헤더(.topbar) 높이를 JS(syncBottomBarVars → --topbar-h)가 재서 넣어 준다.
@@ -1966,13 +1969,22 @@ body.ad-visible.ad-bar-visible .toast { bottom: calc(var(--tabbar-h) + var(--ad-
   z-index: 200;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  height: 100%;
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
+  overscroll-behavior: none;   /* v2.25.3: 비밀번호 화면 고정 — 손가락으로 건드려도 좌우·상하로 흔들리지 않는다 */
+  touch-action: none;
   opacity: 1;
   transition: opacity 0.32s ease;
 }
 .splash.is-leaving { opacity: 0; pointer-events: none; }
+/* v2.25.3: 비밀번호 잠금 화면 고정(2026-12-26 10:39 사장님 제보 "비밀번호 화면 치는 그 화면이 조금씩 움직여 … 좌우, 상하로 움직여")
+   — 키패드·패널·히어로 위에서는 핀치·더블탭 확대만 막고(touch-action: manipulation) 숫자 키는 즉시 반응,
+   잠금 화면이 떠 있는 동안 body(뒤 화면)도 스크롤·바운스 없이 고정 */
+.splash-panel, .splash-keypad, .splash-key, .splash-hero { touch-action: manipulation; }
+body.is-splash-open { overflow: hidden; overscroll-behavior: none; touch-action: none; }
 .splash-hero {
   position: relative;
   flex: 1 1 auto;
@@ -3180,8 +3192,9 @@ body.ad-visible .ad-bar.is-over-splash {
 .ad-bar { height: auto; min-height: calc(var(--adbar-h) + env(safe-area-inset-bottom, 0px)); }
 .ad-bar.is-urgent { height: auto; }
 
-/* 6) 시작(잠금) 화면 — 큰 글씨에서 키패드가 화면 밖으로 밀리지 않게 히어로가 먼저 줄고, 그래도 넘치면 스크롤 */
-.splash { overflow-y: auto; }
+/* 6) 시작(잠금) 화면 — 큰 글씨에서 키패드가 화면 밖으로 밀리지 않게 히어로가 먼저 줄인다
+   v2.25.3: 흔들림·스크롤 없이 고정(overflow: hidden — 스크롤로 화면이 움직이지 않는다) */
+.splash { overflow: hidden; }
 .splash-hero { min-height: 110px; }
 
 /* 7) 시작(잠금) 화면 제목·안내도 단어 단위 줄바꿈 · 큰 글씨에서 제목 한 줄 유지 */
