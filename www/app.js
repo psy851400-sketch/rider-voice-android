@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.4)
+ * 라이더 보이스 - app.js (v2.25.5)
+ * v2.25.5: 🚨 긴급음성 이어 듣기 누적 루프 · '단속 중' 자동 문구 전수 제거 (2026-12-26 15:58~15:59 사장님 실기기 제보 2건, v2.25.4 설치 직후) — ① "15자정도되면 끈어져": 갤럭시/구글 SpeechRecognizer 가 한 숨(~15자) 뒤 speechFinal 을 보내고 끝내는 것 → startUrgentQuickListen 에 자동 이어 듣기 누적 루프: speechFinal 덩어리를 urgent.accumText 에 mergeUrgentTranscript 로 이어 붙여 미리보기 계속 누적 · JS 실제 침묵 타이머 URGENT_SILENCE_MS = 5000ms 재시작 · 220ms(URGENT_CONTINUE_GAP_MS) 뒤 자동으로 인식기 재시작 · 전체 상한 URGENT_LISTEN_TOTAL_MAX_MS = 45000ms · 최대 6덩어리(URGENT_ACCUM_MAX_SEGMENTS) · 듣는 중 초록 [✅ 다 말했어요] 버튼(#urgentQuickDone) 즉시 확정 · 취소/닫기/이탈 시 continueToken++ 로 백그라운드 마이크 재시작 0 · 일반 주소 검색·확인 듣기(올려/취소)는 기존 단일 발화 그대로 ② "단속 중이라는 말을 안 했는데 자기가 알아서 단속 중이라고 그러네": urgentParseSpeech 의 ' 단속 중' 자동 추가 삭제 · urgentPlaceOf 의 ' 단속 중' 덧붙임 삭제 · urgentAlertSpeech 는 본문에 '단속'이 있을 때만 '긴급 단속 알림!' / 없으면 '긴급 알림! [본문]. 지금 확인하세요.' · renderUrgentBar 장소 기본값 '긴급' · pushPostFromPayload·sw.js·send-urgent-push·RiderMonitorService 제목/본문/TTS 통일 · 긴급 말하기는 말한 내용 4자 이상이면 행정동 없는 일반 공지도 통과('긴급'·'단속'·'네' 1~3자는 차단) · 장소 추출은 사거리·동·로·길 단서 앞부분만 ③ COMMUNITY_MAX_BODY 는 DB RLS public_insert_community_posts 의 char_length(btrim(body)) <= 80 확인으로 80 유지 · 정적 캐시 v82 · SW_APP_VERSION = 'v2.25.5'
  * v2.25.4: 🚨 긴급음성 5초 · 🗺️ 오늘 동선 0m 누락 방지 · 💌 카톡공유 (2026-12-26 실사용 제보 3건) — ① 긴급 버튼 음성 대기 2초 → 5초: URGENT_SILENCE_MS = 5000 · URGENT_SILENCE_SHORT_MS = 5500 · URGENT_MAX_LISTEN_MS = 25000 · URGENT_MAX_LISTEN_EXTENDED_MS = 35000 · URGENT_LISTEN_TOTAL_MAX_MS = 35000 · 상태 문구 “듣는 중… (5초 조용하면 자동 완료)” · RiderNativeSpeechRecognition.silenceMs (기본 2200ms 그대로 — 일반 주소 검색 등) · startUrgentQuickListen 만 rec.silenceMs = URGENT_SILENCE_MS(5000) · 확인 듣기(올려/취소)는 2200ms 유지(URGENT_CONFIRM_LISTEN_MS 6500 그대로) ② 🗺️ 오늘 동선: getMonitorStatus() running = 실제 서비스 생존(isServiceRunning) + prefRunning 별도 · hasFineLocationPermission · locationRegistered · pendingTrackCount · lastLocationAt · lastLocationAcc · locationIssue(coarse_only) · drainTrackPoints({ clear: false }) 로 꺼내고 saveTracks() 가 true 일 때만 ackTrackPoints({ maxT }) · #trackStatusLine 상태 한 줄(최근 GPS 수신 HH:MM · 아직 GPS 수신 없음 · 정확한 위치 꺼짐 안내 · 배달 중 감시 꺼짐) · #trackBgNote “15m 이상 움직이거나 30초마다 자동 기록해요.” 한 줄(중복 문구 0) · 포그라운드 복귀 시 죽어 있던 감시 1회 자동 재기동(nativeReviveTried) ③ 💌 초대 보내기: APK 는 RiderNative.shareText({ title, text }) 로 안드로이드 공유창(카톡 바로 선택) 먼저 → 실패 시에만 클립보드 복사 폴백 · INVITE_URL · APK_UPDATE_URL = /get?v=2254 · 정적 캐시 v81 · SW_APP_VERSION = 'v2.25.4'
  * v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 (2026-12-26 10:36 사장님 실기기 제보: "숫자하고 0, 0하고 뒤로 가기 화살표가 밑에 그 겹쳐 갖고 클릭하면 엉뚱하게 돼." · 사진 1000021316) — Android targetSdk 36 Edge-to-Edge 로 WebView 가 하단 3버튼 바(||| ○ <) 뒤까지 들어가 비밀번호 키패드 0·지우기와 겹치던 문제를 MainActivity 루트 콘텐츠 뷰 WindowInsets 패딩(systemBars|displayCutout|ime)으로 수리 · 상태바·내비게이션 바 아이콘 어둡게(흰 배경) · 웹앱 기능 변경 없음(버전 표기만 v2.25.3) · 정적 캐시 v80 · SW_APP_VERSION = 'v2.25.3'
  * v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 (2026-12-26 09:57~10:07 사장님 확정: "그냥 맨 위 상단." · "그 상단에 한 10초 정도 들어왔다가 자동으로 사라지게." · "그냥 이런 바탕 화면 위에 떴다가 사라지게." · "하여튼 잠김 화면이든 어떤 화면이든 맨 위 상단에 떴다가 사라지게 해." · "비밀번호 치고 들어가는 화면(#splash) 위에도 맨 위 상단에 10초 떴다가 자동으로 사라지게!") — ① 웹앱 빨간 긴급 바(#adBar.is-urgent)를 하단 → **화면 맨 위 상단**(top: env(safe-area-inset-top)+10px · bottom: auto · 아래 모서리 둥금 14px · z-index 270 · translateY(-110%) → .is-show translateY(0))으로 이동 — 홈 화면·PIN 잠금 화면(#splash · .is-over-splash)·다른 앱 위 모두 같은 자리에서 내려왔다가 URGENT_BAR_SHOW_MS = 10000(딱 10초) 후 위로 자동 퇴장 · 잠금 화면 위에서도 타이머는 10초 그대로 ② 겹침 해결(사진 1000021311: 동그란 🚨 긴급 버튼이 `말해서 올리기` 를 가림) — 긴급 바가 맨 위로 갔으므로 body.ad-bar-visible.urgent-bar-visible .urgent-fab / body.ad-visible.ad-bar-visible.urgent-bar-visible .urgent-fab 의 상향 이동(--urgentbar-h) 제거 → 🚨 버튼은 원래 아래 자리 그대로 (일반 하단 광고 바 .ad-bar:not(.is-urgent) 는 기존 하단 유지) ③ Android 네이티브: RiderMonitorService.showUrgentOverlay() — SYSTEM_ALERT_WINDOW(TYPE_APPLICATION_OVERLAY · Gravity.TOP · FLAG_NOT_FOCUSABLE|FLAG_LAYOUT_IN_SCREEN|FLAG_SHOW_WHEN_LOCKED) 빨간 상단 배너(#C81E1E · [지역] 노랑 15sp + 본문 흰 17sp 최대 3줄 + × 닫기 48dp · 본문 탭 → 앱 열기) OVERLAY_SHOW_MS = 10_000L 뒤 자동 제거 · 화면 꺼짐이면 SCREEN_BRIGHT_WAKE_LOCK(10초)으로 잠깐 깨움 · postHighNotification(rider_urgent_v2)은 항상 같이 띄워 이중 보장(순정 잠금 화면 폴백) · PIN 잠금 화면(appForeground && screenOnUnlocked && splashOn)에서는 WebView #adBar.is-over-splash 가 상단에 뜨므로 오버레이 중복 0 (딱 하나만!) · onDestroy hideUrgentOverlay · ④ RiderNative.canDrawOverlays() · openOverlaySettings() · getMonitorStatus().overlayGranted · ⑤ 설정 탭 #overlayPermCard(APK 에서만 · `다른 앱 위 팝업: 켜짐 ✅` / 꺼짐 안내 · `상단 팝업 권한 켜기` 버튼 → openOverlaySettings · 앱 복귀(visibilitychange) 시 canDrawOverlays 재확인) · ⑥ AndroidManifest SYSTEM_ALERT_WINDOW 추가(USE_FULL_SCREEN_INTENT·ACCESS_BACKGROUND_LOCATION 없음) · 정적 캐시 v79 · SW_APP_VERSION = 'v2.25.3'
@@ -315,7 +316,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.4';
+  var APP_VERSION = 'v2.25.5';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -323,8 +324,8 @@
   var AI_CALL_WAIT_MSG = '이미 전화 부탁했어요. 조금만 기다려 주세요.';
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
-  // v2.16.1 💌 친구 초대 — v2.25.4: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2254 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2254';
+  // v2.16.1 💌 친구 초대 — v2.25.5: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2255 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2255';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -4073,10 +4074,17 @@
     lastSpeechAt: 0,            // 마지막 onspeechstart 시각 — 최대 듣기 연장 판단
     smallVoice: false,          // 소리는 들렸는데 글자가 안 잡힌 시도 — "소리는 들렸는데 작았어요" 안내·재시도용
     listenCarry: '',            // 1글자라도 들린 말을 재시도 사이에 미리보기로 유지
-    listenFirstAt: 0            // v2.17.30: 이번에 사용자가 누른 듣기(재시도 포함)의 맨 첫 시작 시각 — 전체 재시도 시간 상한 판단
+    listenFirstAt: 0,           // v2.17.30: 이번에 사용자가 누른 듣기(재시도 포함)의 맨 첫 시작 시각 — 전체 재시도 시간 상한 판단
+    // v2.25.5: 🚨 15자쯤에서 끊기는 speechFinal 덩어리를 이어 붙이는 '자동 이어 듣기' 누적 루프
+    accumText: '',              // 확정된 앞 덩어리들의 누적 문장 (speechFinal 마다 mergeUrgentTranscript 로 이어 붙임)
+    accumChunks: 0,             // 누적한 확정 덩어리 수 (최대 URGENT_ACCUM_MAX_SEGMENTS = 6 · 무한 루프 금지)
+    silenceAt: 0,               // v2.25.5: JS 실제 침묵 타이머 만료 예정 시각 — 이어 듣기 재시작 사이에도 유지
+    continueToken: 0            // v2.25.5: 자동 이어 듣기 재시작 예약 무효화 토큰 (취소·닫기·새 듣기 때 +1)
   };
   var _urgSilenceTimer = null;
   var _urgMaxTimer = null;
+  var _urgContinueTimer = null;   // v2.25.5: 자동 이어 듣기 재시작 예약 (220ms)
+  var _urgListenContinue = false; // v2.25.5: 다음 startUrgentQuickListen 이 '이어 듣기 재시작'인지 (누적 유지)
   var _urgCooldownTimer = null;   // v2.17.10: 시트가 열려 있는 동안 1초마다 확인 버튼 카운트다운 갱신
   var _urgConfirmAskTimer = null; // v2.17.19: “올릴까요?” 묻기 예약(380ms)
   var _urgConfirmHandoffTimer = null; // v2.17.21: TTS 끝난 뒤 확인 듣기 시작까지 350ms 대기
@@ -4093,6 +4101,12 @@
   // v2.25.4: 2026-12-26 14:30 제보 "긴급 버튼 누르고 말을 하면 너무 빨리 끊어져 더 말을 해야 되는데 금방 바로 끊어지네. 조금 시간을 좀 두지. 그래야 할 말을 더 하지."
   //   → 침묵 대기 2초 → 5초 (숨 고르기·동네 이름 떠올리는 시간을 준다) · 1글자만 들렸을 땐 5.5초 · 최대 듣기 25초 → 35초
   var URGENT_SILENCE_MS = 5000;
+  // v2.25.5: 자동 이어 듣기 누적 루프 — 한 덩어리(speechFinal) 뒤 220ms 짧은 텀으로 인식기를 다시 켜 이어 듣는다
+  var URGENT_CONTINUE_GAP_MS = 220;           // 이어 듣기 재시작까지 짧은 텀
+  var URGENT_ACCUM_MAX_SEGMENTS = 6;          // 누적 최대 6덩어리 (무한 루프 금지)
+  var URGENT_LISTEN_CONTINUE_STATUS = '🗣️ 이어서 듣는 중… 계속 말씀하시면 더 받아요 (5초 조용하면 자동 완료)';
+  var URGENT_DONE_BTN_LABEL = '✅ 다 말했어요';
+  var URGENT_NEED_CONTENT_STATUS = '긴급하게 알릴 내용을 말씀해 주세요';   // v2.25.5: '단속 중'을 강요하지 않는다
   var URGENT_MAX_LISTEN_MS = 25000;
   // v2.17.28: 진단 한 줄에 오류 코드와 함께 쉬운 말을 붙인다 — 예: no-speech(말 못 들음) · network(인터넷 연결)
   var URGENT_ERR_LABELS = {
@@ -4120,7 +4134,7 @@
   var URGENT_MAX_LISTEN_EXTEND_MS = 5000;     // 연장 단위 5초
   var URGENT_VOICE_ACTIVE_MS = 4000;          // 소리·음성 이벤트가 이 시간 안이면 아직 말하는 중으로 본다
   var URGENT_LISTEN_VOICE_RETRY_MAX = 4;      // 소리·음성은 들렸는데 글자가 안 잡힌 경우 최대 재시도 4회 (처음 1 + 4 = 최대 5번 시도)
-  var URGENT_LISTEN_TOTAL_MAX_MS = 35000;     // v2.25.4: 재시도를 포함한 전체 시도 시간 상한 25초 → 35초 (긴급 말하기가 5초씩 기다리므로 여유 있게)
+  var URGENT_LISTEN_TOTAL_MAX_MS = 45000;     // v2.25.5: 자동 이어 듣기 포함 전체 상한 35초 → 45초
   var URGENT_MAX_ALTERNATIVES = 8;            // 후보 수 상향 (속성 설정이 안 되면 5로 폴백 · 안드로이드 크롬 서버는 5개만 반환)
   var URGENT_MAX_ALTERNATIVES_FALLBACK = 5;
   var URGENT_STAGE_PREP = '🎤 마이크 준비 중…';
@@ -4149,11 +4163,12 @@
   // v2.17.14: 🚨 긴급 버튼 사용 설명서 — '🔊 들어 보기'(#urgentGuideSpeak) 를 누를 때만 speak() 로 읽는 멘트 (자동재생 없음)
   var URGENT_GUIDE_SPEECH = '긴급 버튼 사용 설명서입니다. ' +
     '긴급 버튼은 화면 오른쪽 아래에 있는 빨간색 긴급 버튼이에요. 시작 비밀번호 화면에서는 키패드 칠 아래, 영 왼쪽에 있어요. ' +
-    '긴급 버튼을 누르면 어디서 단속 중인지 말씀해 주세요 하고 나오고 마이크가 켜집니다. 온의동 사거리 단속 중처럼 장소가 분명히 들리면 확인 버튼 없이, 올릴까요 하고 묻지도 않고 말을 마치자마자 바로 올라가고, 온의동 사거리 단속 중, 올렸습니다 하고 알려 드립니다. 장소가 없거나 주변 잡음만 들리면 올라가지 않고, 다시 해야 하면 다시 말하기 버튼이나 시트 가운데 동그란 말하기 버튼을 눌러 다시 말씀하시면 확인 버튼 없이 바로 올라갑니다. 확인 버튼은 없습니다. ' +
-    '올리면 같은 지역, 설정의 기본 지역 라이더들의 폰으로 전달됩니다. 예를 들어 기본 지역이 춘천이면 춘천 지역 라이더에게 갑니다. 받는 폰에서는 띵동 소리 뒤에 긴급 단속 알림이라고 큰 소리로 읽어 주고, 진동이 울리고, 화면 아래에 빨간 긴급 바가 뜹니다. 받은 알림은 알림함에도 남습니다. ' +
+    '긴급 버튼을 누르면 긴급하게 알릴 내용을 말씀해 주세요 하고 나오고 마이크가 켜집니다. 온의동 사거리 단속 중처럼 말씀하시면 되고, 말하지 않은 단속 중이라는 말은 절대 붙이지 않아요. 말이 십오 자쯤에서 잠깐 끊겨도 확인 단계로 끝내지 않고 이어서 계속 들으며 앞에 하신 말에 차곡차곡 이어 붙여 미리보기에 보여 드립니다. 다시 말해야 하면 다시 말하기 버튼이나 시트 가운데 동그란 말하기 버튼을 누르면 돼요. ' +
+    '진짜 오 초 동안 조용하시거나, 초록색 다 말했어요 버튼을 누르시거나, 사십오 초가 지나면 지금까지 누적한 전체 문장으로 올라가고, 온의동 사거리 단속 중, 올렸습니다 하고 알려 드립니다. 확인 버튼은 없습니다. ' +
+    '올리면 같은 지역, 설정의 기본 지역 라이더들의 폰으로 전달됩니다. 예를 들어 기본 지역이 춘천이면 춘천 지역 라이더에게 갑니다. 받는 폰에서는 띵동 소리 뒤에, 단속이라는 말이 든 글은 긴급 단속 알림이라고 큰 소리로 읽고, 사고나 빙판처럼 단속이 아닌 긴급 공지는 긴급 알림 하고 본문을 그대로 읽어 주며, 진동이 울리고, 화면 맨 위에 빨간 긴급 바가 뜹니다. 받은 알림은 알림함에도 남습니다. ' +
     '앱이 백그라운드에 있어도 띵동 소리와 음성 멘트가 바로 나옵니다. 앱이 꺼져 있을 때는 설정에서 꺼져 있을 때도 긴급 알림 받기를 켜 둔 폰에 폰 상단 알림창으로 옵니다. 알림창을 누르거나 듣기를 누르면 앱이 열리면서 바로 큰 소리로 읽어 줍니다. ' +
     '긴급 알림은 삼십 분이 지나면 자동으로 만료되고, 한 기기에서는 십 초에 한 번만 올릴 수 있습니다. 같은 곳에서 같은 내용은 삼십 초 안에 두 번 올릴 수 없습니다. 제한 시간이 남아 있으면 화면에 남은 시간이 일 초마다 표시됩니다. ' +
-    '운전 중에는 누르지 말고 꼭 정차한 뒤에, 실제로 단속 중일 때만, 장소를 꼭 넣어서 올려 주세요. 거짓이나 장난으로 올리면 같은 지역 라이더들에게 피해가 갑니다. ' +
+    '운전 중에는 누르지 말고 꼭 정차한 뒤에, 실제로 필요한 긴급 소식만, 장소를 넣어서 올려 주세요. 거짓이나 장난으로 올리면 같은 지역 라이더들에게 피해가 갑니다. ' +
     '받으려면 설정에서 꺼져 있을 때도 긴급 알림 받기를 한 번만 켜 두면 됩니다.';
   // v2.17.24: 쿨다운이 0초로 끝난 뒤 상태 문구 복원 (v2.17.26: 직접 입력 칸 제거 — 말로만 다시)
   var URGENT_REST_STATUS = '지금 바로 말씀해 주세요.';
@@ -4176,6 +4191,19 @@
   var URGENT_PLACE_PARTICLES = ['에서', '으로', '근처', '부근', '에', '은', '는', '이', '가', '도', '로', '쪽'];
   var lastRearAlertPhrase = '';
   var URGENT_GENERIC_PLACE = { '지금': 1, '여기': 1, '이쪽': 1, '저쪽': 1, '어디': 1, '긴급': 1, '단속': 1, '알림': 1, '공지': 1 };
+  // v2.25.5: 장소 단서 — '사거리·동·로·길' 같은 지명 꼬리가 있는 앞부분만 장소로 봅니다.
+  //   '빙판길·눈길·도로' 같은 일반 낱말은 장소로 오인하지 않는다 ("오늘 빙판길 다들 조심하세요" → 장소 없음).
+  var URGENT_PLACE_CUE_RE = /(사거리|삼거리|오거리|교차로|대로|로|길|동|읍|면|가|역|터널|IC|JC)$/;
+  var URGENT_PLACE_CUE_BLOCK = { '빙판길': 1, '눈길': 1, '골목길': 1, '뒷길': 1, '앞길': 1, '큰길': 1, '작은길': 1, '고갯길': 1, '오르막길': 1, '내리막길': 1, '좁은길': 1, '자갈길': 1, '흙길': 1, '공사길': 1, '도로': 1, '번화가': 1 };
+  function urgentPlaceCueToken(bare) {
+    if (!bare) return false;
+    if (URGENT_PLACE_CUE_BLOCK[bare]) return false;
+    return URGENT_PLACE_CUE_RE.test(bare);
+  }
+  function urgentPostHasEnforcement(post) {
+    var b = cleanRepeatedPhrase(communitySpeechBody(post));
+    return b.indexOf('단속') >= 0;
+  }
 
   function urgentIsActive(post, now) {
     if (!post || post.urgent !== true) return false;
@@ -4415,6 +4443,8 @@
   }
 
   // 말한 문장에서 '어디서(장소)'를 뽑아낸다. "온의동 사거리 단속 중" → "온의동 사거리"
+  // v2.25.5: 앞부분에서 장소 단서(사거리·동·로·길…)가 붙은 낱말만 장소로 본다 — "퇴계동 사거리 사고 났어요 조심하세요" → "퇴계동 사거리"
+  //   "오늘 빙판길 다들 조심하세요"처럼 장소가 없는 일반 긴급 공지는 '' (억지로 문장 전체를 장소로 만들지 않는다)
   function urgentExtractPlace(text) {
     var s = cleanRepeatedPhrase(A.cleanLine(text, COMMUNITY_MAX_BODY));
     if (!s) return '';
@@ -4427,24 +4457,48 @@
     head = urgentCorrectPlaceText(head).text;   // v2.17.8: 정밀 매칭일 때만 지명 보정
     if (head.length < 2) return '';
     if (URGENT_GENERIC_PLACE[head]) return '';
-    return head.slice(0, 20);
+    var tokens = head.split(' ');
+    var out = [];
+    for (var i = 0; i < tokens.length && i < 3 && out.length < 3; i++) {
+      var bare = tokens[i].replace(/(에서|으로|근처|부근|에|은|는|이|가|도|쪽)$/, '');
+      if (!bare) continue;
+      if (urgentPlaceCueToken(bare)) {
+        out.push(bare);
+        if (/사거리|삼거리|오거리|교차로|역|터널|IC|JC$/.test(bare)) break;
+        continue;
+      }
+      // '스무숲 사거리'·'춘천 온의동 사거리'처럼 앞 낱말(고유 이름·시 이름)이 장소 단서 낱말 바로 앞에 오면 함께 묶는다
+      if (out.length === 0 && i + 1 < tokens.length) {
+        var nextBare = tokens[i + 1].replace(/(에서|으로|근처|부근|에|은|는|이|가|도|쪽)$/, '');
+        if (urgentPlaceCueToken(nextBare)) { out.push(bare); continue; }
+      }
+      break;
+    }
+    if (!out.length) return '';
+    return out.join(' ').slice(0, 20);
   }
 
-  // 말한 문장을 긴급 글 본문·장소·TTS 문구로 다듬는다.
+  // 말한 문장을 긴급 글 본문·장소·TTS 문구로 다듬는다 (v2.25.5: 말하지 않은 '단속 중'을 절대 붙이지 않는다).
   //  "온의동 사거리 단속 중" → { ok:true, place:'온의동 사거리', body:'온의동 사거리 단속 중', speech:'긴급 단속 알림! 온의동 사거리에서 단속 중입니다. 지금 확인하세요.' }
-  //  "온의동 사거리"(단속이라는 말 없이) → body '온의동 사거리 단속 중'
-  //  "단속 중"(장소 없음) → { ok:false, needPlace:true }
+  //  "퇴계동 사거리 사고 났어요 조심하세요" → { ok:true, place:'퇴계동 사거리', body:'퇴계동 사거리 사고 났어요 조심하세요' } ('단속' 0회)
+  //  "오늘 저녁 눈길 빙판 주의하세요" → { ok:true, place:'', body:'오늘 저녁 눈길 빙판 주의하세요' } (행정동 없는 일반 긴급 공지도 통과)
+  //  "단속", "긴급", "네", "응", "1" 같은 1~3자·잡음 → { ok:false, needPlace:true }
   function urgentParseSpeech(text) {
     var heard = cleanRepeatedPhrase(A.cleanLine(text, COMMUNITY_MAX_BODY));
     if (!heard) return { ok: false, needPlace: true, place: '', body: '', speech: '' };
-    // v2.17.8: '속도위반·신호위반·카메라·단속중' → '단속 중' 으로 통일한 뒤, 필수 꼬리말이 없으면 붙인다
+    // v2.17.8: '속도위반·신호위반·카메라·단속중' → '단속 중' 으로 통일 (실제 단속 표현 정규화만 유지 · v2.25.5: 필수 꼬리말 ' 단속 중' 자동 추가 삭제)
     var s = urgentNormalizeEnforcement(heard);
-    if (s.indexOf('단속') < 0) s = cleanRepeatedPhrase(A.cleanLine(s + ' 단속 중', COMMUNITY_MAX_BODY));
     var corr = urgentCorrectPlaceText(s);   // v2.17.8: 정밀 매칭일 때만 지명 보정 ("석사 사거리" → "석사동 사거리")
     s = corr.text;
+    // v2.25.5: 말한 내용이 4자 이상이면 행정동·장소가 없어도 정상 통과 — 1~3자·일반 낱말뿐인 잡음만 막는다
+    var compact = String(s).replace(/\s+/g, '');
+    if (compact.length < 4) return { ok: false, needPlace: true, place: '', body: s, speech: '' };
+    var onlyTokens = String(s).split(/\s+/);
+    var allGeneric = true;
+    for (var gi = 0; gi < onlyTokens.length; gi++) { if (!URGENT_GENERIC_PLACE[onlyTokens[gi]]) { allGeneric = false; break; } }
+    if (onlyTokens.length && allGeneric) return { ok: false, needPlace: true, place: '', body: s, speech: '' };
     var place = urgentExtractPlace(s);
-    if (!place) return { ok: false, needPlace: true, place: '', body: s, speech: '' };
-    return { ok: true, needPlace: false, place: place, body: s, speech: '긴급 단속 알림! ' + place + '에서 단속 중입니다. 지금 확인하세요.', corrected: !!corr.changed, heard: corr.changed ? heard : '' };
+    return { ok: true, needPlace: false, place: place, body: s, speech: urgentAlertSpeech({ body: s, region: place }), corrected: !!corr.changed, heard: corr.changed ? heard : '' };
   }
 
   function urgentPlaceOf(post) {
@@ -4452,14 +4506,21 @@
     if (region) return region;
     var body = cleanRepeatedPhrase(communitySpeechBody(post));
     if (!body) return '';
-    var withWord = body.indexOf('단속') >= 0 ? body : (body + ' 단속 중');
-    return urgentExtractPlace(withWord);
+    return urgentExtractPlace(body);   // v2.25.5: ' 단속 중' 덧붙임 삭제 — 본문 그대로에서 장소 단서만 뽑는다
   }
 
-  // 받는 기기에서 읽어 줄 문구: "긴급 단속 알림! 온의동 사거리에서 단속 중입니다. 지금 확인하세요."
+  // 받는 기기에서 읽어 줄 문구 (v2.25.5)
+  //  · 본문에 '단속'이 있을 때만: "긴급 단속 알림! 온의동 사거리에서 단속 중입니다. 지금 확인하세요."
+  //  · 본문에 '단속'이 없으면: "긴급 알림! [본문]. 지금 확인하세요." (절대 '단속 중입니다'를 덧붙이지 않는다)
   function urgentAlertSpeech(post) {
     var place = cleanRepeatedPhrase(urgentPlaceOf(post));
     var body = cleanRepeatedPhrase(communitySpeechBody(post));
+    if (body.indexOf('단속') < 0) {
+      var plain = body;
+      if (!plain && place) plain = place + ' 긴급 알림';
+      if (!plain) plain = '긴급 알림이 도착했어요';
+      return '긴급 알림! ' + plain + '. 지금 확인하세요.';
+    }
     var out = '긴급 단속 알림! ';
     if (place) out += place + '에서 단속 중입니다. ';
     else out += '단속 중입니다. ';
@@ -4595,7 +4656,8 @@
     var main = document.createElement('button');
     main.type = 'button';
     main.className = 'urgent-bar-main';
-    main.setAttribute('aria-label', '긴급 단속 알림: ' + cleanRepeatedPhrase(post.body || '') + '. 눌러서 정보방에서 보기');
+    var urgentBarLabel = urgentPostHasEnforcement(post) ? '긴급 단속 알림' : '긴급 알림';   // v2.25.5: 본문에 '단속'이 없으면 '단속'을 붙이지 않는다
+    main.setAttribute('aria-label', urgentBarLabel + ': ' + cleanRepeatedPhrase(post.body || '') + '. 눌러서 정보방에서 보기');
     // v2.17.31: 확인·×·본문 탭이 뒤 비밀번호 키패드(0 등)로 새지 않게 preventDefault + stopPropagation + 키패드 가드
     main.addEventListener('click', function (ev) {
       if (ev && ev.preventDefault) ev.preventDefault();
@@ -4605,7 +4667,7 @@
     });
     var place = document.createElement('strong');
     place.className = 'urgent-bar-place';
-    place.textContent = urgentPlaceOf(post) || '긴급 단속';
+    place.textContent = urgentPlaceOf(post) || (urgentPostHasEnforcement(post) ? '긴급 단속' : '긴급');   // v2.25.5: 단속 글이 아니면 '긴급'
     main.appendChild(place);
     var body = document.createElement('span');
     body.className = 'urgent-bar-body';
@@ -5401,8 +5463,14 @@
     if (_urgMaxTimer) { try { clearTimeout(_urgMaxTimer); } catch (e0) {} _urgMaxTimer = null; }
     _urgMaxTimer = setTimeout(function () {
       _urgMaxTimer = null;
+      var nowT = Date.now();
+      // v2.25.5: 자동 이어 듣기 — 전체 상한(45초)에 닿으면 누적 전체 문장으로 마무리
+      if (urgent.accumText && urgent.listenFirstAt > 0 && (nowT - urgent.listenFirstAt) >= URGENT_LISTEN_TOTAL_MAX_MS) {
+        finishUrgentQuickListen(urgentListenPendingText());
+        return;
+      }
       if (!(urgent.listening && urgent.rec)) return;
-      var now = Date.now();
+      var now = nowT;
       var pendingLen = urgentListenHeardLen(urgentListenPendingText());
       var elapsed = urgent.listenStartedAt > 0 ? (now - urgent.listenStartedAt) : URGENT_MAX_LISTEN_MS;
       if (elapsed < 0) elapsed = 0;
@@ -5615,10 +5683,12 @@
     var confirm = $('urgentQuickConfirm');
     var ex = $('urgentQuickExample');
     var speakBtn = $('urgentQuickSpeakBtn');   // v2.17.26: 직접 입력 칸 자리에 들어간 동그란 🎤 말하기 버튼
+    var doneBtn = $('urgentQuickDone');   // v2.25.5: 듣는 중 초록 [✅ 다 말했어요] — 누르면 지금까지 누적한 말로 바로 확정
     urgentQuickSetHeard('');   // v2.17.21: 단계가 바뀌면 지난 확인 듣기 중간 말은 숨긴다
     if (step !== 'listening') urgentStageSet('');   // v2.17.30: 듣는 중이 아니면 실시간 단계 줄 숨김
     if (ex) ex.hidden = !(step === 'listening' || step === 'input');
     if (retry) retry.hidden = !speechRecognitionAvailable() || step === 'listening';
+    if (doneBtn) doneBtn.hidden = !(step === 'listening' && speechRecognitionAvailable());
     // v2.17.26: 🎤 말하기 버튼 — 듣는 중이면 파란색·‘듣는 중…’, 평소엔 ‘말하기’ (버튼은 항상 보임)
     if (speakBtn) {
       var listeningNow = (step === 'listening');
@@ -5654,6 +5724,8 @@
     if (_urgListenRetryTimer) { try { clearTimeout(_urgListenRetryTimer); } catch (e2) {} _urgListenRetryTimer = null; }
     // v2.17.28: 이전 인식기를 멈춘 뒤 새 인식기를 켜기까지 기다리는 예약도 함께 정리
     if (_urgListenRestartTimer) { try { clearTimeout(_urgListenRestartTimer); } catch (e4) {} _urgListenRestartTimer = null; }
+    // v2.25.5: 자동 이어 듣기 재시작 예약도 함께 정리
+    if (_urgContinueTimer) { try { clearTimeout(_urgContinueTimer); } catch (e5) {} _urgContinueTimer = null; }
   }
 
   // v2.17.28: 인식기를 즉시 놓아 준다 — abort() 가 있으면 abort(), 없으면 stop().
@@ -5667,6 +5739,9 @@
   }
 
   function stopUrgentQuickListen() {
+    // v2.25.5: 예약된 자동 이어 듣기 재시작을 즉시 무효화 — 취소·닫기·시트 이탈 뒤 백그라운드에서 마이크가 다시 켜지지 않는다
+    urgent.continueToken = (urgent.continueToken || 0) + 1;
+    _urgListenContinue = false;
     clearUrgentTimers();
     urgent.listening = false;
     var rec = urgent.rec;
@@ -5706,6 +5781,10 @@
     urgent.heardSpeechAny = false;
     urgent.listenCarry = '';
     urgent.listenFirstAt = 0;
+    // v2.25.5: 자동 이어 듣기 누적 상태 초기화
+    urgent.accumText = '';
+    urgent.accumChunks = 0;
+    urgent.silenceAt = 0;
     urgentStageSet('');
     // v2.13.1: 시작(잠금) 화면에서 열었으면 시작 화면보다 위(z-index 260)에 띄운다
     var overSplash = splashVisible();
@@ -5828,9 +5907,80 @@
   function urgentListenPendingText() {
     var a = String(urgent.interim || '').trim();
     var b = String(urgent.finalBuf || '').trim();
-    if (a && b) return a.indexOf(b) >= 0 ? a : mergeUrgentTranscript(b, a);
-    return a || b;
+    var cur = '';
+    if (a && b) cur = a.indexOf(b) >= 0 ? a : mergeUrgentTranscript(b, a);
+    else cur = a || b;
+    // v2.25.5: 자동 이어 듣기로 확정된 앞 덩어리(accumText)를 현재 세션 말과 합친 전체 문장
+    var acc = String(urgent.accumText || '').trim();
+    if (acc && cur) return cur.indexOf(acc) === 0 ? cur : mergeUrgentTranscript(acc, cur);
+    return cur || acc;
   }
+
+  // v2.25.5: 🚨 자동 이어 듣기 — JS 실제 침묵 타이머(URGENT_SILENCE_MS = 5000ms).
+  //   이어 듣기 재시작 사이(220ms)에도 이 타이머는 살아 있다(urgent.silenceAt 으로 만료 시각을 기억).
+  function scheduleUrgentSilence(waitMs) {
+    if (_urgSilenceTimer) { try { clearTimeout(_urgSilenceTimer); } catch (e0) {} _urgSilenceTimer = null; }
+    var w = Math.max(50, Number(waitMs) || URGENT_SILENCE_MS);
+    urgent.silenceAt = Date.now() + w;
+    _urgSilenceTimer = setTimeout(function () {
+      _urgSilenceTimer = null;
+      urgent.silenceAt = 0;
+      urgentSilenceFired();
+    }, w);
+  }
+
+  function urgentSilenceFired() {
+    var full = urgentListenPendingText();
+    // v2.25.5: 누적된 말이 있으면 진짜 5초 동안 새 음성이 없던 것 — 누적 전체 문장으로 확인/게시 단계로 이동
+    if (urgentListenHeardLen(full) >= 2) {
+      finishUrgentQuickListen(full);
+      return;
+    }
+    // 아직 아무 말도 못 들었으면 기존처럼 멈춰서 재시도/안내 흐름으로
+    var rec = urgent.rec;
+    if (urgent.listening && rec) {
+      urgent.listenStoppedByTimer = true;
+      try { rec.stop(); } catch (e2) {}
+    }
+  }
+
+  // v2.25.5: 자동 이어 듣기를 계속할 수 있는지 — 상한(45초) · 최대 6덩어리 · 시트 열림 · 쿨다운 0
+  function urgentAccumCanContinue() {
+    if (!urgent.accumText || urgentListenHeardLen(urgent.accumText) < 2) return false;
+    if ((urgent.accumChunks || 0) >= URGENT_ACCUM_MAX_SEGMENTS) return false;
+    if (urgent.listenFirstAt > 0 && (Date.now() - urgent.listenFirstAt) >= URGENT_LISTEN_TOTAL_MAX_MS) return false;
+    if (urgent.submitting) return false;
+    if (urgentCooldownRemainingMs() > 0) return false;
+    var sheet = $('urgentSheet');
+    if (!sheet || sheet.hidden) return false;
+    return true;
+  }
+
+  // v2.25.5: 한 덩어리(speechFinal)가 끝나면 220ms 짧은 텀 뒤 자동으로 인식기를 다시 켠다 — 누적 문장은 그대로 유지·미리보기 계속
+  function scheduleUrgentContinue() {
+    if (_urgContinueTimer) { try { clearTimeout(_urgContinueTimer); } catch (e0) {} _urgContinueTimer = null; }
+    urgent.continueToken = (urgent.continueToken || 0) + 1;
+    var token = urgent.continueToken;
+    urgentQuickShowStep('listening');
+    urgentQuickSetStatus(URGENT_LISTEN_CONTINUE_STATUS);
+    _urgContinueTimer = setTimeout(function () {
+      _urgContinueTimer = null;
+      if (token !== urgent.continueToken) return;
+      var sheet = $('urgentSheet');
+      if (!sheet || sheet.hidden) return;
+      if (urgent.step !== 'listening') return;
+      if (urgent.submitting) return;
+      if (urgent.listening || urgent.rec) return;
+      if (!urgentAccumCanContinue()) {
+        finishUrgentQuickListen(urgentListenPendingText());
+        return;
+      }
+      _urgListenContinue = true;
+      startUrgentQuickListen('continue');
+    }, URGENT_CONTINUE_GAP_MS);
+  }
+
+  // v2.25.5: 초록 [✅ 다 말했어요] 버튼 핸들러는 onUrgentQuickSpeakBtnClick 아래(onUrgentQuickDoneClick)에 있다
 
   // v2.17.28: 장소로 쓸 수 있는 말이 들렸는지 — 공백을 빼고 2자 이상이면 '들린 것'으로 본다(1자 잡음은 못 들은 것으로 보고 재시도)
   function urgentListenHeardLen(text) {
@@ -5923,9 +6073,11 @@
   }
 
   function startUrgentQuickListen(trigger) {
-    var isAutoRetry = _urgListenAutoRetry;   // v2.17.21: 자동 재시도면 listenRetryCount 유지
+    var isContinuation = _urgListenContinue;   // v2.25.5: 자동 이어 듣기 재시작이면 누적(accumText) 유지
+    _urgListenContinue = false;
+    var isAutoRetry = _urgListenAutoRetry || isContinuation;   // v2.17.21: 자동 재시도면 listenRetryCount 유지
     _urgListenAutoRetry = false;
-    var trig = trigger || 'click';   // v2.17.25: 진단 트리거 — click · pointerdown폴백 · retry (자동 재시도는 첫 트리거 유지)
+    var trig = trigger || (isContinuation ? 'continue' : 'click');   // v2.17.25: 진단 트리거 — click · pointerdown폴백 · retry · continue
     if (!speechRecognitionAvailable()) {
       urgent.listening = false;
       urgentQuickSetStatus(URGENT_NO_STT_STATUS);   // v2.17.26: 직접 입력 칸 제거 — 말로만 다시
@@ -5937,6 +6089,7 @@
       stopUrgentQuickListen();
       cancelUrgentConfirmFlow();
       _urgListenAutoRetry = isAutoRetry;   // 자동 재시도 호출이면 여유 뒤 시작에서도 그대로 유지
+      if (isContinuation) _urgListenContinue = true;   // v2.25.5: 이어 듣기 재시작 표시 유지
       urgentListenStartAfterGap(trig, URGENT_LISTEN_RESTART_GAP_MS);
       return;
     }
@@ -5951,6 +6104,10 @@
       urgent.heardSpeechAny = false;
       urgent.listenCarry = '';
       urgent.listenFirstAt = Date.now();   // v2.17.30: 전체 재시도 시간 상한의 기준 시각
+      // v2.25.5: 새로 누른 듣기는 누적 문장·덩어리 수를 새로 시작
+      urgent.accumText = '';
+      urgent.accumChunks = 0;
+      urgent.silenceAt = 0;
     }
     urgent.listenStoppedByTimer = false;
     urgent.heardAudio = false;   // v2.17.30: 이번 시도 마이크 이벤트(오디오/소리/음성) 초기화
@@ -5958,7 +6115,7 @@
     urgent.heardSpeech = false;
     urgent.lastSoundAt = 0;
     urgent.lastSpeechAt = 0;
-    var retryAttempt = !!isAutoRetry;   // v2.17.28: 자동 재시도로 듣는 중이면 상태 문구를 따로 보여 준다
+    var retryAttempt = !!isAutoRetry && !isContinuation;   // v2.17.28: 자동 재시도로 듣는 중이면 상태 문구를 따로 보여 준다
     var rec = null;
     try {
       clearUrgentTimers();
@@ -5974,18 +6131,22 @@
       urgent.listening = true;   // v2.17.8: rec.onstart 전에도 바로 true — 버튼 누른 순간부터 '듣는 중'
       urgent.gotFinal = false;
       urgent.finalBuf = '';
-      urgent.interim = '';
+      urgent.interim = isContinuation ? (urgent.accumText || '') : '';   // v2.25.5: 이어 듣기 재시작이면 누적 문장을 미리보기에 그대로
       if (isAutoRetry && urgent.listenCarry) urgent.interim = urgent.listenCarry;   // v2.17.30: 1글자라도 들린 말을 다음 시도 미리보기에 이어 보여 준다
       urgent.noiseOnly = false;
+      // v2.25.5: 이어 듣기 재시작이면 침묵 타이머를 남은 시간만큼 다시 건다 (진짜 5초 동안 새 음성이 없을 때만 종료)
+      if (isContinuation) {
+        var remainSilence = urgent.silenceAt ? (urgent.silenceAt - Date.now()) : URGENT_SILENCE_MS;
+        scheduleUrgentSilence(Math.max(80, remainSilence));
+      }
+      // v2.25.5: 이번 인식기 세션에서 확정 덩어리(speechFinal)를 받았는지
+      var segGotFinal = false;
       // v2.17.8: 말이 끝나고 조용해지면 자동 종료 (v2.25.4: 2초 → 5초)
       // v2.17.30: 1글자만 들렸으면 말이 이어질 시간을 더 준다 (v2.25.4: URGENT_SILENCE_SHORT_MS 5.5초)
       function scheduleSilenceStop() {
-        if (_urgSilenceTimer) { try { clearTimeout(_urgSilenceTimer); } catch (e1) {} }
         var waitMs = URGENT_SILENCE_MS;
         if (urgentListenHeardLen(urgentListenPendingText()) <= 1) waitMs = URGENT_SILENCE_SHORT_MS;
-        _urgSilenceTimer = setTimeout(function () {
-          if (urgent.listening && urgent.rec) { urgent.listenStoppedByTimer = true; try { urgent.rec.stop(); } catch (e2) {} }
-        }, waitMs);
+        scheduleUrgentSilence(waitMs);
       }
       rec.onresult = function (ev) {
         if (urgent.rec !== rec) return;
@@ -6020,19 +6181,34 @@
           }
         } catch (e) {}
         // v2.17.3: 안드로이드 크롬이 같은 isFinal 결과를 누적·재전송해도 한 번만 남긴다
-        if (finalAll) urgent.finalBuf = mergeUrgentTranscript(urgent.finalBuf, finalAll);
+        // v2.25.5: speechFinal 한 덩어리는 확인 단계로 끝내지 않고 accumText 에 이어 붙인다 (자동 이어 듣기 누적 루프)
+        if (finalAll) {
+          var beforeAcc = urgent.accumText || '';
+          var mergedAcc = mergeUrgentTranscript(beforeAcc, finalAll);
+          if (mergedAcc !== beforeAcc) urgent.accumChunks = (urgent.accumChunks || 0) + 1;
+          urgent.accumText = mergedAcc;
+          urgent.finalBuf = '';
+          segGotFinal = true;
+        }
         var interimClean = cleanRepeatedPhrase(interim);
-        var combined = urgent.finalBuf || '';
+        var combined = urgent.accumText || '';
         if (interimClean) combined = mergeUrgentTranscript(combined, interimClean);
-        if (!combined && finalAll) combined = finalAll;
         urgent.interim = combined;
         if (combined) {
           urgent.smallVoice = false;   // v2.17.30: 글자가 잡히면 작은 소리 안내 상태 해제
           if (urgentListenHeardLen(combined) >= 2) urgent.listenCarry = '';   // v2.17.30: 2자 이상 들리면 이어 듣기 글자 정리
           if (urgent.listenStage !== 'speech') urgentStageSet('speech');   // v2.17.30: 말 알아듣는 중 표시
           urgentQuickShowStep('listening');
-          urgentQuickSetStatus('듣는 중… (5초 조용하면 자동 완료)');
+          urgentQuickSetStatus(segGotFinal ? URGENT_LISTEN_CONTINUE_STATUS : '듣는 중… (5초 조용하면 자동 완료)');
           scheduleSilenceStop();
+        }
+        if (finalAll) {
+          // 최대 6덩어리 · 전체 상한 45초에 닿으면 누적 전체 문장으로 확정
+          if ((urgent.accumChunks || 0) >= URGENT_ACCUM_MAX_SEGMENTS ||
+              (urgent.listenFirstAt > 0 && (Date.now() - urgent.listenFirstAt) >= URGENT_LISTEN_TOTAL_MAX_MS)) {
+            finishUrgentQuickListen(urgentListenPendingText());
+            return;
+          }
         }
       };
       rec.onerror = function (ev) {
@@ -6040,6 +6216,25 @@
         var err = (ev && ev.error) ? ev.error : 'unknown';
         urgentDiagNoteError(err);   // v2.17.25: 진단 — onerror 코드·경과 기록 (자동 재시도면 첫 시도 기록으로 보존)
         var pending = urgentListenPendingText();
+        // v2.25.5: 자동 이어 듣기 중 — 이어 듣기 세션의 오류·빈 종료가 앞말을 날리거나 멈추지 않게 보호
+        if (segGotFinal || (urgent.accumText && urgentListenHeardLen(urgent.accumText) >= 2)) {
+          var softErr = (err === 'no-speech' || err === 'aborted' || err === 'network' || err === 'ended');
+          // 침묵 타이머가 아직 안 끝났으면(5초 전) 다시 이어 듣기, 아니면 누적 전체 문장으로 확정
+          if (softErr && !segGotFinal && urgentAccumCanContinue() && urgent.silenceAt && (urgent.silenceAt - Date.now()) > 200) {
+            urgent.listening = false;
+            urgent.rec = null;
+            urgentAbortRec(rec);
+            scheduleUrgentContinue();
+            return;
+          }
+          clearUrgentTimers();
+          urgent.listening = false;
+          urgent.rec = null;
+          urgent.gotFinal = true;
+          urgentAbortRec(rec);
+          finishUrgentQuickListen(pending);
+          return;
+        }
         // v2.17.28: 들린 말(2자 이상)이 있으면 no-speech·aborted·network 오류가 와도 버리지 않고 그 말로 진행
         if ((err === 'no-speech' || err === 'aborted' || err === 'network') && urgentListenHeardLen(pending) >= 2) {
           clearUrgentTimers();
@@ -6073,11 +6268,33 @@
       };
       rec.onend = function () {
         if (urgent.rec !== rec) return;
-        clearUrgentTimers();
         if (urgent.listening) {
           var pending = urgentListenPendingText();
           urgent.listening = false;
           urgent.rec = null;
+          // v2.25.5: 이번 세션에서 덩어리가 확정됐으면 확인 단계로 끝내지 않고 220ms 뒤 자동으로 이어 듣기 (침묵 타이머는 그대로 살려 둔다)
+          if (segGotFinal && urgentListenHeardLen(pending) >= 2) {
+            urgent.gotFinal = true;
+            if (urgentAccumCanContinue()) { scheduleUrgentContinue(); return; }
+            clearUrgentTimers();
+            finishUrgentQuickListen(pending);
+            return;
+          }
+          if (segGotFinal) {
+            // 1글자 잡음만 확정됨 — 누적을 비우고 아래 기존 재시도 흐름(2자 미만 → 보통 재시도)으로
+            urgent.accumText = '';
+            urgent.accumChunks = 0;
+            urgent.gotFinal = false;
+          }
+          // v2.25.5: 이어 듣기 세션이 새 말 없이 끝났는데 앞 덩어리가 있으면 앞말을 버리지 않는다
+          if (urgent.accumText && urgentListenHeardLen(urgent.accumText) >= 2) {
+            urgent.gotFinal = true;
+            if (urgentAccumCanContinue() && urgent.silenceAt && (urgent.silenceAt - Date.now()) > 200) { scheduleUrgentContinue(); return; }
+            clearUrgentTimers();
+            finishUrgentQuickListen(pending);
+            return;
+          }
+          clearUrgentTimers();
           if (!urgent.gotFinal && urgentListenHeardLen(pending) >= 2) {
             urgent.gotFinal = true;
             finishUrgentQuickListen(pending);
@@ -6099,7 +6316,7 @@
         if (urgent.rec !== rec) return;
         urgent.listenStartedAt = Date.now();   // 실제 마이크가 켜진 순간부터 이번 시도의 경과를 센다
         if (urgent.diag) urgent.diag.onstart = true;   // v2.17.25: 진단 — onstart 발생 여부
-        urgentQuickSetStatus(urgentListenRetryStatusText(retryAttempt));
+        urgentQuickSetStatus(isContinuation ? URGENT_LISTEN_CONTINUE_STATUS : urgentListenRetryStatusText(retryAttempt));
       };
       // v2.17.30: 마이크 내장 이벤트 — getUserMedia 없이 "들리는지"를 실시간으로 보여 준다(마이크 점유 충돌 0)
       rec.onaudiostart = function () {
@@ -6123,6 +6340,7 @@
         urgent.lastSpeechAt = Date.now();
         if (urgent.diag) urgent.diag.speech = true;
         urgentStageSet('speech');
+        if (urgent.accumText) scheduleUrgentSilence(URGENT_SILENCE_MS);   // v2.25.5: 이어 듣기 중 새 음성이 들리면 침묵 타이머를 다시 건다
       };
       rec.onspeechend = function () {
         if (urgent.rec !== rec) return;
@@ -6147,9 +6365,14 @@
       urgentDiagShow();
       return;
     }
-    urgentArmMaxTimer(URGENT_MAX_LISTEN_MS);   // v2.17.30: 말이 이어지면 20초 → 30초까지 5초씩 연장
+    var maxWait = URGENT_MAX_LISTEN_MS;
+    if (urgent.listenFirstAt > 0) {
+      var leftTotal = URGENT_LISTEN_TOTAL_MAX_MS - (Date.now() - urgent.listenFirstAt);
+      if (leftTotal < maxWait) maxWait = Math.max(1000, leftTotal);   // v2.25.5: 자동 이어 듣기 전체 상한(45초)까지만
+    }
+    urgentArmMaxTimer(maxWait);   // v2.17.30: 말이 이어지면 20초 → 30초까지 5초씩 연장
     urgentQuickShowStep('listening');
-    urgentQuickSetStatus(urgentListenRetryStatusText(retryAttempt));
+    urgentQuickSetStatus(isContinuation ? URGENT_LISTEN_CONTINUE_STATUS : urgentListenRetryStatusText(retryAttempt));
     urgentStageSet('prep');   // v2.17.30: 마이크 준비 중… → 소리 들림 → 말 알아듣는 중
   }
 
@@ -6158,20 +6381,26 @@
   // v2.17.25: 성공(들은 결과 처리) 시 진단 한 줄은 숨김·초기화
   function finishUrgentQuickListen(text) {
     urgent.listening = false;
+    var recOld = urgent.rec;
     urgent.rec = null;
+    urgent.continueToken = (urgent.continueToken || 0) + 1;   // v2.25.5: 남은 이어 듣기 재시작 예약 무효화
+    _urgListenContinue = false;
+    if (recOld) urgentAbortRec(recOld);   // v2.25.5: 확정 시 듣고 있던 마이크를 반드시 끈다
     clearUrgentTimers();
+    urgent.silenceAt = 0;
     urgentDiagReset();
     urgentStageSet('');   // v2.17.30: 실시간 단계 줄 숨김
     setUrgentQuickDraft(text, { autoSubmit: true, voice: true });
   }
 
   // v2.17.23: 말로 자동 게시 안전 조건 — 하나라도 어긋나면 확인/입력 단계에 멈추고 절대 자동 게시하지 않는다.
-  //   ① 초안 파싱 ok + 장소 2자 이상 ② 30초 쿨다운 0 ③ 올리는 중 아님 ④ #urgentSheet 열림 ⑤ 잡음만 아님 + 내비 안내 상투어 아님
+  //   ① 초안 파싱 ok + 본문 4자 이상 ② 30초 쿨다운 0 ③ 올리는 중 아님 ④ #urgentSheet 열림 ⑤ 잡음만 아님 + 내비 안내 상투어 아님
+  //   v2.25.5: 장소 2자 강제 조건 삭제 — 행정동 없는 일반 긴급 공시도 4자 이상이면 자동 게시
   function urgentCanAutoSubmit(clean) {
     if (urgent.noiseOnly) return false;
     if (!clean || X.looksLikeNavAnnouncement(clean)) return false;
     if (!urgent.draftInfo || urgent.draftInfo.ok !== true) return false;
-    if (String(urgent.draftInfo.place || '').trim().length < 2) return false;
+    if (String(urgent.draftInfo.body || '').replace(/\s+/g, '').length < 4) return false;
     if (urgentCooldownRemainingMs() > 0) return false;
     if (urgent.submitting) return false;
     var sheet = $('urgentSheet');
@@ -6190,11 +6419,11 @@
     urgent.draft = clean;
     urgent.draftInfo = urgentParseSpeech(clean);
     if (!clean || !urgent.draftInfo.ok) {
-      urgentQuickSetStatus('어디서 단속 중인지 말씀해 주세요');
+      urgentQuickSetStatus(URGENT_NEED_CONTENT_STATUS);   // v2.25.5: '단속 중'을 강요하지 않는다
       urgentQuickShowStep('input');
       return;
     }
-    // 다듬은 본문(예: "석사동 사거리" → "석사동 사거리 단속 중")을 미리보기·저장에 쓴다
+    // 다듬은 본문(말한 그대로 · v2.25.5: '단속 중' 자동 추가 없음)을 미리보기·저장에 쓴다
     urgent.draft = urgent.draftInfo.body;
     // v2.17.24: 쿨다운 중 — 확인 버튼이 없으므로 상태 문구에 남은 시간을 1초마다 갱신
     if (urgentCooldownRemainingMs() > 0) {
@@ -6230,6 +6459,20 @@
     }
     if (urgent.listening) return;
     startUrgentQuickListen('speakBtn');
+  }
+
+  // v2.25.5: 초록 [✅ 다 말했어요] 버튼 — 누르는 즉시 지금까지 누적한 말로 확정 (재시작 예약·타이머 전부 무효화)
+  function onUrgentQuickDoneClick() {
+    if (urgent.submitting || urgent.step !== 'listening') return;
+    var full = urgentListenPendingText();
+    if (urgentListenHeardLen(full) >= 2) {
+      finishUrgentQuickListen(full);
+      return;
+    }
+    stopUrgentQuickListen();
+    urgentQuickSetStatus(URGENT_RETRY_STATUS);
+    urgentQuickShowStep('input');
+    urgentDiagShow();
   }
 
   /* ── v2.17.19 🎤 긴급 “올릴까요?” 말로 확인 — 손 안 대고 “올려/취소” ──
@@ -6471,7 +6714,7 @@
     var place = dedupeUrgentTranscript(A.cleanLine(opts && opts.place, 20));
     var nickname = currentCommunityNickname() || '라이더';
     var info = urgentParseSpeech(body);
-    if (!info.ok) return { ok: false, needPlace: true, message: '어디서 단속 중인지 적어 주세요' };
+    if (!info.ok) return { ok: false, needPlace: true, message: '긴급하게 알릴 내용을 4자 이상 적어 주세요' };
     body = info.body;
     if (!place) place = info.place;
     place = urgentRegionWithScope(place);   // v2.17.15: 올리는 사람의 기본 지역 범위를 앞에 붙인다
@@ -6563,7 +6806,7 @@
         urgentTapHaptic(24);
         return;
       }
-      urgentQuickSetStatus('어디서 단속 중인지 말씀해 주세요');
+      urgentQuickSetStatus(URGENT_NEED_CONTENT_STATUS);   // v2.25.5
       urgentQuickShowStep('input');
       return;
     }
@@ -6609,8 +6852,8 @@
     if (hint) {
       var keepNote = ' ※ 받는 알림은 [꺼져 있을 때도 긴급 알림 받기]에서 한 번만 켜 두면 계속 유지돼요.';
       hint.textContent = (on
-        ? '🚨 긴급 켜짐 — 다른 라이더 폰에서 큰 소리로 알려드려요. 장소(어디서 단속 중인지)를 꼭 적어 주세요. 30분 뒤 자동 만료 · 10초에 1번.'
-        : '켜면 다른 라이더 폰에서 큰 소리로 알려드려요. 30분 뒤 자동 만료 · 10초에 1번만 올릴 수 있어요. 장소(어디서 단속 중인지)를 꼭 적어 주세요.') + keepNote;
+        ? '🚨 긴급 켜짐 — 다른 라이더 폰에서 큰 소리로 알려드려요. 내용은 4자 이상 — 장소(사거리·동)나 단속 중이라는 말을 그대로 적으면 그대로 전해져요. 30분 뒤 자동 만료 · 10초에 1번.'
+        : '켜면 다른 라이더 폰에서 큰 소리로 알려드려요. 30분 뒤 자동 만료 · 10초에 1번만 올릴 수 있어요. 내용은 4자 이상 — 장소(사거리·동)를 넣으면 더 잘 전해져요.') + keepNote;
     }
   }
 
@@ -6737,7 +6980,7 @@
     if (hint) hint.textContent = info.hint;
     var shint = $('settingsPushHint');
     if (shint) shint.textContent = info.hint;
-    updateOverlayPermUI();   // v2.25.4: APK 전용 — 다른 앱 위 상단 10초 긴급 팝업 권한 카드
+    updateOverlayPermUI();   // v2.25.5: APK 전용 — 다른 앱 위 상단 10초 긴급 팝업 권한 카드
   }
 
   /* ── v2.25.3 🚨 맨 위 상단 10초 오버레이 — 다른 앱 위에 표시(SYSTEM_ALERT_WINDOW) 권한 카드 ──
@@ -6854,7 +7097,7 @@
         if (res && res.running) {
           push.nativeOn = true;
           push.nativeStatus = res;
-          push.nativeReviveTried = false;   // v2.25.4: 손으로 다시 켰으니 다음에 또 죽으면 한 번 더 자동 재기동 허용
+          push.nativeReviveTried = false;   // v2.25.5: 손으로 다시 켰으니 다음에 또 죽으면 한 번 더 자동 재기동 허용
           updatePushUI();
           toast('이제 화면이 꺼져도 긴급·후면 알림을 받아요');
           if (res.ignoringBatteryOptimizations === false && !push.batteryAsked) {
@@ -7116,7 +7359,7 @@
             try {
               if (!document.hidden) {
                 refreshNativeMonitorStatus();
-                refreshOverlayPermission();   // v2.25.4: 폰 설정에서 돌아오면 '다른 앱 위에 표시' 권한을 다시 확인해 문구 갱신
+                refreshOverlayPermission();   // v2.25.5: 폰 설정에서 돌아오면 '다른 앱 위에 표시' 권한을 다시 확인해 문구 갱신
                 drainNativeTrackPoints();   // v2.20.0: 포그라운드 복귀 시 백그라운드 동선 받기
               }
             } catch (e) {}
@@ -7177,7 +7420,7 @@
     payload = payload || {};
     var body = dedupeUrgentTranscript(A.cleanLine(payload.body || payload.title || '', COMMUNITY_MAX_BODY));
     var region = dedupeUrgentTranscript(A.cleanLine(payload.region || '', 20));
-    if (!body) body = region ? (region + ' 단속 중') : '긴급 단속 알림';
+    if (!body) body = region ? (region + ' 긴급 알림이에요') : '긴급 알림이 도착했어요';   // v2.25.5: ' 단속 중' 자동 덧붙임 삭제
     var id = String(payload.postId || payload.post_id || '');
     return {
       id: id || 'push',
@@ -7529,8 +7772,8 @@
    *  · 안드로이드 APK(WebView 번들)에서는 서비스워커 새로고침으로 앱을 바꿀 수 없으므로
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
-  // v2.25.4: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2254 캐시 무효화)
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2254';
+  // v2.25.5: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2255 캐시 무효화)
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2255';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 
@@ -9225,13 +9468,13 @@
     if (urgentPost) {
       category = '단속 주의';
       urgentInfo = urgentParseSpeech(body);
-      // v2.13.0: 긴급 글은 장소(어디서 단속 중인지)가 꼭 있어야 한다
+      // v2.25.5: 긴급 글은 말한 내용이 4자 이상이면 행정동·장소가 없어도 올라간다 (1~3자·잡음만 막는다)
       if (!rawRegion && !urgentInfo.ok) {
         note.hidden = false;
         note.className = 'form-note is-error';
-        note.textContent = '어디서 단속 중인지 적어 주세요';
-        $('communityVoiceHint').textContent = '어디서 단속 중인지 적어 주세요';
-        toast('어디서 단속 중인지 적어 주세요');
+        note.textContent = '긴급하게 알릴 내용을 4자 이상 적어 주세요';
+        $('communityVoiceHint').textContent = '긴급하게 알릴 내용을 4자 이상 적어 주세요';
+        toast('긴급하게 알릴 내용을 4자 이상 적어 주세요');
         try { $('communityNote').focus(); } catch (e) {}
         return;
       }
@@ -13306,6 +13549,7 @@
     if ($('urgentQuickCancel')) $('urgentQuickCancel').addEventListener('click', closeUrgentSheet);
     // v2.17.26: 직접 입력 칸(#urgentQuickInput)·이대로(#urgentQuickApplyBtn) 제거 — 그 자리에 동그란 🎤 말하기 버튼
     if ($('urgentQuickSpeakBtn')) $('urgentQuickSpeakBtn').addEventListener('click', onUrgentQuickSpeakBtnClick);
+    if ($('urgentQuickDone')) $('urgentQuickDone').addEventListener('click', onUrgentQuickDoneClick);   // v2.25.5: 듣는 중 초록 [✅ 다 말했어요] 즉시 확정
     if ($('urgentSheet')) {
       $('urgentSheet').addEventListener('click', function (ev) {
         if (ev.target !== this) return;

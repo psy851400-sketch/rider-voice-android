@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - sw.js (v2.25.4)
+ * 라이더 보이스 - sw.js (v2.25.5)
+ * v2.25.5: 🚨 긴급음성 이어 듣기 누적 루프 · '단속 중' 자동 문구 전수 제거 — 푸시 알림창 기본 문구도 통일: 본문에 '단속'이 없으면 제목 기본값 '🚨 긴급 알림' · 본문이 빈 경우 '단속 중' 문구 대신 '긴급 알림이에요' · 정적 캐시를 v82 로 올림 · SW_APP_VERSION = 'v2.25.5'.
  * v2.25.4: 🚨 긴급음성 5초 · 🗺️ 오늘 동선 0m 누리 방지 · 💌 카톡공유 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.4) · 정적 자산 캐시를 v81 로 올림 · SW_APP_VERSION = 'v2.25.4'
  * v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.3) · 정적 자산 캐시를 v80 로 올림 · SW_APP_VERSION = 'v2.25.3'
  * v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.2) · 정적 자산 캐시를 v79 로 올림 · SW_APP_VERSION = 'v2.25.2'
@@ -117,8 +118,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v81';
-var SW_APP_VERSION = 'v2.25.4';
+var CACHE_NAME = 'rider-voice-app-v82';
+var SW_APP_VERSION = 'v2.25.5';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [
@@ -352,7 +353,7 @@ function pushPayloadFromEvent(event) {
     data = {};
   }
   return {
-    title: String(data.title || '🚨 긴급 단속 알림').trim().slice(0, 60) || '🚨 긴급 단속 알림',
+    title: String(data.title || '🚨 긴급 알림').trim().slice(0, 60) || '🚨 긴급 알림',
     body: String(data.body || '').trim().slice(0, 120),
     postId: String(data.postId || data.post_id || '').trim().slice(0, 80),
     region: String(data.region || '').trim().slice(0, 20),
@@ -394,7 +395,11 @@ self.addEventListener('push', function (event) {
   // v2.19.1: 🔕 알림 끄기면 알림창·띵동·URGENT_SPEAK 낭독을 모두 내지 않는다 (IndexedDB 에 저장된 앱 설정을 읽는다)
   var showPush = function (alertsOnNow) {
     if (!alertsOnNow) return;
-    var body = p.body || (p.region ? (p.region + '에서 단속 중입니다.') : '긴급 단속 알림이 도착했어요');
+    // v2.25.5: 본문에 '단속'이 없으면 제목의 '긴급 단속 알림'도 '긴급 알림'으로 — 말하지 않은 단속을 알림창에서도 붙이지 않는다 (서버·구버전 발신 제목 방어)
+    if (String(p.body || '').indexOf('단속') < 0 && String(p.title || '').indexOf('긴급 단속 알림') >= 0) {
+      p.title = String(p.title).replace('긴급 단속 알림', '긴급 알림');
+    }
+    var body = p.body || (p.region ? (p.region + ' 긴급 알림이에요') : '긴급 알림이 도착했어요');   // v2.25.5: 본문이 빈 경우에도 '단속 중'을 덮붙이지 않는다
     // v2.16.3: 같은 글(postId)은 같은 태그 → Database Webhook 과 앱 직접 호출로 푸시가 2번 와도 OS 알림창에서 1개로 합쳐진다.
     //          renotify: false → 같은 태그로 합쳐질 때 다시 소리·진동을 울리지 않는다.
     // v2.25.0: postId 가 비어 있어도 'urgent-' 로 겹치지 않게 시간값을 붙인다(글마다 다른 태그 → 서로 덮어쓰지 않음)
@@ -446,7 +451,7 @@ self.addEventListener('notificationclick', function (event) {
   // 🔊 듣기 또는 알림 본문 탭 → 알림창은 바로 닫고 앱에서 큰 소리로 읽어 드린다 (v2.15.0 사장님 지시)
   if (n && typeof n.close === 'function') n.close();
   var payload = {
-    title: String(data.title || '🚨 긴급 단속 알림').slice(0, 60),
+    title: String(data.title || '🚨 긴급 알림').slice(0, 60),
     body: String(data.body || '').slice(0, 120),
     postId: String(data.postId || '').slice(0, 80),
     region: String(data.region || '').slice(0, 20),

@@ -908,7 +908,7 @@ public class RiderMonitorService extends Service {
                 prefs.edit()
                         .putString(KEY_TRACK_DAY, day)
                         .putString(KEY_TRACK_POINTS, arr.toString())
-                        .putLong(KEY_LAST_TRACK_SAVED_AT, System.currentTimeMillis())   // v2.25.4: 마지막으로 동선 점을 넣은 시각
+                        .putLong(KEY_LAST_TRACK_SAVED_AT, System.currentTimeMillis())   // v2.25.5: 마지막으로 동선 점을 넣은 시각
                         .apply();
             }
         } catch (Exception ignored) {
@@ -1120,7 +1120,8 @@ public class RiderMonitorService extends Service {
             String body = post.optString("body", "");
             String text = (region.isEmpty() ? "" : region + " · ") + body;
             // v2.25.0: 새 채널 rider_urgent_v2 — 헤드업 팝업·잠금 화면 공개 표시 · 자동 삭제 없음(사용자가 누를 때까지 남는다)
-            postHighNotification(NOTIF_ID_URGENT, CHANNEL_URGENT_V2, "🚨 긴급 단속 알림", text, NotificationCompat.CATEGORY_ALARM);
+            // v2.25.5: 본문에 '단속'이 없으면 제목도 '🚨 긴급 알림' (사장님이 말하지 않은 '단속'을 붙이지 않는다)
+            postHighNotification(NOTIF_ID_URGENT, CHANNEL_URGENT_V2, urgentNotificationTitle(body), text, NotificationCompat.CATEGORY_ALARM);
             vibrate(new long[]{0, 300, 150, 300, 150, 300});
             if (withTts) mainHandler.post(() -> speakNow("urgent-" + (++ttsSeq), urgentSpeechText(region, body), 1.0f, "urgent"));
             // v2.25.2: 맨 위 상단 10초 빨간 오버레이 — 잠금 화면·다른 앱(캐시워크·티맵·홈) 위에도 즉시 표시 (알림은 위에서 항상 같이 띄운다 · 이중 보장)
@@ -1349,9 +1350,21 @@ public class RiderMonitorService extends Service {
         }
     }
 
+    // v2.25.5: 알림 제목 — 본문에 '단속'이 있을 때만 '긴급 단속 알림', 없으면 '긴급 알림' (말하지 않은 단속 문구 금지)
+    static String urgentNotificationTitle(String body) {
+        String b = body == null ? "" : body;
+        return b.contains("단속") ? "🚨 긴급 단속 알림" : "🚨 긴급 알림";
+    }
+
     static String urgentSpeechText(String region, String body) {
         String place = region == null ? "" : region.trim();
         String b = body == null ? "" : body.trim();
+        // v2.25.5: 본문에 '단속'이 없으면 '긴급 알림! [본문]. 지금 확인하세요.' — '단속 중입니다'를 절대 덧붙이지 않는다
+        if (!b.contains("단속")) {
+            String plain = b;
+            if (plain.isEmpty()) plain = place.isEmpty() ? "긴급 알림이 도착했어요" : (place + " 긴급 알림");
+            return "긴급 알림! " + plain + ". 지금 확인하세요.";
+        }
         StringBuilder out = new StringBuilder("긴급 단속 알림! ");
         if (!place.isEmpty()) out.append(place).append("에서 단속 중입니다. ");
         else out.append("단속 중입니다. ");
