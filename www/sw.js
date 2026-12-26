@@ -1,7 +1,8 @@
 /*!
- * 라이더 보이스 - sw.js (v2.25.2)
+ * 라이더 보이스 - sw.js (v2.25.3)
+ * v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.3) · 정적 자산 캐시를 v80 로 올림 · SW_APP_VERSION = 'v2.25.3'
  * v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.2) · 정적 자산 캐시를 v79 로 올림 · SW_APP_VERSION = 'v2.25.2'
- * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 → Cloudflare /get ZIP 설치 페이지 연결 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.2) · 정적 자산 캐시를 v78 로 올림 · SW_APP_VERSION = 'v2.25.1'
+ * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 → Cloudflare /get ZIP 설치 페이지 연결 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.3) · 정적 자산 캐시를 v78 로 올림 · SW_APP_VERSION = 'v2.25.1'
  * v2.25.0: 🚨 긴급 알림창 미표시 수리 — push 알림 tag 를 postId 가 비어도 'urgent-' 로 겹치지 않게 p.postId || String(Date.now()) 보강 · (앱 app.js: 낭독 종료 직후 OS 알림창을 닫지 않음 · PIN 잠금 화면 위에서도 빨간 긴급 바 표시) · 정적 자산 캐시를 v77 로 올림 · SW_APP_VERSION = 'v2.25.0'
  * v2.24.0: 🗺️ 오늘 동선 크게 보기 지도 화면 가득 수정 + 🏍️ 심부름 수락 라이더 이름·전화(요청자 화면에만) + 🔐 관리자 화면 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.24.0) · 정적 자산 캐시를 v76 로 올림 · SW_APP_VERSION = 'v2.24.0'
  * v2.23.0: 📍 양방향 카메라 도로 위 판정 + gw-133 재교정 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.23.0) · 정적 자산 캐시를 v75 로 올림 · SW_APP_VERSION = 'v2.23.0'
@@ -115,8 +116,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v79';
-var SW_APP_VERSION = 'v2.25.2';
+var CACHE_NAME = 'rider-voice-app-v80';
+var SW_APP_VERSION = 'v2.25.3';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [

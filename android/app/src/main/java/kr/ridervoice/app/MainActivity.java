@@ -2,15 +2,22 @@ package kr.ridervoice.app;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
+import android.view.Window;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
@@ -28,6 +35,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *               (Capacitor 기본 launchIntent 는 intent:// 를 해석하지 못해 아무 일도 일어나지 않았다.)
  *            ② 안드로이드 뒤로 가기 — WebView 의 window.__rvHandleBack() 을 호출해
  *               ①열린 시트·모달 하나 닫기 → ②홈 탭으로 → ③홈이면 moveTaskToBack 으로 백그라운드로 내린다.
+ * v2.25.3 ③ 시스템 바 인셋 패딩 — targetSdk 36 Edge-to-Edge 로 WebView 가 하단 3버튼 내비게이션 바·상태바 뒤까지
+ *               들어가 비밀번호 키패드 0·지우기가 겹치던 문제를 루트 콘텐츠 뷰 패딩(systemBars|displayCutout|ime)으로 수리.
  * 2단계(로드맵): 여기서 커스텀 플러그인을 registerPlugin(...) 으로 등록한다.
  *   ① 네이티브 음성 인식(SpeechRecognizer/RecognizerIntent + AudioRecord 게인)
  *   ② 전경 서비스 백그라운드 위치(ACCESS_BACKGROUND_LOCATION · 알림 채널)
@@ -49,6 +58,32 @@ public class MainActivity extends BridgeActivity {
         //            Capacitor 7.6.11 BridgeActivity.registerPlugin() → bridgeBuilder.addPlugin() → load() 에서 create()
         registerPlugin(RiderNativePlugin.class);
         super.onCreate(savedInstanceState);
+
+        // v2.25.3 ①: Android 15/16(API 35+, targetSdk 36) 강제 Edge-to-Edge — WebView 가 하단 3버튼 내비게이션 바
+        //            (||| ○ <)·상단 상태바 뒤까지 뻗어 비밀번호 키패드 0·지우기와 겹치던 문제(사진 1000021316) 수리.
+        //            루트 콘텐츠 뷰에 시스템 바·컷아웃·IME 만큼 패딩을 줘서 WebView 를 그 안쪽으로 넣는다.
+        //            (CONSUMED 로 되돌려 WebView 안쪽 env(safe-area-inset-*) 는 0px — 이중 여백 없음)
+        final View root = findViewById(android.R.id.content);
+        if (root != null) {
+            root.setBackgroundColor(Color.parseColor("#FFFFFF"));
+            ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+                Insets bars = insets.getInsets(
+                        WindowInsetsCompat.Type.systemBars()
+                                | WindowInsetsCompat.Type.displayCutout()
+                                | WindowInsetsCompat.Type.ime()
+                );
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsetsCompat.CONSUMED;
+            });
+            ViewCompat.requestApplyInsets(root);
+        }
+        // v2.25.3 ②: 흰 배경 위에서도 상태바·내비게이션 바 아이콘(||| ○ <)이 잘 보이게 어두운 아이콘으로
+        Window window = getWindow();
+        if (window != null && window.getDecorView() != null) {
+            WindowInsetsControllerCompat ctrl = new WindowInsetsControllerCompat(window, window.getDecorView());
+            ctrl.setAppearanceLightStatusBars(true);
+            ctrl.setAppearanceLightNavigationBars(true);
+        }
 
         // v2.17.32 ①: Capacitor 기본 BridgeWebViewClient(localhost 앱 페이지·shouldInterceptRequest)를 그대로 두고
         //              외부 앱 스킴만 확장 처리한다. (super 로 넘긴 http/https 는 예전 그대로 동작)

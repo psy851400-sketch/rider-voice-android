@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.25.2';", "www/app.js APP_VERSION 이 v2.25.2 이 아님"),
+        ("var APP_VERSION = 'v2.25.3';", "www/app.js APP_VERSION 이 v2.25.3 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.25.2';" in sw_js_www and "rider-voice-app-v79" in sw_js_www,
-          "www/sw.js 가 v78 / SW_APP_VERSION v2.25.2 이 아님")
+    check("var SW_APP_VERSION = 'v2.25.3';" in sw_js_www and "rider-voice-app-v80" in sw_js_www,
+          "www/sw.js 가 v78 / SW_APP_VERSION v2.25.3 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -427,7 +427,7 @@ def main() -> int:
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.25.2'" in _vg, "android/variables.gradle appVersionName 이 2.25.2 아님")
+    check("appVersionName = '2.25.3'" in _vg, "android/variables.gradle appVersionName 이 2.25.3 아님")
 
     # ── v2.23.0: 📍 양방향 카메라 도로 위 판정(axisDeg · 횡거리 25m · 진행방향 60°) + gw-133 기둥 실측 재교정 ──
     _gw133n = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
@@ -518,7 +518,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.25.2", "www/index.html 현재 버전 v2.25.2 아님"),
+        ("현재 버전: v2.25.3", "www/index.html 현재 버전 v2.25.3 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -646,14 +646,14 @@ def main() -> int:
           "www/app.js 에 옛 GitHub Release 링크가 남아 있음")
     check("url:" not in app_js_www[app_js_www.find("function shareInvite()"):app_js_www.find("function isStandaloneApp", app_js_www.find("function shareInvite()"))],
           "www/app.js shareInvite() 에 url 필드가 생김(text 중복 방지 규칙)")
-    check("var APP_VERSION = 'v2.25.2';" in app_js_www and "var SW_APP_VERSION = 'v2.25.2';" in sw_js_www
-          and "var CACHE_NAME = 'rider-voice-app-v79';" in sw_js_www and "현재 버전: v2.25.2" in app_html_www,
-          "www 버전 표기 v2.25.2 / sw v79 / 현재 버전 v2.25.2 아님")
+    check("var APP_VERSION = 'v2.25.3';" in app_js_www and "var SW_APP_VERSION = 'v2.25.3';" in sw_js_www
+          and "var CACHE_NAME = 'rider-voice-app-v80';" in sw_js_www and "현재 버전: v2.25.3" in app_html_www,
+          "www 버전 표기 v2.25.3 / sw v80 / 현재 버전 v2.25.3 아님")
     _assets_www = sw_js_www.split("var STATIC_ASSETS = [", 1)[1].split("];", 1)[0] if "var STATIC_ASSETS = [" in sw_js_www else ""
     check(bool(_assets_www) and ".apk" not in _assets_www and ".zip" not in _assets_www and "/get" not in _assets_www,
           "www/sw.js 정적 캐시 목록에 zip/apk 가 들어감(금지)")
     _pkg_v = json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version")
-    check(_pkg_v == "2.25.2", f"package.json version 이 2.25.2 이 아님({_pkg_v})")
+    check(_pkg_v == "2.25.3", f"package.json version 이 2.25.3 이 아님({_pkg_v})")
 
     # ── v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 (SYSTEM_ALERT_WINDOW · 앱 안 긴급 바 상단 이동 · 겹침 수정 · 권한 버튼) ──
     check("android.permission.SYSTEM_ALERT_WINDOW" in perms, "Manifest 에 SYSTEM_ALERT_WINDOW 없음")
@@ -712,6 +712,39 @@ def main() -> int:
           "www/styles.css 🚨 버튼이 아직 긴급 바 높이만큼 위로 올라감")
     check(".ad-bar {\n  position: fixed;\n  left: 50%;\n  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));" in css_www,
           "www/styles.css 일반 하단 광고 바(.ad-bar) 하단 고정이 바뀜")
+
+    # ── v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 (targetSdk 36 Edge-to-Edge · MainActivity WindowInsets 패딩) ──
+    for needle, msg in [
+        ("findViewById(android.R.id.content)", "MainActivity 루트 콘텐츠 뷰(android.R.id.content) 조회 없음"),
+        ("ViewCompat.setOnApplyWindowInsetsListener(root,", "MainActivity setOnApplyWindowInsetsListener 없음"),
+        ("WindowInsetsCompat.Type.systemBars()", "WindowInsetsCompat.Type.systemBars() 없음"),
+        ("WindowInsetsCompat.Type.displayCutout()", "WindowInsetsCompat.Type.displayCutout() 없음"),
+        ("WindowInsetsCompat.Type.ime()", "WindowInsetsCompat.Type.ime() 없음"),
+        ("v.setPadding(bars.left, bars.top, bars.right, bars.bottom);", "시스템 바 인셋 setPadding 없음"),
+        ("return WindowInsetsCompat.CONSUMED;", "WindowInsetsCompat.CONSUMED 반환 없음 (이중 여백 방지)"),
+        ("ViewCompat.requestApplyInsets(root);", "requestApplyInsets(root) 없음"),
+        ("ctrl.setAppearanceLightStatusBars(true);", "상태바 어두운 아이콘(setAppearanceLightStatusBars) 없음"),
+        ("ctrl.setAppearanceLightNavigationBars(true);", "내비게이션 바 어두운 아이콘(setAppearanceLightNavigationBars) 없음"),
+        ('root.setBackgroundColor(Color.parseColor("#FFFFFF"));', "루트 배경 #FFFFFF 없음"),
+        ("import android.graphics.Color;", "android.graphics.Color import 없음"),
+        ("import androidx.core.graphics.Insets;", "androidx.core.graphics.Insets import 없음"),
+        ("import androidx.core.view.ViewCompat;", "ViewCompat import 없음"),
+        ("import androidx.core.view.WindowInsetsCompat;", "WindowInsetsCompat import 없음"),
+        ("import androidx.core.view.WindowInsetsControllerCompat;", "WindowInsetsControllerCompat import 없음"),
+    ]:
+        check(needle in java, f"MainActivity.java(v2.25.3): {msg}")
+    # 인셋 리스너는 super.onCreate(savedInstanceState) 뒤에 등록해야 한다
+    _mi_super_i = java.find("super.onCreate(savedInstanceState);")
+    _mi_insets_i = java.find("ViewCompat.setOnApplyWindowInsetsListener(root,")
+    check(_mi_super_i >= 0 and _mi_insets_i > _mi_super_i, "MainActivity WindowInsets 리스너가 super.onCreate 뒤가 아님")
+    # styles.xml · Manifest 에 fitsSystemWindows 중복 없음 (인셋 패딩 이중 적용 방지)
+    _styles_xml = (RES / "values" / "styles.xml").read_text(encoding="utf-8")
+    check("fitsSystemWindows" not in _styles_xml and "fitsSystemWindows" not in _manifest,
+          "styles.xml/Manifest 에 fitsSystemWindows 가 들어감(인셋 패딩 이중 적용 위험)")
+    # v2.25.3: .splash-panel 하단 여백 16px (14px → 16px)
+    check("padding: 18px 20px calc(16px + env(safe-area-inset-bottom, 0px));" in css_www,
+          "www/styles.css .splash-panel 하단 여백 16px 확인 실패")
+    notes.append("v2.25.3: MainActivity WindowInsets 패딩(systemBars|displayCutout|ime) · CONSUMED · 밝은 배경 위 어두운 시스템 바 아이콘")
 
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
@@ -802,7 +835,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22502")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22503")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:
