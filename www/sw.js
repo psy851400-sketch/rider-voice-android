@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - sw.js (v2.25.3)
+ * 라이더 보이스 - sw.js (v2.25.4)
+ * v2.25.4: 🚨 긴급음성 5초 · 🗺️ 오늘 동선 0m 누리 방지 · 💌 카톡공유 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.4) · 정적 자산 캐시를 v81 로 올림 · SW_APP_VERSION = 'v2.25.4'
  * v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.3) · 정적 자산 캐시를 v80 로 올림 · SW_APP_VERSION = 'v2.25.3'
  * v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.2) · 정적 자산 캐시를 v79 로 올림 · SW_APP_VERSION = 'v2.25.2'
  * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 → Cloudflare /get ZIP 설치 페이지 연결 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.3) · 정적 자산 캐시를 v78 로 올림 · SW_APP_VERSION = 'v2.25.1'
@@ -116,8 +117,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v80';
-var SW_APP_VERSION = 'v2.25.3';
+var CACHE_NAME = 'rider-voice-app-v81';
+var SW_APP_VERSION = 'v2.25.4';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [

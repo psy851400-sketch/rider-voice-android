@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.3)
+ * 라이더 보이스 - app.js (v2.25.4)
+ * v2.25.4: 🚨 긴급음성 5초 · 🗺️ 오늘 동선 0m 누락 방지 · 💌 카톡공유 (2026-12-26 실사용 제보 3건) — ① 긴급 버튼 음성 대기 2초 → 5초: URGENT_SILENCE_MS = 5000 · URGENT_SILENCE_SHORT_MS = 5500 · URGENT_MAX_LISTEN_MS = 25000 · URGENT_MAX_LISTEN_EXTENDED_MS = 35000 · URGENT_LISTEN_TOTAL_MAX_MS = 35000 · 상태 문구 “듣는 중… (5초 조용하면 자동 완료)” · RiderNativeSpeechRecognition.silenceMs (기본 2200ms 그대로 — 일반 주소 검색 등) · startUrgentQuickListen 만 rec.silenceMs = URGENT_SILENCE_MS(5000) · 확인 듣기(올려/취소)는 2200ms 유지(URGENT_CONFIRM_LISTEN_MS 6500 그대로) ② 🗺️ 오늘 동선: getMonitorStatus() running = 실제 서비스 생존(isServiceRunning) + prefRunning 별도 · hasFineLocationPermission · locationRegistered · pendingTrackCount · lastLocationAt · lastLocationAcc · locationIssue(coarse_only) · drainTrackPoints({ clear: false }) 로 꺼내고 saveTracks() 가 true 일 때만 ackTrackPoints({ maxT }) · #trackStatusLine 상태 한 줄(최근 GPS 수신 HH:MM · 아직 GPS 수신 없음 · 정확한 위치 꺼짐 안내 · 배달 중 감시 꺼짐) · #trackBgNote “15m 이상 움직이거나 30초마다 자동 기록해요.” 한 줄(중복 문구 0) · 포그라운드 복귀 시 죽어 있던 감시 1회 자동 재기동(nativeReviveTried) ③ 💌 초대 보내기: APK 는 RiderNative.shareText({ title, text }) 로 안드로이드 공유창(카톡 바로 선택) 먼저 → 실패 시에만 클립보드 복사 폴백 · INVITE_URL · APK_UPDATE_URL = /get?v=2254 · 정적 캐시 v81 · SW_APP_VERSION = 'v2.25.4'
  * v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 (2026-12-26 10:36 사장님 실기기 제보: "숫자하고 0, 0하고 뒤로 가기 화살표가 밑에 그 겹쳐 갖고 클릭하면 엉뚱하게 돼." · 사진 1000021316) — Android targetSdk 36 Edge-to-Edge 로 WebView 가 하단 3버튼 바(||| ○ <) 뒤까지 들어가 비밀번호 키패드 0·지우기와 겹치던 문제를 MainActivity 루트 콘텐츠 뷰 WindowInsets 패딩(systemBars|displayCutout|ime)으로 수리 · 상태바·내비게이션 바 아이콘 어둡게(흰 배경) · 웹앱 기능 변경 없음(버전 표기만 v2.25.3) · 정적 캐시 v80 · SW_APP_VERSION = 'v2.25.3'
  * v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 (2026-12-26 09:57~10:07 사장님 확정: "그냥 맨 위 상단." · "그 상단에 한 10초 정도 들어왔다가 자동으로 사라지게." · "그냥 이런 바탕 화면 위에 떴다가 사라지게." · "하여튼 잠김 화면이든 어떤 화면이든 맨 위 상단에 떴다가 사라지게 해." · "비밀번호 치고 들어가는 화면(#splash) 위에도 맨 위 상단에 10초 떴다가 자동으로 사라지게!") — ① 웹앱 빨간 긴급 바(#adBar.is-urgent)를 하단 → **화면 맨 위 상단**(top: env(safe-area-inset-top)+10px · bottom: auto · 아래 모서리 둥금 14px · z-index 270 · translateY(-110%) → .is-show translateY(0))으로 이동 — 홈 화면·PIN 잠금 화면(#splash · .is-over-splash)·다른 앱 위 모두 같은 자리에서 내려왔다가 URGENT_BAR_SHOW_MS = 10000(딱 10초) 후 위로 자동 퇴장 · 잠금 화면 위에서도 타이머는 10초 그대로 ② 겹침 해결(사진 1000021311: 동그란 🚨 긴급 버튼이 `말해서 올리기` 를 가림) — 긴급 바가 맨 위로 갔으므로 body.ad-bar-visible.urgent-bar-visible .urgent-fab / body.ad-visible.ad-bar-visible.urgent-bar-visible .urgent-fab 의 상향 이동(--urgentbar-h) 제거 → 🚨 버튼은 원래 아래 자리 그대로 (일반 하단 광고 바 .ad-bar:not(.is-urgent) 는 기존 하단 유지) ③ Android 네이티브: RiderMonitorService.showUrgentOverlay() — SYSTEM_ALERT_WINDOW(TYPE_APPLICATION_OVERLAY · Gravity.TOP · FLAG_NOT_FOCUSABLE|FLAG_LAYOUT_IN_SCREEN|FLAG_SHOW_WHEN_LOCKED) 빨간 상단 배너(#C81E1E · [지역] 노랑 15sp + 본문 흰 17sp 최대 3줄 + × 닫기 48dp · 본문 탭 → 앱 열기) OVERLAY_SHOW_MS = 10_000L 뒤 자동 제거 · 화면 꺼짐이면 SCREEN_BRIGHT_WAKE_LOCK(10초)으로 잠깐 깨움 · postHighNotification(rider_urgent_v2)은 항상 같이 띄워 이중 보장(순정 잠금 화면 폴백) · PIN 잠금 화면(appForeground && screenOnUnlocked && splashOn)에서는 WebView #adBar.is-over-splash 가 상단에 뜨므로 오버레이 중복 0 (딱 하나만!) · onDestroy hideUrgentOverlay · ④ RiderNative.canDrawOverlays() · openOverlaySettings() · getMonitorStatus().overlayGranted · ⑤ 설정 탭 #overlayPermCard(APK 에서만 · `다른 앱 위 팝업: 켜짐 ✅` / 꺼짐 안내 · `상단 팝업 권한 켜기` 버튼 → openOverlaySettings · 앱 복귀(visibilitychange) 시 canDrawOverlays 재확인) · ⑥ AndroidManifest SYSTEM_ALERT_WINDOW 추가(USE_FULL_SCREEN_INTENT·ACCESS_BACKGROUND_LOCATION 없음) · 정적 캐시 v79 · SW_APP_VERSION = 'v2.25.3'
  * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 다운로드 → Cloudflare 설치 페이지(https://steep-disk-8d9a.psy851400.workers.dev/get) 연결 — 2026-12-26 09:49 사장님 "보내기에 그렇게 해, 넣어 놔. 그래, 보내기만 하면 상대방한테 가게." ① INVITE_URL = /get (초대 버튼으로 보낸 주소를 열면 초록 [압축 파일(ZIP)로 받기] → 압축 풀기 → .apk 설치) ② INVITE_TEXT 안내 3줄을 ZIP 설치 순서로 교체 ③ APK_UPDATE_URL = /get (설정의 📲 새 버전 확인 · 다운로드 버튼도 같은 페이지로) · 기능 변경 없음 · 정적 캐시 v78 · SW_APP_VERSION = 'v2.25.3'
@@ -314,7 +315,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.3';
+  var APP_VERSION = 'v2.25.4';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -322,8 +323,8 @@
   var AI_CALL_WAIT_MSG = '이미 전화 부탁했어요. 조금만 기다려 주세요.';
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
-  // v2.16.1 💌 친구 초대 — v2.25.3: Cloudflare 설치 페이지(/get · 초록 [압축 파일(ZIP)로 받기] → 압축 풀기 → .apk 설치)를 보낸다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get';
+  // v2.16.1 💌 친구 초대 — v2.25.4: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2254 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2254';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -444,6 +445,8 @@
     this.interimResults = true;
     this.continuous = false;
     this.maxAlternatives = 5;
+    // v2.25.4: 호출부가 조용해질 때까지 기다리는 시간을 지정할 수 있다 — 기본 2200ms(일반 주소 검색 등은 그대로 빠르게) · 긴급 말하기만 5000ms
+    this.silenceMs = 2200;
     this.onstart = null; this.onaudiostart = null; this.onsoundstart = null; this.onspeechstart = null;
     this.onspeechend = null; this.onsoundend = null; this.onaudioend = null;
     this.onresult = null; this.onerror = null; this.onend = null;
@@ -487,7 +490,11 @@
     }
     _rnSpeechActive = this;
     var maxAlt = Math.max(1, Math.min(8, Number(this.maxAlternatives) || 5));
-    riderNativeCall('startSpeech', { lang: this.lang || 'ko-KR', maxResults: maxAlt, silenceMs: 2200 }).then(function (res) {
+    // v2.25.4: this.silenceMs 를 그대로 넘긴다 (기본 2200ms 유지 · 긴급 말하기는 5000ms · 상한 8000ms)
+    var reqSilence = Number(this.silenceMs);
+    if (!isFinite(reqSilence) || reqSilence <= 0) reqSilence = 2200;
+    reqSilence = Math.max(800, Math.min(8000, Math.round(reqSilence)));
+    riderNativeCall('startSpeech', { lang: this.lang || 'ko-KR', maxResults: maxAlt, silenceMs: reqSilence }).then(function (res) {
       if (self._aborted || self._ended) {
         if (res && res.started) riderNativeCall('stopSpeech', { abort: true });
         return;
@@ -1959,10 +1966,7 @@
     fallbackCopyInvite(text);
   }
 
-  function shareInvite() {
-    // v2.17.9: 안드로이드 카톡은 share 의 url 필드를 빼거나 글씨로만 붙이는 경우가 있어 링크가 빠졌다.
-    // → text 안에 주소까지 넣은 inviteFullText() 하나만 넘긴다(url 필드는 두지 않아 안드로이드 크롬의 text+url 합치기로 주소가 두 번 붙는 것도 막음).
-    var data = { title: INVITE_TITLE, text: inviteFullText() };
+  function shareInviteWeb(data) {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         var p = navigator.share(data);
@@ -1978,6 +1982,26 @@
       }
     }
     copyInviteText();
+  }
+
+  function shareInvite() {
+    // v2.17.9: 안드로이드 카톡은 share 의 url 필드를 빼거나 글씨로만 붙이는 경우가 있어 링크가 빠졌다.
+    // → text 안에 주소까지 넣은 inviteFullText() 하나만 넘긴다(url 필드는 두지 않아 안드로이드 크롬의 text+url 합치기로 주소가 두 번 붙는 것도 막음).
+    var data = { title: INVITE_TITLE, text: inviteFullText() };
+    // v2.25.4: 안드로이드 APK 에서는 네이티브 공유창(ACTION_SEND · 카톡 바로 선택)을 먼저 띄우고 실패 시에만 클립보드 복사로 넘어간다
+    var nativePlugin = riderNativePlugin();
+    if (nativePlugin && typeof nativePlugin.shareText === 'function') {
+      try {
+        var rp = riderNativeCall('shareText', { title: INVITE_TITLE, text: data.text });
+        if (rp && typeof rp.then === 'function') {
+          return rp.then(function (res) {
+            if (res && res.shared) return;
+            shareInviteWeb(data);
+          }, function () { shareInviteWeb(data); });
+        }
+      } catch (e) {}
+    }
+    return shareInviteWeb(data);
   }
 
   /* v2.16.1 📲 홈 화면에 설치 띠 — beforeinstallprompt 를 잠가 두었다가 `설치` 한 번으로 설치
@@ -4065,9 +4089,11 @@
   // v2.17.25: 🚨 버튼 pointerdown → click 전환 — pointerdown 은 시트만 즉시 열고(0ms) 실제 마이크는 click(공식 user gesture)에서
   var URGENT_OPEN_FALLBACK_MS = 400;
   var URGENT_OPEN_PENDING_STATUS = '🎤 마이크 켜는 중…';
-  // v2.17.8: 🚨 긴급 버튼 반응·음성 인식 개선 — 조용해지면 2초 뒤 자동 완료(4초 → 2초) · 최대 20초 유지
-  var URGENT_SILENCE_MS = 2000;
-  var URGENT_MAX_LISTEN_MS = 20000;
+  // v2.17.8: 🚨 긴급 버튼 반응·음성 인식 개선 — 조용해지면 자동 완료 · 최대 듣기 유지
+  // v2.25.4: 2026-12-26 14:30 제보 "긴급 버튼 누르고 말을 하면 너무 빨리 끊어져 더 말을 해야 되는데 금방 바로 끊어지네. 조금 시간을 좀 두지. 그래야 할 말을 더 하지."
+  //   → 침묵 대기 2초 → 5초 (숨 고르기·동네 이름 떠올리는 시간을 준다) · 1글자만 들렸을 땐 5.5초 · 최대 듣기 25초 → 35초
+  var URGENT_SILENCE_MS = 5000;
+  var URGENT_MAX_LISTEN_MS = 25000;
   // v2.17.28: 진단 한 줄에 오류 코드와 함께 쉬운 말을 붙인다 — 예: no-speech(말 못 들음) · network(인터넷 연결)
   var URGENT_ERR_LABELS = {
     'no-speech': '말 못 들음',
@@ -4089,12 +4115,12 @@
   var URGENT_LISTEN_RETRY_MAX = 2;         // v2.17.28: 1회 → 2회 (처음 1 + 자동 재시도 2 = 최대 3번 · 무한 루프 금지)
   var URGENT_LISTEN_RESTART_GAP_MS = 400;  // v2.17.28: 이전 인식기를 멈춘 직후 새 rec.start() 겹침 방지 여유
   // v2.17.30: 작은 소리·원거리 발화 보강 — 마이크 점유 충돌 없이 SpeechRecognition 내장 신호만 쓴다 (getUserMedia 동시 오픈 금지)
-  var URGENT_SILENCE_SHORT_MS = 3500;         // 1글자만 들렸을 때는 말이 이어질 시간을 더 준다 (2초 → 3.5초)
-  var URGENT_MAX_LISTEN_EXTENDED_MS = 30000;  // 말이 이어지면 최대 듣기 20초 → 30초까지 연장
+  var URGENT_SILENCE_SHORT_MS = 5500;         // v2.25.4: 1글자만 들렸을 때는 말이 이어질 시간을 더 준다 (3.5초 → 5.5초)
+  var URGENT_MAX_LISTEN_EXTENDED_MS = 35000;  // v2.25.4: 말이 이어지면 최대 듣기 25초 → 35초까지 연장
   var URGENT_MAX_LISTEN_EXTEND_MS = 5000;     // 연장 단위 5초
   var URGENT_VOICE_ACTIVE_MS = 4000;          // 소리·음성 이벤트가 이 시간 안이면 아직 말하는 중으로 본다
   var URGENT_LISTEN_VOICE_RETRY_MAX = 4;      // 소리·음성은 들렸는데 글자가 안 잡힌 경우 최대 재시도 4회 (처음 1 + 4 = 최대 5번 시도)
-  var URGENT_LISTEN_TOTAL_MAX_MS = 25000;     // v2.17.30: 재시도를 포함한 전체 시도 시간 상한 — 주변 소음으로 재시도가 길어지지 않게 (초과 시 다시 말하기 안내)
+  var URGENT_LISTEN_TOTAL_MAX_MS = 35000;     // v2.25.4: 재시도를 포함한 전체 시도 시간 상한 25초 → 35초 (긴급 말하기가 5초씩 기다리므로 여유 있게)
   var URGENT_MAX_ALTERNATIVES = 8;            // 후보 수 상향 (속성 설정이 안 되면 5로 폴백 · 안드로이드 크롬 서버는 5개만 반환)
   var URGENT_MAX_ALTERNATIVES_FALLBACK = 5;
   var URGENT_STAGE_PREP = '🎤 마이크 준비 중…';
@@ -5942,6 +5968,7 @@
       // v2.17.21: startListening()(메인 주소 찾기 — 안정적)과 같은 continuous = false 로 통일.
       //   안드로이드 크롬에서 continuous = true + maxAlternatives = 5 조합은 빈 결과/no-speech 로 바로 죽는 경우가 있다.
       rec.continuous = false;
+      rec.silenceMs = URGENT_SILENCE_MS;   // v2.25.4: 긴급 말하기만 5초 조용해야 끝낸다 — 네이티브 SpeechRecognizer(앱 APK) 에도 그대로 전달 · 웹 SpeechRecognition 은 모르는 속성이라 무시
       urgentApplyMaxAlternatives(rec);   // v2.17.30: 5 → 8 상향(미지원 시 5 폴백) · v2.17.19 후보 여러 개 스마트 선택
       urgent.rec = rec;
       urgent.listening = true;   // v2.17.8: rec.onstart 전에도 바로 true — 버튼 누른 순간부터 '듣는 중'
@@ -5950,8 +5977,8 @@
       urgent.interim = '';
       if (isAutoRetry && urgent.listenCarry) urgent.interim = urgent.listenCarry;   // v2.17.30: 1글자라도 들린 말을 다음 시도 미리보기에 이어 보여 준다
       urgent.noiseOnly = false;
-      // v2.17.8: 말이 끝나고 조용해지면 2초 뒤 자동 종료 (4초 → 2초)
-      // v2.17.30: 1글자만 들렸으면 말이 이어질 시간을 더 준다 (2초 → URGENT_SILENCE_SHORT_MS 3.5초)
+      // v2.17.8: 말이 끝나고 조용해지면 자동 종료 (v2.25.4: 2초 → 5초)
+      // v2.17.30: 1글자만 들렸으면 말이 이어질 시간을 더 준다 (v2.25.4: URGENT_SILENCE_SHORT_MS 5.5초)
       function scheduleSilenceStop() {
         if (_urgSilenceTimer) { try { clearTimeout(_urgSilenceTimer); } catch (e1) {} }
         var waitMs = URGENT_SILENCE_MS;
@@ -6004,7 +6031,7 @@
           if (urgentListenHeardLen(combined) >= 2) urgent.listenCarry = '';   // v2.17.30: 2자 이상 들리면 이어 듣기 글자 정리
           if (urgent.listenStage !== 'speech') urgentStageSet('speech');   // v2.17.30: 말 알아듣는 중 표시
           urgentQuickShowStep('listening');
-          urgentQuickSetStatus('듣는 중… (2초 조용하면 자동 완료)');
+          urgentQuickSetStatus('듣는 중… (5초 조용하면 자동 완료)');
           scheduleSilenceStop();
         }
       };
@@ -6348,6 +6375,7 @@
       rec.interimResults = true;
       rec.continuous = false;
       rec.maxAlternatives = 5;   // v2.17.19: 확인 대답도 후보 5개 중에서
+      rec.silenceMs = 2200;   // v2.25.4: 확인 대답(올려/취소)은 짧은 대답이라 2.2초 그대로 유지
       urgent.confirmRec = rec;
       urgent.confirmListening = true;
       urgent.confirmStartedAt = Date.now();
@@ -6638,6 +6666,7 @@
     // v2.18.0: 안드로이드 APK — RiderNative 전경 서비스(RiderMonitorService) '배달 중 감시' 상태
     nativeOn: false,
     nativeStatus: null,
+    nativeReviveTried: false,   // v2.25.4: 절전 등으로 죽어 있던 감시 서비스를 포그라운드에서 1회만 자동 재기동 (무한 루프 방지)
     batteryAsked: false
   };
   var swReg = null;
@@ -6708,7 +6737,7 @@
     if (hint) hint.textContent = info.hint;
     var shint = $('settingsPushHint');
     if (shint) shint.textContent = info.hint;
-    updateOverlayPermUI();   // v2.25.3: APK 전용 — 다른 앱 위 상단 10초 긴급 팝업 권한 카드
+    updateOverlayPermUI();   // v2.25.4: APK 전용 — 다른 앱 위 상단 10초 긴급 팝업 권한 카드
   }
 
   /* ── v2.25.3 🚨 맨 위 상단 10초 오버레이 — 다른 앱 위에 표시(SYSTEM_ALERT_WINDOW) 권한 카드 ──
@@ -6779,9 +6808,23 @@
   function refreshNativeMonitorStatus() {
     if (!riderNativePlugin()) return Promise.resolve(null);
     return riderNativeCall('getMonitorStatus', {}).then(function (st) {
-      if (st) { push.nativeOn = !!st.running; push.nativeStatus = st; }
+      if (st) {
+        var wasOn = !!push.nativeOn;   // v2.25.4: 이번 갱신 전에 켜져 있던 것으로 알고 있었는지
+        push.nativeOn = !!st.running;   // v2.25.4: running 은 실제 서비스 생존 여부(isServiceRunning)
+        push.nativeStatus = st;
+        // v2.25.4: 절전·OS 강제 종료로 서비스가 죽었는데 저장값(prefRunning)만 켜져 있으면 포그라운드 복귀 때 조용하 1회만 다시 켠다
+        if (!st.running && st.prefRunning === true && (wasOn || !!state.settings.rearAlert) && !push.nativeReviveTried) {
+          push.nativeReviveTried = true;
+          riderNativeCall('startMonitor', nativeMonitorConfig()).then(function (res) {
+            if (res && res.running) { push.nativeOn = true; push.nativeStatus = res; }
+            updatePushUI();
+            try { updateTrackRecordingUI(); } catch (e0) {}
+            try { refreshTrackViews(); } catch (e1) {}
+          }, function () {});
+        }
+      }
       updatePushUI();
-      // v2.25.3: getMonitorStatus().overlayGranted 로 다른 앱 위 상단 긴급 팝업 권한 문구도 맞춘다
+      // v2.25.3: getMonitorStatus().overlayGranted 로 다른 앱 위 10초 긴급 팝업 권한 문구도 맞춘다
       updateOverlayPermUI();
       // v2.20.0: 감시 켜짐/꺼짐에 따라 오늘 동선 안내(#trackBgNote · #trackStatusLine)를 맞춘다
       try { updateTrackRecordingUI(); } catch (e) {}
@@ -6811,6 +6854,7 @@
         if (res && res.running) {
           push.nativeOn = true;
           push.nativeStatus = res;
+          push.nativeReviveTried = false;   // v2.25.4: 손으로 다시 켰으니 다음에 또 죽으면 한 번 더 자동 재기동 허용
           updatePushUI();
           toast('이제 화면이 꺼져도 긴급·후면 알림을 받아요');
           if (res.ignoringBatteryOptimizations === false && !push.batteryAsked) {
@@ -7072,7 +7116,7 @@
             try {
               if (!document.hidden) {
                 refreshNativeMonitorStatus();
-                refreshOverlayPermission();   // v2.25.3: 폰 설정에서 돌아오면 '다른 앱 위에 표시' 권한을 다시 확인해 문구 갱신
+                refreshOverlayPermission();   // v2.25.4: 폰 설정에서 돌아오면 '다른 앱 위에 표시' 권한을 다시 확인해 문구 갱신
                 drainNativeTrackPoints();   // v2.20.0: 포그라운드 복귀 시 백그라운드 동선 받기
               }
             } catch (e) {}
@@ -7485,8 +7529,8 @@
    *  · 안드로이드 APK(WebView 번들)에서는 서비스워커 새로고침으로 앱을 바꿀 수 없으므로
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
-  // v2.25.3: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get';
+  // v2.25.4: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2254 캐시 무효화)
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2254';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 
@@ -12033,12 +12077,39 @@
     else startTrackRecording();
   }
 
+  /* v2.25.4: 오늘 동선 상태 한 줄 — 0m 일 때 이유를 바로 알 수 있게 (실제 서비스 생존·정확한 위치·최근 GPS 수신 시각) */
+  function trackClockHM(ms) {
+    var t = Number(ms);
+    if (!isFinite(t) || t <= 0) return '';
+    try {
+      var d = new Date(t);
+      var hh = d.getHours(), mm = d.getMinutes();
+      return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+    } catch (e) { return ''; }
+  }
+
+  function trackNativeStatusText(st) {
+    if (!st) return '🟢 화면이 꺼져도 기록 중 · 아직 GPS 수신 없음';
+    if (st.locationIssue === 'coarse_only' || (st.hasFineLocationPermission === false && st.hasLocationPermission !== false)) {
+      return '⚠️ 정확한 위치가 꺼져 있어 동선이 안 쌓여요 — 설정에서 정확한 위치를 켜 주세요';
+    }
+    if (st.locationIssue === 'no_permission' || st.startFailedReason === 'permission_location') {
+      return '⚠️ 위치 권한이 없어 동선이 안 쌓여요 — 설정에서 위치 권한을 허용해 주세요';
+    }
+    if (st.lastLocationAt > 0) {
+      var hm = trackClockHM(st.lastLocationAt);
+      return '🟢 화면이 꺼져도 기록 중 · 최근 GPS 수신 ' + (hm || '방금');
+    }
+    return '🟢 화면이 꺼져도 기록 중 · 아직 GPS 수신 없음';
+  }
+
   function updateTrackRecordingUI() {
     var btn = $('trackRecordBtn');
     var statusEl = $('trackStatusLine');
     var auto = !!state.settings.rearAlert;
+    var nat = !!riderNativePlugin();
     // v2.20.0: APK 에서 '배달 중 감시'(RiderMonitorService)가 켜져 있으면 화면이 꺼져 있어도 백그라운드로 동선이 쌓인다.
-    var nativeOn = !!(riderNativePlugin() && push.nativeOn);
+    var nativeOn = !!(nat && push.nativeOn);
     if (btn) {
       if (auto && !state.trackRecording) {
         btn.textContent = '📷 후면 카메라 알림 켜짐 · 자동 기록';
@@ -12051,15 +12122,18 @@
       }
     }
     if (statusEl) {
-      if (nativeOn) statusEl.textContent = '🟢 화면이 꺼져 있어도 오늘 동선이 자동으로 기록돼요.';
+      // v2.25.4: APK 감시 중에는 실제 진단 한 줄(최근 GPS 수신 HH:MM · 아직 GPS 수신 없음 · 정확한 위치 꺼짐 · 위치 권한 없음) · 감시가 깜이면 꺼짐 안내
+      if (nativeOn) statusEl.textContent = trackNativeStatusText(push.nativeStatus);
       else if (state.trackRecording) statusEl.textContent = '🟢 동선 기록 중 — 앱이 화면에 떠 있는 동안 위치가 바뀌면 오늘 동선에 자동으로 쌓여요.';
+      else if (nat) statusEl.textContent = '⚪ 배달 중 감시 꺼짐 — 켜면 화면이 꺼져 있어도 오늘 동선이 쌓여요.';
       else if (auto) statusEl.textContent = '🟢 후면 카메라 알림이 켜져 있어 오늘 동선이 자동으로 기록돼요.';
       else statusEl.textContent = '⚪ 동선 기록이 꺼져 있어요. “▶ 동선 기록 시작”을 누르면 오늘 길을 모아 드려요.';
     }
     var bgNote = $('trackBgNote');
     if (bgNote) {
+      // v2.25.4: #trackStatusLine 과 같은 문구를 두 번 보이던 중복 제거 — 여기는 기록 조건만 한 줄
       bgNote.hidden = !nativeOn;
-      bgNote.textContent = nativeOn ? '🟢 화면이 꺼져 있어도 오늘 동선이 자동으로 기록돼요 — 배달 중 감시(화면 꺼져도 알림)가 켜져 있는 동안 위치가 15m 이상 움직이거나 30초마다 쌓여요.' : '';
+      bgNote.textContent = nativeOn ? '15m 이상 움직이거나 30초마다 자동 기록해요.' : '';
     }
   }
 
@@ -12764,25 +12838,32 @@
     }, 70);
   }
 
-  /* ── v2.20.0 🛰️ APK 백그라운드 동선(rider_monitor_prefs track_points_json) 합치기 ── */
+  /* ── v2.20.0 🛰️ APK 백그라운드 동선(rider_monitor_prefs track_points_json) 합치기 ──
+   *  v2.25.4: 먼저 꺼내기만 하고(clear:false) → localStorage 저장(saveTracks)이 성공(true)한 뒤에만 ackTrackPoints 로 비운다.
+   *           저장 전에 서비스 쪽에서 지워 버려 몇 km 를 달려도 0m 로 남던 동선 유실을 막는다. */
   function drainNativeTrackPoints() {
     var p = riderNativePlugin();
     if (!p || typeof p.drainTrackPoints !== 'function') return Promise.resolve(0);
     if (trackNativeDrainBusy) return Promise.resolve(0);
     trackNativeDrainBusy = true;
-    return riderNativeCall('drainTrackPoints', {}).then(function (res) {
+    return riderNativeCall('drainTrackPoints', { clear: false }).then(function (res) {
       trackNativeDrainBusy = false;
       var arr = (res && (res.points || res.coordinates || res.trackPoints)) || [];
       if (!Array.isArray(arr) || !arr.length) return 0;
       var incoming = [];
+      var maxT = 0;
       for (var i = 0; i < arr.length; i++) {
         var q = arr[i];
         if (!q) continue;
+        var pt = null;
         if (Array.isArray(q) || (typeof q === 'object' && q.length >= 3 && q[0] !== undefined && q[1] !== undefined)) {
-          incoming.push({ lat: Number(q[0]), lng: Number(q[1]), t: Number(q[2]) });
+          pt = { lat: Number(q[0]), lng: Number(q[1]), t: Number(q[2]) };
         } else {
-          incoming.push({ lat: Number(q.lat !== undefined ? q.lat : q.latitude), lng: Number(q.lng !== undefined ? q.lng : q.longitude), t: Number(q.t !== undefined ? q.t : q.at) });
+          pt = { lat: Number(q.lat !== undefined ? q.lat : q.latitude), lng: Number(q.lng !== undefined ? q.lng : q.longitude), t: Number(q.t !== undefined ? q.t : q.at) };
         }
+        if (!isFinite(pt.lat) || !isFinite(pt.lng) || !isFinite(pt.t) || pt.t <= 0) continue;
+        incoming.push(pt);
+        if (pt.t > maxT) maxT = pt.t;
       }
       if (!incoming.length) return 0;
       var today = X.todayStr();
@@ -12793,7 +12874,12 @@
       if (!state.tracks.days) state.tracks.days = {};
       if (merged.points.length) state.tracks.days[today] = { points: merged.points };
       trackNativeDrainCount = merged.added;
-      if (merged.added > 0) { saveTracks(); refreshTrackViews(); }
+      var saved = false;
+      try { saved = saveTracks(); } catch (eSave) { saved = false; }
+      if (saved) {
+        try { riderNativeCall('ackTrackPoints', { maxT: maxT }).catch(function () {}); } catch (eAck) {}
+      }
+      if (merged.added > 0) refreshTrackViews();
       return merged.added;
     }, function () { trackNativeDrainBusy = false; return 0; });
   }
@@ -12886,7 +12972,10 @@
     clearFailedTrackTiles();    // 오프라인일 때 실패했던 타일은 다시 시도
     sh.hidden = false;
     renderTrackModal();
-    if (riderNativePlugin()) { try { drainNativeTrackPoints(); } catch (e) {} }
+    if (riderNativePlugin()) {
+      try { drainNativeTrackPoints(); } catch (e) {}
+      try { refreshNativeMonitorStatus(); } catch (eR) {}   // v2.25.4: 열 때마다 실제 감시 생존·최근 GPS 수신 시각을 다시 받아 상태 한 줄을 갱신
+    }
   }
 
   function closeTrackSheet() {

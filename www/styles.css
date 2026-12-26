@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.25.3)
+ * 라이더 보이스 - styles.css (v2.25.4)
+ * v2.25.4: 🗺️ 오늘 동선 시트 여백 — .sheet.track-sheet 위쪽 여백 20px · .track-sheet .track-date 아래 여백 8px(-4px 위쪽 당김 제거) 로 제목·날짜 줄이 시트 맨 위에 바짝 붙지 않게 · 나머지 스타일 변경 없음(긴급음성 5초·동선 상태 한 줄·카톡공유는 JS 만 바뀜)
  * v2.25.3: 🔧 안드로이드 3버튼 내비게이션 바 겹침 해결 + 비밀번호 화면 고정 — ① 상·하단 시스템 바 패딩은 MainActivity WindowInsets 가 처리(WebView env(safe-area-inset-*) = 0px · 이중 여백 없음) ② .splash-panel 하단 여백 14px → 16px (잠금 화면 키패드 0·지우기 아래 최소 여유) ③ .splash{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none} · .splash-panel/.splash-keypad/.splash-key/.splash-hero{touch-action:manipulation} · body.is-splash-open{overflow:hidden;overscroll-behavior:none;touch-action:none} · html,body{overflow-x:clip;overscroll-behavior-x:none}(sticky 유지) · 큰 글씨 .splash{overflow-y:auto} → overflow:hidden ④ 나머지 스타일 변경 없음
  * v2.25.2: 🚨 긴급 바 맨 위 상단 10초 오버레이 — ① .ad-bar.is-urgent(및 body.ad-visible 판)를 화면 맨 위 상단(top: env(safe-area-inset-top)+10px · bottom: auto · 아래 모서리 둥금 14px · border-bottom #ff9aa2 · z-index 270 · translateY(-110%) → .is-show translateY(0) → 10초 뒤 위로 자동 퇴장)로 이동 — 홈·PIN 잠금 화면(#splash)·다른 앱 위 모두 같은 자리 ② 겹침 0 수정: 긴급 바가 맨 위로 갔으니 body.ad-bar-visible.urgent-bar-visible .urgent-fab / .ad-visible.ad-bar-visible.urgent-bar-visible .urgent-fab 의 과도한 상향 이동 제거 → 🚨 긴급 버튼이 '말해서 올리기' 등을 가리지 않는다 (일반 하단 광고 바 .ad-bar:not(.is-urgent) 는 기존 하단 그대로) ③ 설정 #overlayPermCard(.overlay-perm-card) ④ 정적 캐시 v79 · SW_APP_VERSION = 'v2.25.2'
  * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 → Cloudflare /get ZIP 설치 페이지 연결 — 스타일 변경 없음(버전 표기만 v2.25.1)
@@ -2659,8 +2660,8 @@ body.ad-visible .ad-bar.is-over-splash {
 
 
 /* ───────────────────────── v2.16.0 🗺️ 오늘의 동선 보기 (canvas 경로 · 라이트 테마) ───────────────────────── */
-.track-sheet .track-date { margin: -4px 0 6px; font-weight: 700; }
-.sheet.track-sheet { padding-left: 12px; padding-right: 12px; }
+.track-sheet .track-date { margin: 2px 0 8px; font-weight: 700; }
+.sheet.track-sheet { padding-left: 12px; padding-right: 12px; padding-top: 20px; }
 .track-canvas-wrap {
   border: 1px solid var(--line);
   border-radius: 16px;

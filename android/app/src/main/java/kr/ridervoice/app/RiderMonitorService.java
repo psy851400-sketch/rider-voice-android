@@ -122,6 +122,10 @@ public class RiderMonitorService extends Service {
     // v2.20.0 🗺️ 오늘 동선 — 화면이 꺼져 있어도 GPS 를 가볍게 누적 저장(JSON 배열 [[lat,lng,t],...])
     public static final String KEY_TRACK_POINTS = "track_points_json";
     public static final String KEY_TRACK_DAY = "track_day";
+    // v2.25.4 🗺️ 오늘 동선 0m 진단 — 마지막 실제 좌표 수신 시각·정확도 · 마지막으로 동선 점을 넣은 시각
+    public static final String KEY_LAST_LOCATION_AT = "last_location_at";
+    public static final String KEY_LAST_LOCATION_ACC = "last_location_acc";
+    public static final String KEY_LAST_TRACK_SAVED_AT = "last_track_saved_at";
     static final double TRACK_MIN_MOVE_M = 15.0;      // 최소 15m 이동 또는
     static final long TRACK_INTERVAL_MS = 30000L;     // 30초 간격
     static final int TRACK_MAX_POINTS = 1500;         // 당일 상한
@@ -165,7 +169,15 @@ public class RiderMonitorService extends Service {
 
     private LocationManager locationManager;
     private LocationListener locationListener;
-    private boolean locationRegistered = false;
+    // v2.25.4: 실제 위치 추적이 살아 있는지(플러그인이 진단으로 읽는다). static — 같은 프로세스의 RiderNativePlugin 이 읽는다.
+    private static volatile boolean locationRegistered = false;
+
+    // v2.25.4: 실제 서비스 생존 여부 — 영구 저장 KEY_RUNNING 은 절전·OS 강제 종료 때 onDestroy 가 안 돌면 거짓 "켜짐"으로 남는다.
+    public static volatile boolean serviceRunning = false;
+
+    public static boolean isServiceRunning() { return serviceRunning; }
+
+    public static boolean isLocationRegistered() { return locationRegistered; }
 
     private RearCameraMonitor rearMonitor;
     private TextToSpeech tts;
@@ -225,6 +237,7 @@ public class RiderMonitorService extends Service {
             return START_NOT_STICKY;
         }
         running = true;
+        serviceRunning = true;
         prefs.edit().putBoolean(KEY_RUNNING, true).remove(KEY_START_FAILED_REASON).apply();
         if (ACTION_RELOAD.equals(action)) reloadConfig();
         else applyConfig();
@@ -236,6 +249,7 @@ public class RiderMonitorService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        serviceRunning = false;
         stopLocationUpdates();
         urgentPollScheduled = false;
         configTickScheduled = false;
@@ -264,6 +278,7 @@ public class RiderMonitorService extends Service {
 
     private void stopSelfClean() {
         running = false;
+        serviceRunning = false;
         try {
             prefs.edit().putBoolean(KEY_RUNNING, false).apply();
         } catch (Exception ignored) {
@@ -293,6 +308,11 @@ public class RiderMonitorService extends Service {
 
     private boolean hasLocationPermission() {
         return granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION);
+    }
+
+    /** v2.25.4: 정확한 위치(ACCESS_FINE_LOCATION) 단독 — COARSE 만이면 GPS 요청이 SecurityException 으로 조용히 막혀 동선이 안 쌓인다. */
+    private boolean hasFineLocationPermission() {
+        return granted(Manifest.permission.ACCESS_FINE_LOCATION);
     }
 
     private boolean granted(String perm) {
@@ -679,9 +699,8 @@ public class RiderMonitorService extends Service {
     }
 
     private void applyConfig() {
-        boolean rear = prefs.getBoolean(KEY_REAR_ENABLED, true);
-        if (rear) startLocationUpdates();
-        else stopLocationUpdates();
+        // v2.25.4: 후면 카메라 알림(rearEnabled)이 꺼져 있어도 감시 서비스가 살아 있으면 기본 위치 추적·동선 기록은 계속한다
+        startLocationUpdates();
         updateMonitorNotification();
     }
 
@@ -706,6 +725,16 @@ public class RiderMonitorService extends Service {
     private void startLocationUpdates() {
         if (locationRegistered) return;
         if (!hasLocationPermission()) return;
+        // v2.25.4: COARSE 만 허용이면 조용히 삼키지 않고 이유를 기록 — 화면에 "정확한 위치가 꺼져 있어 동선이 안 쌓여요" 안내
+        if (!hasFineLocationPermission()) {
+            try {
+                if (!"coarse_only".equals(prefs.getString(KEY_START_FAILED_REASON, ""))) {
+                    prefs.edit().putString(KEY_START_FAILED_REASON, "coarse_only").apply();
+                }
+            } catch (Exception ignored) {
+            }
+            return;
+        }
         try {
             locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
             if (locationManager == null) return;
@@ -725,16 +754,37 @@ public class RiderMonitorService extends Service {
                         locationManager.requestLocationUpdates(p, 1000L, 0f, locationListener, Looper.getMainLooper());
                         any = true;
                     }
+                } catch (SecurityException se) {
+                    // v2.25.4: 권한이 모자라면 조용히 넘기지 않고 기록
+                    try {
+                        prefs.edit().putString(KEY_START_FAILED_REASON, hasLocationPermission() ? "coarse_only" : "permission_location").apply();
+                    } catch (Exception ignored) {
+                    }
                 } catch (Exception ignored) {
                 }
             }
             if (any) {
                 locationRegistered = true;
+                // v2.25.4: 등록에 성공했으면 이전 coarse_only 표시를 지운다
+                try {
+                    if ("coarse_only".equals(prefs.getString(KEY_START_FAILED_REASON, ""))) {
+                        prefs.edit().remove(KEY_START_FAILED_REASON).apply();
+                    }
+                } catch (Exception ignored) {
+                }
                 // 마지막으로 알려진 위치가 있으면 바로 한 번 반영
                 try {
                     Location last = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
                     if (last == null) last = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
                     if (last != null && System.currentTimeMillis() - last.getTime() < 60000L) handleLocation(last);
+                } catch (Exception ignored) {
+                }
+            } else {
+                // v2.25.4: 위치 제공자(GPS)가 아예 꺼져 있거나 없을 때 — 다른 이유가 없으면 기록
+                try {
+                    if (prefs.getString(KEY_START_FAILED_REASON, "").isEmpty()) {
+                        prefs.edit().putString(KEY_START_FAILED_REASON, "provider_off").apply();
+                    }
                 } catch (Exception ignored) {
                 }
             }
@@ -754,7 +804,16 @@ public class RiderMonitorService extends Service {
     private void handleLocation(Location loc) {
         if (loc == null) return;
         if (!running) return;
-        if (!prefs.getBoolean(KEY_REAR_ENABLED, true)) return;
+        // v2.25.4: 실제 좌표를 받은 시각·정확도를 기록 (오늘 동선 진단 한 줄 · "최근 GPS 수신 HH:MM") — 후면 알림 설정과 무관
+        try {
+            float acc = loc.hasAccuracy() ? loc.getAccuracy() : -1f;
+            prefs.edit()
+                    .putLong(KEY_LAST_LOCATION_AT, System.currentTimeMillis())
+                    .putFloat(KEY_LAST_LOCATION_ACC, acc)
+                    .apply();
+        } catch (Exception ignored) {
+        }
+        final boolean rear = prefs.getBoolean(KEY_REAR_ENABLED, true);   // v2.25.4: 후면 알림이 꺼져 있어도 동선은 기록한다
         final RearCameraMonitor.Fix fix = new RearCameraMonitor.Fix(
                 loc.getLatitude(),
                 loc.getLongitude(),
@@ -771,6 +830,7 @@ public class RiderMonitorService extends Service {
                 RearCameraMonitor.Alert alert = rearMonitor.onFix(fix, radius);
                 // v2.20.0: GPS 튐 필터(acceptFix)를 통과한 좌표만 오늘 동선에 누적(15m 이동 또는 30초 간격 · 당일 1,500점 상한)
                 recordTrackPoint(rearMonitor.lastAcceptedFix());
+                if (!rear) return;   // v2.25.4: 후면 카메라 알림이 꺼져 있으면 동선 기록까지만
                 if (rearMonitor.cameraCount() == 0) return;
                 long now = System.currentTimeMillis();
                 // 쿨다운(웹앱 notifyRearFromWeb 포함) 기록을 prefs 에 반영해 화면 꺼짐 전환에도 이어지게 한다
@@ -848,19 +908,67 @@ public class RiderMonitorService extends Service {
                 prefs.edit()
                         .putString(KEY_TRACK_DAY, day)
                         .putString(KEY_TRACK_POINTS, arr.toString())
+                        .putLong(KEY_LAST_TRACK_SAVED_AT, System.currentTimeMillis())   // v2.25.4: 마지막으로 동선 점을 넣은 시각
                         .apply();
             }
         } catch (Exception ignored) {
         }
     }
 
-    /** v2.20.0: 저장된 백그라운드 동선 좌표를 꺼내고 비운다. 반환은 [[lat,lng,t],...] JSON 문자열. */
-    public static String drainTrackPointsJson(SharedPreferences p) {
+    /** v2.25.4: 저장된 백그라운드 동선 좌표를 비우지 않고 그대로 읽는다(유실 방지 — 웹앱 저장 성공 뒤 ackTrackPointsUpTo 로 비운다). */
+    public static String peekTrackPointsJson(SharedPreferences p) {
         if (p == null) return "[]";
         synchronized (TRACK_LOCK) {
             String json = p.getString(KEY_TRACK_POINTS, "[]");
-            p.edit().remove(KEY_TRACK_POINTS).remove(KEY_TRACK_DAY).apply();
             return (json == null || json.trim().isEmpty()) ? "[]" : json;
+        }
+    }
+
+    /** v2.25.4: 웹앱이 localStorage 저장(saveTracks)에 성공한 뒤 부른다 — maxTimestamp 이하의 점만 비우고 남은 개수를 돌려준다. */
+    public static int ackTrackPointsUpTo(SharedPreferences p, long maxTimestamp) {
+        if (p == null) return 0;
+        synchronized (TRACK_LOCK) {
+            try {
+                JSONArray arr = new JSONArray(peekTrackPointsJson(p));
+                JSONArray keep = new JSONArray();
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONArray pt = arr.optJSONArray(i);
+                    if (pt == null || pt.length() < 3) continue;
+                    if (pt.optLong(2, 0L) > maxTimestamp) keep.put(pt);
+                }
+                if (keep.length() == 0) {
+                    p.edit().remove(KEY_TRACK_POINTS).remove(KEY_TRACK_DAY).apply();
+                } else {
+                    p.edit().putString(KEY_TRACK_POINTS, keep.toString()).apply();
+                }
+                return keep.length();
+            } catch (Exception e) {
+                return 0;
+            }
+        }
+    }
+
+    /** v2.25.4: 아직 웹앱이 꺼내 가지 않은 동선 점 수(진단용). */
+    public static int pendingTrackPointCount(SharedPreferences p) {
+        if (p == null) return 0;
+        synchronized (TRACK_LOCK) {
+            try {
+                String json = p.getString(KEY_TRACK_POINTS, "[]");
+                if (json == null || json.trim().isEmpty()) return 0;
+                return new JSONArray(json).length();
+            } catch (Exception e) {
+                return 0;
+            }
+        }
+    }
+
+    /** v2.20.0: 저장된 백그라운드 동선 좌표를 꺼내고 비운다. 반환은 [[lat,lng,t],...] JSON 문자열. (기존 동작 호환) */
+    public static String drainTrackPointsJson(SharedPreferences p) {
+        if (p == null) return "[]";
+        synchronized (TRACK_LOCK) {
+            String json = peekTrackPointsJson(p);
+            p.edit().remove(KEY_TRACK_POINTS).remove(KEY_TRACK_DAY).apply();
+            return json;
         }
     }
 

@@ -105,6 +105,11 @@ public class RiderNativePlugin extends Plugin {
         return granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION);
     }
 
+    /** v2.25.4: 정확한 위치(ACCESS_FINE_LOCATION) 단독 확인 — COARSE 만 허용이면 GPS 요청이 막혀 동선이 안 쌓인다 */
+    private boolean hasFineLocationPermission() {
+        return granted(Manifest.permission.ACCESS_FINE_LOCATION);
+    }
+
     private boolean hasNotificationPermission() {
         if (Build.VERSION.SDK_INT < 33) return true;
         return granted(Manifest.permission.POST_NOTIFICATIONS);
@@ -154,7 +159,8 @@ public class RiderNativePlugin extends Plugin {
         Integer maxRes = call.getInt("maxResults", 8);
         int maxAlt = Math.max(1, Math.min(10, maxRes == null ? 8 : maxRes));
         Integer silence = call.getInt("silenceMs", 2200);
-        int silenceMs = Math.max(800, Math.min(6000, silence == null ? 2200 : silence));
+        // v2.25.4: 긴급 말하기는 5000ms 까지 허용 — 상한 6000 → 8000
+        int silenceMs = Math.max(800, Math.min(8000, silence == null ? 2200 : silence));
 
         final Context ctx = getContext();
         boolean available;
@@ -283,9 +289,10 @@ public class RiderNativePlugin extends Plugin {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, maxAlt);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000L);
+            // v2.25.4: 긴급 발화(silenceMs >= 4000 · 5000)는 짧은 헛기침·숨소리에 1초 만에 끊기지 않게 최소 길이도 2.5초로
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, silenceMs >= 4000 ? 2500L : 1000L);
             intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, (long) silenceMs);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (long) Math.max(3000, silenceMs + 800));
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (long) Math.max(3000, silenceMs + 1200));
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
             speechFocusToken = RiderAudioFocus.request(getContext(), AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE);
             recognizer.startListening(intent);
@@ -694,21 +701,28 @@ public class RiderNativePlugin extends Plugin {
 
     @PluginMethod
     public void getMonitorStatus(PluginCall call) {
-        JSObject st = buildStatusObject();
-        st.put("running", prefs().getBoolean(RiderMonitorService.KEY_RUNNING, false));
-        call.resolve(st);
+        // v2.25.4: running 은 영구 저장값이 아니라 실제 서비스 생존 여부(isServiceRunning) — 삼성 절전·OS 강제 종료 뒤 거짓 "켜짐" 방지
+        call.resolve(buildStatusObject());
     }
 
     private JSObject buildStatusObject() {
         SharedPreferences p = prefs();
         JSObject o = new JSObject();
-        o.put("running", p.getBoolean(RiderMonitorService.KEY_RUNNING, false));
+        o.put("running", RiderMonitorService.isServiceRunning());
+        o.put("prefRunning", p.getBoolean(RiderMonitorService.KEY_RUNNING, false));
         o.put("rearEnabled", p.getBoolean(RiderMonitorService.KEY_REAR_ENABLED, true));
         o.put("urgentEnabled", p.getBoolean(RiderMonitorService.KEY_URGENT_ENABLED, true));
         o.put("alertsEnabled", p.getBoolean(RiderMonitorService.KEY_ALERTS_ENABLED, true));   // v2.19.1: 🔔 알림 받기/끄기
         o.put("region", p.getString(RiderMonitorService.KEY_REGION, ""));
         o.put("radiusM", RearCameraMonitor.DEFAULT_RADIUS_M);   // v2.18.0: 300m 고정
         o.put("hasLocationPermission", hasLocationPermission());
+        o.put("hasFineLocationPermission", hasFineLocationPermission());   // v2.25.4: ACCESS_FINE_LOCATION 단독 — COARSE 만이면 동선이 안 쌓인다
+        o.put("locationRegistered", RiderMonitorService.isLocationRegistered());   // v2.25.4: 지금 위치 업데이트가 실제로 등록되어 있는지
+        o.put("locationIssue", !hasFineLocationPermission() ? (hasLocationPermission() ? "coarse_only" : "no_permission") : "");   // v2.25.4
+        o.put("pendingTrackCount", RiderMonitorService.pendingTrackPointCount(p));   // v2.25.4: 서비스에 아직 꺼내지 않은 동선 점 수
+        o.put("lastLocationAt", p.getLong(RiderMonitorService.KEY_LAST_LOCATION_AT, 0L));   // v2.25.4: 마지막 실제 GPS/네트워크 좌표 시각
+        o.put("lastLocationAcc", (double) p.getFloat(RiderMonitorService.KEY_LAST_LOCATION_ACC, -1f));   // v2.25.4: 그 좌표 정확도(m)
+        o.put("lastTrackSavedAt", p.getLong(RiderMonitorService.KEY_LAST_TRACK_SAVED_AT, 0L));   // v2.25.4: 마지막으로 동선 점을 넣은 시각
         o.put("hasNotificationPermission", hasNotificationPermission());
         o.put("ignoringBatteryOptimizations", isIgnoringBatteryOptimizations());
         o.put("overlayGranted", canDrawOverlaysNow());   // v2.25.2: 다른 앱 위 상단 긴급 팝업(SYSTEM_ALERT_WINDOW) 허용 여부
@@ -920,34 +934,105 @@ public class RiderNativePlugin extends Plugin {
     /* ═════════════════════════ ⑤ v2.20.0 🗺️ 오늘 동선 (백그라운드 누적 좌표 꺼내기) ═════════════════════════ */
 
     /**
-     * RiderMonitorService 가 SharedPreferences(track_points_json)에 누적한 GPS 좌표를 [[lat,lng,t],...] 로 돌려주고 비운다.
+     * RiderMonitorService 가 SharedPreferences(track_points_json)에 누적한 GPS 좌표를 [[lat,lng,t],...] 로 돌려준다.
      *  · 좌표는 서버로 보내지 않는다 — 기기 안에서만 오늘 동선(localStorage)에 합친다.
-     *  · 반환 { points: [[lat,lng,t],...], count: n } — 남은 점이 없으면 빈 배열.
+     *  · 반환 { points: [[lat,lng,t],...], count: n, cleared } — 남은 점이 없으면 빈 배열.
+     *  · v2.25.4: clear:false 면 꺼내기만 하고 비우지 않는다(웹앱이 저장 성공 뒤 ackTrackPoints 로 비운다 — 유실 방지).
+     *              clear 기본값은 true (기존 호출 호환).
      */
     @PluginMethod
     public void drainTrackPoints(PluginCall call) {
+        boolean clear = true;
+        try {
+            Boolean c = call.getBoolean("clear", true);
+            clear = (c == null) || c.booleanValue();
+        } catch (Exception ignored) {
+        }
         JSArray out = new JSArray();
         try {
-            String json = RiderMonitorService.drainTrackPointsJson(prefs());
-            JSONArray arr = new JSONArray(json);
-            for (int i = 0; i < arr.length(); i++) {
-                JSONArray p = arr.optJSONArray(i);
-                if (p == null || p.length() < 3) continue;
-                double lat = p.optDouble(0, Double.NaN);
-                double lng = p.optDouble(1, Double.NaN);
-                long t = p.optLong(2, 0L);
-                if (Double.isNaN(lat) || Double.isNaN(lng) || Double.isInfinite(lat) || Double.isInfinite(lng) || t <= 0) continue;
-                JSArray pt = new JSArray();
-                pt.put(lat);
-                pt.put(lng);
-                pt.put(t);
-                out.put(pt);
-            }
+            String json = clear ? RiderMonitorService.drainTrackPointsJson(prefs()) : RiderMonitorService.peekTrackPointsJson(prefs());
+            out = trackPointsToJsArray(json);
         } catch (Exception ignored) {
         }
         JSObject r = new JSObject();
         r.put("points", out);
         r.put("count", out.length());
+        r.put("cleared", clear);
+        call.resolve(r);
+    }
+
+    /** v2.25.4: 저장 성공을 확인한 maxT 이하의 동선 점만 비운다. { ok, remaining } */
+    @PluginMethod
+    public void ackTrackPoints(PluginCall call) {
+        long maxT = 0L;
+        try {
+            Double d = call.getDouble("maxT", 0.0);
+            if (d != null) maxT = d.longValue();
+        } catch (Exception ignored) {
+        }
+        JSObject r = new JSObject();
+        if (maxT <= 0L) {
+            r.put("ok", false);
+            r.put("remaining", RiderMonitorService.pendingTrackPointCount(prefs()));
+            call.resolve(r);
+            return;
+        }
+        int remaining = 0;
+        try {
+            remaining = RiderMonitorService.ackTrackPointsUpTo(prefs(), maxT);
+        } catch (Exception ignored) {
+        }
+        r.put("ok", true);
+        r.put("remaining", remaining);
+        call.resolve(r);
+    }
+
+    private static JSArray trackPointsToJsArray(String json) throws Exception {
+        JSArray out = new JSArray();
+        JSONArray arr = new JSONArray(json == null ? "[]" : json);
+        for (int i = 0; i < arr.length(); i++) {
+            JSONArray p = arr.optJSONArray(i);
+            if (p == null || p.length() < 3) continue;
+            double lat = p.optDouble(0, Double.NaN);
+            double lng = p.optDouble(1, Double.NaN);
+            long t = p.optLong(2, 0L);
+            if (Double.isNaN(lat) || Double.isNaN(lng) || Double.isInfinite(lat) || Double.isInfinite(lng) || t <= 0) continue;
+            JSArray pt = new JSArray();
+            pt.put(lat);
+            pt.put(lng);
+            pt.put(t);
+            out.put(pt);
+        }
+        return out;
+    }
+
+    /* ═════════════════════════ v2.25.4 💌 안드로이드 네이티브 공유창(ACTION_SEND) ═════════════════════════ */
+
+    /** 초대 문구를 안드로이드 공유창(카톡 등)으로 띄운다 — { shared: true } / { shared: false, reason } */
+    @PluginMethod
+    public void shareText(final PluginCall call) {
+        String text = call.getString("text", "");
+        if (text == null) text = "";
+        String title = call.getString("title", "");
+        if (title == null) title = "";
+        JSObject r = new JSObject();
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, text);
+            if (!title.isEmpty()) {
+                send.putExtra(Intent.EXTRA_SUBJECT, title);
+                send.putExtra(Intent.EXTRA_TITLE, title);
+            }
+            Intent chooser = Intent.createChooser(send, title.isEmpty() ? "공유" : title);
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(chooser);
+            r.put("shared", true);
+        } catch (Exception e) {
+            r.put("shared", false);
+            r.put("reason", "share_failed");
+            r.put("message", String.valueOf(e.getMessage()));
+        }
         call.resolve(r);
     }
 }
