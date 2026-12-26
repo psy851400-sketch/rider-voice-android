@@ -1,6 +1,7 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.1)
- * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 다운로드 → Cloudflare 설치 페이지(https://steep-disk-8d9a.psy851400.workers.dev/get) 연결 — 2026-12-26 09:49 사장님 "보내기에 그렇게 해, 넣어 놔. 그래, 보내기만 하면 상대방한테 가게." ① INVITE_URL = /get (초대 버튼으로 보낸 주소를 열면 초록 [압축 파일(ZIP)로 받기] → 압축 풀기 → .apk 설치) ② INVITE_TEXT 안내 3줄을 ZIP 설치 순서로 교체 ③ APK_UPDATE_URL = /get (설정의 📲 새 버전 확인 · 다운로드 버튼도 같은 페이지로) · 기능 변경 없음 · 정적 캐시 v78 · SW_APP_VERSION = 'v2.25.1'
+ * 라이더 보이스 - app.js (v2.25.2)
+ * v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 (2026-12-26 09:57~10:07 사장님 확정: "그냥 맨 위 상단." · "그 상단에 한 10초 정도 들어왔다가 자동으로 사라지게." · "그냥 이런 바탕 화면 위에 떴다가 사라지게." · "하여튼 잠김 화면이든 어떤 화면이든 맨 위 상단에 떴다가 사라지게 해." · "비밀번호 치고 들어가는 화면(#splash) 위에도 맨 위 상단에 10초 떴다가 자동으로 사라지게!") — ① 웹앱 빨간 긴급 바(#adBar.is-urgent)를 하단 → **화면 맨 위 상단**(top: env(safe-area-inset-top)+10px · bottom: auto · 아래 모서리 둥금 14px · z-index 270 · translateY(-110%) → .is-show translateY(0))으로 이동 — 홈 화면·PIN 잠금 화면(#splash · .is-over-splash)·다른 앱 위 모두 같은 자리에서 내려왔다가 URGENT_BAR_SHOW_MS = 10000(딱 10초) 후 위로 자동 퇴장 · 잠금 화면 위에서도 타이머는 10초 그대로 ② 겹침 해결(사진 1000021311: 동그란 🚨 긴급 버튼이 `말해서 올리기` 를 가림) — 긴급 바가 맨 위로 갔으므로 body.ad-bar-visible.urgent-bar-visible .urgent-fab / body.ad-visible.ad-bar-visible.urgent-bar-visible .urgent-fab 의 상향 이동(--urgentbar-h) 제거 → 🚨 버튼은 원래 아래 자리 그대로 (일반 하단 광고 바 .ad-bar:not(.is-urgent) 는 기존 하단 유지) ③ Android 네이티브: RiderMonitorService.showUrgentOverlay() — SYSTEM_ALERT_WINDOW(TYPE_APPLICATION_OVERLAY · Gravity.TOP · FLAG_NOT_FOCUSABLE|FLAG_LAYOUT_IN_SCREEN|FLAG_SHOW_WHEN_LOCKED) 빨간 상단 배너(#C81E1E · [지역] 노랑 15sp + 본문 흰 17sp 최대 3줄 + × 닫기 48dp · 본문 탭 → 앱 열기) OVERLAY_SHOW_MS = 10_000L 뒤 자동 제거 · 화면 꺼짐이면 SCREEN_BRIGHT_WAKE_LOCK(10초)으로 잠깐 깨움 · postHighNotification(rider_urgent_v2)은 항상 같이 띄워 이중 보장(순정 잠금 화면 폴백) · PIN 잠금 화면(appForeground && screenOnUnlocked && splashOn)에서는 WebView #adBar.is-over-splash 가 상단에 뜨므로 오버레이 중복 0 (딱 하나만!) · onDestroy hideUrgentOverlay · ④ RiderNative.canDrawOverlays() · openOverlaySettings() · getMonitorStatus().overlayGranted · ⑤ 설정 탭 #overlayPermCard(APK 에서만 · `다른 앱 위 팝업: 켜짐 ✅` / 꺼짐 안내 · `상단 팝업 권한 켜기` 버튼 → openOverlaySettings · 앱 복귀(visibilitychange) 시 canDrawOverlays 재확인) · ⑥ AndroidManifest SYSTEM_ALERT_WINDOW 추가(USE_FULL_SCREEN_INTENT·ACCESS_BACKGROUND_LOCATION 없음) · 정적 캐시 v79 · SW_APP_VERSION = 'v2.25.2'
+ * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 다운로드 → Cloudflare 설치 페이지(https://steep-disk-8d9a.psy851400.workers.dev/get) 연결 — 2026-12-26 09:49 사장님 "보내기에 그렇게 해, 넣어 놔. 그래, 보내기만 하면 상대방한테 가게." ① INVITE_URL = /get (초대 버튼으로 보낸 주소를 열면 초록 [압축 파일(ZIP)로 받기] → 압축 풀기 → .apk 설치) ② INVITE_TEXT 안내 3줄을 ZIP 설치 순서로 교체 ③ APK_UPDATE_URL = /get (설정의 📲 새 버전 확인 · 다운로드 버튼도 같은 페이지로) · 기능 변경 없음 · 정적 캐시 v78 · SW_APP_VERSION = 'v2.25.2'
  * v2.25.0: 🚨 긴급 알림창 미표시 전수 수리 (2026-12-26 02:29 사장님 긴급 제보: "요새 긴급 알림 보내면 긴급 알림 창이 상대방 화면에 안 떠. 띵동 소리만 나.") — ① BUG1: onUrgentPushSpeechDone() 이 낭독 종료 직후 0ms 만에 closeUrgentNotifications() 로 OS 상단 알림창을 지워 버렸다 → 이제 낭독이 끝나도 OS 알림창은 닫지 않는다(사용자가 직접 확인·×·알림 탭을 누를 때까지 유지 · 10초/6초 자동 닫힘 타이머는 화면 안의 빨간 긴급 바만 내린다 · keepOsNotification) ② BUG2: #adBar(빨간 긴급 바)·#urgentPushBanner(🔊 듣기 배너)를 <div id="app"> 바깥(<body> 직계)으로 옮김 — PIN 잠금 화면(#splash) 동안 setAppCovered(true)의 #app inert·aria-hidden 에 막히지 않고 잠금 화면 위에서도 확인·×·본문 탭 가능 ③ BUG3: maybeAlertUrgentPost() 의 `if (splashVisible()) { pendingAfterSplash = true; return; }` 제거 — PIN 잠금 화면 위에서도 alertsOn() 이면 showUrgentAlert() → 빨간 긴급 바(.is-over-splash) 즉시 표시 · 띵동! + 음성 시도(자동재생 막히면 #urgentPushBanner 로 안내) · markUrgentRead 유지로 잠금 해제 후 중복 없음 · alertsOn()===false 는 알림함 기록만 ④ 긴급 바 표시 시간 10초 유지(URGENT_BAR_SHOW_MS = 10000 · PUSH_BAR_LINGER_MS = 10000 · 2026-12-26 02:38 사장님 "아니, 그대로 10초 해.") — 화면이 실제로 보일 때(document.hidden === false)부터 10초 꽉 채움 · 백그라운드·잠금 중에는 타이머가 와도 내리지 않고 화면이 보이면 resumeUrgentBarOnVisible() 이 그때부터 10초 다시 잡음 · 잠금 해제 시에도 10초 다시 잡음 ⑤ APK 연동: 잠금 화면 표시 여부를 RiderNative.setSplashVisible 로 네이티브 서비스(RiderMonitorService)에 전달 → WebView 가 PIN 잠금 화면이면 서비스가 긴급 헤드업 알림을 함께 띄운다 ⑥ 정적 캐시 v77 · SW_APP_VERSION = 'v2.25.0'
  * v2.24.0: 🗺️ 오늘 동선 「⛶ 크게 보기」 지도가 화면 가득 — ① 원인: setTrackFullscreen 이 is-track-full 을 시트 카드(#trackSheet > .sheet.track-sheet)가 아니라 바깥 백드롭 #trackSheet 에 붙여 CSS 가 하나도 적용되지 않았고, 캔버스 높이도 자기 비율 높이(wrap.clientHeight)를 읽어 제자리걸음이었다 → 카드에 클래스 · CSS 크게 보기 = fixed inset 0 · height 100dvh · flex 세로 · 지도(.track-canvas-wrap) flex:1 1 0 → 화면 높이의 73~82% 차지 · 제목·날짜·지도 버튼 한 줄(.track-top) · 가로 회전(max-height 480px)에선 제목·날짜 숨김 ② 재생·통계(#trackLower)는 크게 보기에서 #trackLowerToggle(▾ 재생·통계 펼치기 / ▴ 재생·통계 접기 · is-track-lower-open)로 접고 펼침 — 기본 접힘 ③ 캔버스 픽셀 = CSS 상자(clientWidth×clientHeight) × devicePixelRatio(상한 3) · 그리기·제스처·타일 계산은 논리 CSS px(W,H) + ctx.setTransform(dpr) → 흐릿함 수리 · resize/orientationchange 마다 sizeTrackCanvas + 다시 그리기(onTrackViewportResize) ④ 점 0개여도 크게 보기 지도 상자는 화면 가득 + “아직 기록된 동선이 없어요” 표시 ⑤ 일반 화면 여백 약간 축소(.track-sheet 좌우 12px · 지도 바/크게 보기 버튼 6px · 재생 박스 8px)  · ⑥ 🏍️ 심부름 수락 라이더 이름·전화(요청자 화면에만): 설정 🏍️ 내 이름·전화 카드(#riderInfoCard · setRiderName · setRiderPhone · saveRiderInfoBtn) · 수락 확인 상자 #errandRiderNameInput/#errandRiderPhoneInput 에 저장값 미리 채움 · 없을 때만 한 번 묻고 저장(riderNameClean/riderPhoneClean) · accept_errand_request(p_rider_name · p_rider_phone) · 요청자 본인 카드에만 “🏍️ 수락한 라이더: 이름 · 전화”(get_my_errand_contact · requester_token 일치) · 공개 목록 list_errand_requests · parseErrandRequests 는 rider_name/rider_phone 비노출 · ⑦ 🔐 관리자 화면(설정 맨 아래 · #adminSheet · 서버 RPC admin_list_errand_requests · 42501 · 읽기 전용 · 상태 필터 · 요청자/라이더 이름·전화·전화 걸기·시각 · 비밀번호는 메모리에만 · 닫으면 잠금) · ⑧ DB migration_v2240_errand_rider_name.sql· 정적 캐시 v76 · SW_APP_VERSION = 'v2.24.0'
  * v2.23.0: 📍 양방향 후면 카메라 도로 위 판정 — 양방향 카메라 7곳에 도로 축 방위각 axisDeg 신설(OSM 도로 접선 ±35m · bearingDeg 는 null 유지) · 양방향 후보도 카메라 축에서 횡거리 lateral = d×sin(bearingDiffDeg(라이더→카메라, axisDeg)) > REAR_LATERAL_MAX_M(25m) 이면 제외 · 진행 방향을 알면 도로 축 mod 180° 와의 최소 각도가 REAR_BIDIR_HEADING_MAX_DIFF_DEG(60°) 초과면(교차·측면 도로) 제외 · 앞·뒤 양쪽 허용 유지 · axisDeg 없는 양방향은 기존처럼 반경만(폴백) · gw-133 온의사거리 좌표를 2026-12-26 00:34:42~44 기둥 앞 정차 실측 37.8648951,127.7207306 으로 재교정(구 37.8647104,127.720556 에서 25.6m · 단속축 앞쪽 +25.5m · 횡 2.4m) · 단방향 로직 변경 없음 · 정적 캐시 v75
@@ -312,7 +313,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.1';
+  var APP_VERSION = 'v2.25.2';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -320,10 +321,10 @@
   var AI_CALL_WAIT_MSG = '이미 전화 부탁했어요. 조금만 기다려 주세요.';
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
-  // v2.16.1 💌 친구 초대 — v2.25.1: Cloudflare 설치 페이지(/get · 초록 [압축 파일(ZIP)로 받기] → 압축 풀기 → .apk 설치)를 보낸다
+  // v2.16.1 💌 친구 초대 — v2.25.2: Cloudflare 설치 페이지(/get · 초록 [압축 파일(ZIP)로 받기] → 압축 풀기 → .apk 설치)를 보낸다
   var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get';
   var INVITE_TITLE = '라이더 보이스';
-  // v2.25.1: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
+  // v2.25.2: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
   var INVITE_COPY_TOAST = '초대 문구가 복사됐어요! 카톡에 붙여 넣으세요.';
   var APP_CACHE_PREFIX = 'rider-voice-app-';
@@ -6706,6 +6707,58 @@
     if (hint) hint.textContent = info.hint;
     var shint = $('settingsPushHint');
     if (shint) shint.textContent = info.hint;
+    updateOverlayPermUI();   // v2.25.2: APK 전용 — 다른 앱 위 상단 10초 긴급 팝업 권한 카드
+  }
+
+  /* ── v2.25.2 🚨 맨 위 상단 10초 오버레이 — 다른 앱 위에 표시(SYSTEM_ALERT_WINDOW) 권한 카드 ──
+   *  · APK(네이티브 브리지)에서만 #overlayPermCard 표시
+   *  · 상태: `다른 앱 위 팝업: 켜짐 ✅` / `다른 앱 위 팝업: 꺼짐 (캐시워크·티맵 위 10초 표시용)`
+   *  · 버튼 `상단 팝업 권한 켜기` → riderNativeCall('openOverlaySettings') → 폰 설정의 '다른 앱 위에 표시' 화면
+   *  · 앱으로 돌아오면(visibilitychange) canDrawOverlays 로 다시 확인해 문구를 갱신한다. */
+  function overlayPermissionGranted() {
+    return !!(push.nativeStatus && push.nativeStatus.overlayGranted);
+  }
+
+  function updateOverlayPermUI() {
+    var nat = !!riderNativePlugin();
+    var card = $('overlayPermCard');
+    if (card) card.hidden = !nat;
+    if (!nat) return;
+    var granted = overlayPermissionGranted();
+    var st = $('overlayPermStatus');
+    if (st) {
+      st.textContent = granted ? '다른 앱 위 팝업: 켜짐 ✅' : '다른 앱 위 팝업: 꺼짐 (캐시워크·티맵 위 10초 표시용)';
+      if (st.classList) st.classList.toggle('overlay-perm-on', granted);
+    }
+    var btn = $('overlayPermBtn');
+    if (btn) {
+      btn.textContent = granted ? '상단 팝업 권한 켜짐 ✅' : '상단 팝업 권한 켜기';
+      btn.disabled = false;
+    }
+  }
+
+  function refreshOverlayPermission() {
+    if (!riderNativePlugin()) return Promise.resolve(null);
+    return riderNativeCall('canDrawOverlays', {}).then(function (r) {
+      var granted = !!(r && r.granted);
+      if (push.nativeStatus) push.nativeStatus.overlayGranted = granted;
+      else push.nativeStatus = { overlayGranted: granted };
+      updateOverlayPermUI();
+      return granted;
+    }, function () { return null; });
+  }
+
+  async function onOverlayPermBtnClick() {
+    if (!riderNativePlugin()) return;
+    var granted = overlayPermissionGranted();
+    if (granted) { toast('다른 앱 위 팝업이 이미 켜져 있어요 ✅'); return; }
+    try {
+      var r = await riderNativeCall('openOverlaySettings', {});
+      if (r && r.opened) toast('열린 화면에서 [다른 앱 위에 표시]를 켜 주세요');
+      else toast('폰 설정 → 앱 → 라이더 보이스 → 다른 앱 위에 표시를 켜 주세요');
+    } catch (e) {
+      toast('폰 설정 → 앱 → 라이더 보이스 → 다른 앱 위에 표시를 켜 주세요');
+    }
   }
 
   /* ── v2.18.0: APK 전경 서비스(RiderMonitorService) 제어 — 네이티브 브리지가 있을 때만 동작 ── */
@@ -6727,6 +6780,8 @@
     return riderNativeCall('getMonitorStatus', {}).then(function (st) {
       if (st) { push.nativeOn = !!st.running; push.nativeStatus = st; }
       updatePushUI();
+      // v2.25.2: getMonitorStatus().overlayGranted 로 다른 앱 위 상단 긴급 팝업 권한 문구도 맞춘다
+      updateOverlayPermUI();
       // v2.20.0: 감시 켜짐/꺼짐에 따라 오늘 동선 안내(#trackBgNote · #trackStatusLine)를 맞춘다
       try { updateTrackRecordingUI(); } catch (e) {}
       try { refreshTrackViews(); } catch (e2) {}
@@ -7016,6 +7071,7 @@
             try {
               if (!document.hidden) {
                 refreshNativeMonitorStatus();
+                refreshOverlayPermission();   // v2.25.2: 폰 설정에서 돌아오면 '다른 앱 위에 표시' 권한을 다시 확인해 문구 갱신
                 drainNativeTrackPoints();   // v2.20.0: 포그라운드 복귀 시 백그라운드 동선 받기
               }
             } catch (e) {}
@@ -7428,7 +7484,7 @@
    *  · 안드로이드 APK(WebView 번들)에서는 서비스워커 새로고침으로 앱을 바꿀 수 없으므로
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
-  // v2.25.1: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다
+  // v2.25.2: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다
   var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
@@ -13295,6 +13351,8 @@
     // v2.18.0: APK — 배터리 최적화 제외(삼성 절전에서도 화면 꺼짐 감시 유지) 버튼
     if ($('nativeBatteryBtn')) $('nativeBatteryBtn').addEventListener('click', onNativeBatteryBtnClick);
     if ($('settingsNativeBatteryBtn')) $('settingsNativeBatteryBtn').addEventListener('click', onNativeBatteryBtnClick);
+    // v2.25.2: 다른 앱 위 상단 10초 긴급 팝업 권한 버튼(APK 전용 카드)
+    if ($('overlayPermBtn')) $('overlayPermBtn').addEventListener('click', onOverlayPermBtnClick);
     if ($('settingsPushToggleBtn')) $('settingsPushToggleBtn').addEventListener('click', togglePushNotifications);
     if ($('urgentPushSpeakBtn')) $('urgentPushSpeakBtn').addEventListener('click', onUrgentPushBannerSpeak);
     if ($('urgentPushBannerClose')) $('urgentPushBannerClose').addEventListener('click', hideUrgentPushBanner);

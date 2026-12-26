@@ -36,6 +36,13 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- v2.25.2: 긴급 단속 알림을 다른 앱(캐시워크·티맵)·홈 화면·잠금 화면 위 맨 위 상단에 10초 동안 빨간 배너로 띄운다
+         (사용자가 설정의 [상단 팝업 권한 켜기]에서 직접 허용해야 동작 · 허용 전에는 일반 알림만).
+         구글 플레이 심사 소명: 주행 중 긴급 단속 알림을 놓치지 않게 하는 주행 안전 경고용으로만 쓰며,
+         화면 전체를 가리거나 터치를 가로채지 않는 상단 배너(FLAG_NOT_FOCUSABLE) · 10초 뒤 자동 제거.
+         전체 화면 인텐트 권한은 추가하지 않는다. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- 카메라는 getUserMedia 없이 <input type="file" capture> 의 시스템 카메라만 쓰므로 CAMERA 권한을 선언하지 않는다
          (선언하면 파일 선택기의 카메라 호출 때 별도 런타임 허용이 필요해진다). -->
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />

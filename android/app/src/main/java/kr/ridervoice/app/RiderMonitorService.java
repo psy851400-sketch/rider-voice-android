@@ -12,6 +12,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -29,8 +33,17 @@ import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -131,6 +144,8 @@ public class RiderMonitorService extends Service {
     private static final long URGENT_TTL_MS = 30L * 60L * 1000L;
     private static final long CONFIG_TICK_MS = 2000L;
     private static final int SEEN_URGENT_MAX = 40;
+    // v2.25.2: 맨 위 상단 빨간 긴급 오버레이 팝업 — 정확히 10초 뒤 자동 제거
+    private static final long OVERLAY_SHOW_MS = 10_000L;
 
     /* ── 앱 화면(Activity)이 지금 보이는지 — MainActivity 가 갱신 ── */
     private static volatile boolean appForeground = false;
@@ -162,6 +177,10 @@ public class RiderMonitorService extends Service {
     private long ttsBusySince = 0;
     private Object ttsFocusToken = null;
     private int ttsSeq = 0;
+
+    // v2.25.2: 맨 위 상단 10초 빨간 오버레이 뷰(WindowManager addView) + 자동 제거 예약
+    private View urgentOverlayView;
+    private Runnable urgentOverlayDismiss;
 
     private volatile boolean running = false;
     private boolean urgentPollScheduled = false;
@@ -220,6 +239,7 @@ public class RiderMonitorService extends Service {
         stopLocationUpdates();
         urgentPollScheduled = false;
         configTickScheduled = false;
+        hideUrgentOverlay();   // v2.25.2: 서비스가 내려가면 맨 위 상단 긴급 오버레이도 반드시 내린다(메모리 누수 방지)
         mainHandler.removeCallbacksAndMessages(null);
         try {
             if (workerThread != null) workerThread.quitSafely();
@@ -432,6 +452,205 @@ public class RiderMonitorService extends Service {
         } catch (Exception ignored) {
         }
         return true;
+    }
+
+    /* ───────────────────────── v2.25.2 🚨 맨 위 상단 10초 빨간 오버레이 (SYSTEM_ALERT_WINDOW) ───────────────────────── */
+
+    private int dp(float v) {
+        try {
+            return Math.round(v * getResources().getDisplayMetrics().density);
+        } catch (Throwable t) {
+            return Math.round(v);
+        }
+    }
+
+    /** 상태바 높이(px) — 오버레이 배너를 상태바 바로 아래(8dp 여백)에 띄우기 위해 */
+    private int statusBarHeightPx() {
+        try {
+            int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+            if (id > 0) return getResources().getDimensionPixelSize(id);
+        } catch (Throwable ignored) {
+        }
+        return dp(24);
+    }
+
+    /** v2.25.2: '다른 앱 위에 표시'(SYSTEM_ALERT_WINDOW) 권한이 허용됐는지 — Android 6 미만은 설치 시 허용 */
+    private boolean canDrawOverlaysNow() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        try {
+            return Settings.canDrawOverlays(this);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * v2.25.2: 화면 맨 위 상단(상태바 아래 8dp)에 빨간 긴급 배너를 띄운다 — 캐시워크·티맵·홈 화면·잠금 화면 위.
+     *  · SYSTEM_ALERT_WINDOW 권한(Settings.canDrawOverlays)이 없으면 아무 것도 안 하고 false.
+     *  · 이미 떠 있으면 먼저 내려 깔끔히 교체(새 10초 타이머). (메인 스레드에서 호출)
+     *  · 배너 본문 탭 → 앱 열기 + 내리기 · × 탭 → 즉시 내리기 · 10초 뒤 자동 제거.
+     *  · 어떤 기기·제조사 제한에서도 서비스는 절대 죽지 않게 Throwable 까지 잡는다.
+     */
+    private boolean showUrgentOverlay(final String region, final String body, final String postId) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !canDrawOverlaysNow()) return false;
+        try {
+            hideUrgentOverlay();
+            final WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+            if (wm == null) return false;
+
+            final String place = region == null ? "" : region.trim();
+            final String text = body == null ? "" : body.trim();
+
+            // root: 좌우 10dp 여백
+            FrameLayout root = new FrameLayout(this);
+            root.setPadding(dp(10), 0, dp(10), 0);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(12), dp(10), dp(4), dp(10));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#C81E1E"));
+            bg.setCornerRadii(new float[]{0f, 0f, 0f, 0f, dp(16), dp(16), dp(16), dp(16)});
+            bg.setStroke(dp(2), Color.parseColor("#FFD0D3"));
+            row.setBackground(bg);
+            row.setElevation(dp(10));
+            row.setClipToPadding(false);
+
+            // 왼쪽: 🚨 긴급 배지 (흰 바탕 · 빨간 굵은 글씨)
+            TextView badge = new TextView(this);
+            badge.setText("🚨 긴급");
+            badge.setTextColor(Color.parseColor("#B1121D"));
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            badge.setTypeface(Typeface.DEFAULT_BOLD);
+            badge.setGravity(Gravity.CENTER);
+            badge.setSingleLine(true);
+            badge.setPadding(dp(8), dp(3), dp(8), dp(3));
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setColor(Color.WHITE);
+            badgeBg.setCornerRadius(dp(12));
+            badge.setBackground(badgeBg);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            blp.rightMargin = dp(10);
+            row.addView(badge, blp);
+
+            // 가운데: [지역] (노랑 굵게 15sp) + 본문 (흰색 굵게 17sp · 최대 3줄)
+            LinearLayout mid = new LinearLayout(this);
+            mid.setOrientation(LinearLayout.VERTICAL);
+            mid.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            mlp.rightMargin = dp(4);
+            if (!place.isEmpty()) {
+                TextView tvPlace = new TextView(this);
+                tvPlace.setText("[" + place + "]");
+                tvPlace.setTextColor(Color.parseColor("#FFE36E"));
+                tvPlace.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+                tvPlace.setTypeface(Typeface.DEFAULT_BOLD);
+                tvPlace.setSingleLine(true);
+                tvPlace.setEllipsize(TextUtils.TruncateAt.END);
+                mid.addView(tvPlace);
+            }
+            if (!text.isEmpty() || place.isEmpty()) {
+                TextView tvBody = new TextView(this);
+                tvBody.setText(text);
+                tvBody.setTextColor(Color.WHITE);
+                tvBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+                tvBody.setTypeface(Typeface.DEFAULT_BOLD);
+                tvBody.setMaxLines(3);
+                tvBody.setEllipsize(TextUtils.TruncateAt.END);
+                tvBody.setLineSpacing(0f, 1.12f);
+                mid.addView(tvBody);
+            }
+            row.addView(mid, mlp);
+
+            // 오른쪽: × 닫기 버튼 (터치 영역 48dp)
+            TextView close = new TextView(this);
+            close.setText("×");
+            close.setTextColor(Color.WHITE);
+            close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f);
+            close.setTypeface(Typeface.DEFAULT_BOLD);
+            close.setGravity(Gravity.CENTER);
+            close.setContentDescription("긴급 알림 닫기");
+            row.addView(close, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+            root.addView(row, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+
+            // 배너 본문 탭 → 앱 열기 + 내리기 · × 탭 → 즉시 내리기
+            row.setOnClickListener(v -> {
+                hideUrgentOverlay();
+                try {
+                    openAppIntent(postId).send();
+                } catch (Throwable ignored) {
+                }
+            });
+            close.setOnClickListener(v -> hideUrgentOverlay());
+
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                            : WindowManager.LayoutParams.TYPE_PHONE,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.x = 0;
+            lp.y = statusBarHeightPx() + dp(8);
+
+            wm.addView(root, lp);
+            urgentOverlayView = root;
+            urgentOverlayDismiss = () -> hideUrgentOverlay();
+            mainHandler.postDelayed(urgentOverlayDismiss, OVERLAY_SHOW_MS);
+            return true;
+        } catch (Throwable t) {
+            urgentOverlayView = null;
+            return false;
+        }
+    }
+
+    private void hideUrgentOverlay() {
+        try {
+            if (urgentOverlayDismiss != null) {
+                mainHandler.removeCallbacks(urgentOverlayDismiss);
+                urgentOverlayDismiss = null;
+            }
+            if (urgentOverlayView != null) {
+                try {
+                    WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+                    if (wm != null) wm.removeView(urgentOverlayView);
+                } catch (Throwable ignored) {
+                }
+                urgentOverlayView = null;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** v2.25.2: 오버레이 본문 탭 → 긴급 글 id 별 요청 코드로 앱 열기 PendingIntent */
+    private PendingIntent openAppIntent(String postId) {
+        int req = 4120;
+        try {
+            if (postId != null && !postId.isEmpty()) req = 4120 + (Math.abs(postId.hashCode()) % 1000);
+        } catch (Throwable ignored) {
+        }
+        return openAppIntent(req);
+    }
+
+    /** v2.25.2: 화면이 꺼져 있으면 잠깐 깨워(최대 10초) 오버레이가 바로 보이게 한다 (WAKE_LOCK 권한 있음) */
+    private void wakeScreenForOverlay() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm == null) return;
+            PowerManager.WakeLock wl = pm.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE,
+                    "rider_voice:urgent_overlay");
+            wl.setReferenceCounted(false);
+            wl.acquire(OVERLAY_SHOW_MS);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void vibrate(long[] pattern) {
@@ -796,6 +1015,15 @@ public class RiderMonitorService extends Service {
             postHighNotification(NOTIF_ID_URGENT, CHANNEL_URGENT_V2, "🚨 긴급 단속 알림", text, NotificationCompat.CATEGORY_ALARM);
             vibrate(new long[]{0, 300, 150, 300, 150, 300});
             if (withTts) mainHandler.post(() -> speakNow("urgent-" + (++ttsSeq), urgentSpeechText(region, body), 1.0f, "urgent"));
+            // v2.25.2: 맨 위 상단 10초 빨간 오버레이 — 잠금 화면·다른 앱(캐시워크·티맵·홈) 위에도 즉시 표시 (알림은 위에서 항상 같이 띄운다 · 이중 보장)
+            //   · 화면이 꺼져 있으면 잠깐 깨운다(SCREEN_BRIGHT_WAKE_LOCK · 10초)
+            //   · WebView 가 화면 앞 PIN 잠금 화면(#splash)을 그대로 보여 주는 경우(appForeground && screenOnUnlocked && splashOn)에는
+            //     WebView 의 #adBar.is-urgent.is-over-splash 가 맨 위 상단에 10초 뜨므로 오버레이를 겹쳐 띄우지 않는다 → 화면 위에는 딱 하나만!
+            boolean webShowsSplashTopBar = appForeground && isScreenOnAndUnlocked() && prefs.getBoolean(KEY_SPLASH_VISIBLE, false);
+            if (!webShowsSplashTopBar && canDrawOverlaysNow()) {
+                if (!isScreenOnAndUnlocked()) wakeScreenForOverlay();
+                mainHandler.post(() -> showUrgentOverlay(region, body, id));
+            }
             prefs.edit()
                     .putString(KEY_LAST_URGENT_ALERT_ID, id)
                     .putLong(KEY_LAST_URGENT_ALERT_AT, System.currentTimeMillis())

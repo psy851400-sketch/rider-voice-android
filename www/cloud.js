@@ -1,6 +1,7 @@
 /*!
- * 라이더 보이스 - cloud.js (v2.25.1)
- * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 → Cloudflare /get ZIP 설치 페이지 연결 — 서버 통신 변경 없음(버전 표기만 v2.25.1)
+ * 라이더 보이스 - cloud.js (v2.25.2)
+ * v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 — 서버 통신 변경 없음(버전 표기만 v2.25.2)
+ * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 → Cloudflare /get ZIP 설치 페이지 연결 — 서버 통신 변경 없음(버전 표기만 v2.25.2)
  * v2.25.0: 🚨 긴급 알림창 미표시 수리 — 서버 통신 변경 없음(버전 표기만 v2.25.0 · sendUrgentPushRequest postId 그대로)
  * v2.24.0: 🗺️ 동선 지도 크게 보기 수정 · 🏍️ acceptErrandRequest 5번째 인자 riderName → p_rider_name · private row rider_name · 🔐 adminListErrandRequestsRequest / parseAdminErrandRows(admin_list_errand_requests · 읽기 전용)
  * v2.23.0: 📍 양방향 카메라 도로 위 판정 + gw-133 재교정 — 서버 통신 로직 변경 없음(버전 표기만 v2.23.0)

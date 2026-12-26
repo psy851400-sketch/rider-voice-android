@@ -711,6 +711,7 @@ public class RiderNativePlugin extends Plugin {
         o.put("hasLocationPermission", hasLocationPermission());
         o.put("hasNotificationPermission", hasNotificationPermission());
         o.put("ignoringBatteryOptimizations", isIgnoringBatteryOptimizations());
+        o.put("overlayGranted", canDrawOverlaysNow());   // v2.25.2: 다른 앱 위 상단 긴급 팝업(SYSTEM_ALERT_WINDOW) 허용 여부
         o.put("appForeground", RiderMonitorService.isAppForeground());
         o.put("splashVisible", p.getBoolean(RiderMonitorService.KEY_SPLASH_VISIBLE, false));   // v2.25.0 PIN 잠금 화면 표시 여부
         o.put("lastUrgentCheckAt", p.getLong(RiderMonitorService.KEY_LAST_URGENT_CHECK_AT, 0L));
@@ -760,6 +761,49 @@ public class RiderNativePlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("ignoring", ignoring);
         r.put("requested", requested);
+        call.resolve(r);
+    }
+
+    /* ═════════════════════════ v2.25.2 다른 앱 위 상단 긴급 팝업(SYSTEM_ALERT_WINDOW) 권한 ═════════════════════════ */
+
+    private boolean canDrawOverlaysNow() {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+            return Settings.canDrawOverlays(getContext());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** v2.25.2: '다른 앱 위에 표시' 권한 허용 여부 반환 { granted: boolean } */
+    @PluginMethod
+    public void canDrawOverlays(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("granted", canDrawOverlaysNow());
+        call.resolve(r);
+    }
+
+    /** v2.25.2: 폰 설정의 '다른 앱 위에 표시' 허용 화면(ACTION_MANAGE_OVERLAY_PERMISSION)을 바로 연다. { opened, granted } */
+    @PluginMethod
+    public void openOverlaySettings(PluginCall call) {
+        boolean opened = false;
+        try {
+            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            opened = true;
+        } catch (Exception e) {
+            try {
+                Intent i2 = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+                i2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i2);
+                opened = true;
+            } catch (Exception ignored) {
+            }
+        }
+        JSObject r = new JSObject();
+        r.put("opened", opened);
+        r.put("granted", canDrawOverlaysNow());
         call.resolve(r);
     }
 

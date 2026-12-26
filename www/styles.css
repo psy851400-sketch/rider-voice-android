@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.25.1)
+ * 라이더 보이스 - styles.css (v2.25.2)
+ * v2.25.2: 🚨 긴급 바 맨 위 상단 10초 오버레이 — ① .ad-bar.is-urgent(및 body.ad-visible 판)를 화면 맨 위 상단(top: env(safe-area-inset-top)+10px · bottom: auto · 아래 모서리 둥금 14px · border-bottom #ff9aa2 · z-index 270 · translateY(-110%) → .is-show translateY(0) → 10초 뒤 위로 자동 퇴장)로 이동 — 홈·PIN 잠금 화면(#splash)·다른 앱 위 모두 같은 자리 ② 겹침 0 수정: 긴급 바가 맨 위로 갔으니 body.ad-bar-visible.urgent-bar-visible .urgent-fab / .ad-visible.ad-bar-visible.urgent-bar-visible .urgent-fab 의 과도한 상향 이동 제거 → 🚨 긴급 버튼이 '말해서 올리기' 등을 가리지 않는다 (일반 하단 광고 바 .ad-bar:not(.is-urgent) 는 기존 하단 그대로) ③ 설정 #overlayPermCard(.overlay-perm-card) ④ 정적 캐시 v79 · SW_APP_VERSION = 'v2.25.2'
  * v2.25.1: 💌 초대·보내기 + 📲 새 버전 확인 → Cloudflare /get ZIP 설치 페이지 연결 — 스타일 변경 없음(버전 표기만 v2.25.1)
  * v2.25.0: 🚨 긴급 알림창 미표시 수리 — #adBar(빨간 긴급 바)·#urgentPushBanner 를 <body> 직계( #app 바깥)로 옮겨도 레이아웃 그대로 (.ad-bar fixed left 50% · z-index 35 / .is-over-splash 270 · .urgent-push-banner 280 · body.ad-bar-visible .app / .urgent-fab / .toast 규칙 변경 없음)
  * v2.24.0: 🗺️ 오늘 동선 「⛶ 크게 보기」 지도가 화면 가득 + 🏍️ 내 이름·전화 카드(.rider-info-card) · 🔐 관리자 화면(.admin-card/.admin-badge/.admin-call/.admin-filter) — .track-top/.track-lower/.track-lower-toggle 일반 흐름 + .sheet.track-sheet.is-track-full(fixed inset 0 · 100dvh · flex 세로 · 지도 flex:1 1 0 · 재생·통계 접힘/펼침 .is-track-lower-open · 가로 회전 max-height 480px) · 일반 화면 여백 약간 축소 · 정적 캐시 v76
@@ -2267,24 +2268,38 @@ body.ad-bar-visible .urgent-fab {
 body.ad-visible.ad-bar-visible .urgent-fab {
   bottom: calc(var(--tabbar-h) + var(--ad-h) + 12px + var(--adbar-h) + 14px + env(safe-area-inset-bottom, 0px));
 }
-/* v2.16.4: 빨간 긴급 바는 광고 바(54px)보다 높다(≈82px) — 실제 높이만큼 🚨 버튼을 위로 올려 바·×·확인을 가리지 않게 */
+/* v2.16.4: 빨간 긴급 바는 광고 바(54px)보다 높다(≈82px) — 실제 높이만큼 🚨 버튼을 위로 올려 바·×·확인을 가리지 않게
+   v2.25.2: 빨간 긴급 바가 화면 맨 위 상단으로 올라갔으므로 — 긴급 바 때문에 🚨 버튼을 위로 올리지 않는다.
+   🚨 버튼은 원래 아래 자리(tabbar + 12px) 그대로 · 아래에 광고 자리(#adSlot)만 있을 때 그 높이만큼만 띄운다 → '말해서 올리기' 가림 0 */
 body.ad-bar-visible.urgent-bar-visible .urgent-fab {
-  bottom: calc(var(--tabbar-h) + var(--urgentbar-h) + 14px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px);
 }
 body.ad-visible.ad-bar-visible.urgent-bar-visible .urgent-fab {
-  bottom: calc(var(--tabbar-h) + var(--ad-h) + 12px + var(--urgentbar-h) + 12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--tabbar-h) + var(--ad-h) + 8px + 14px + env(safe-area-inset-bottom, 0px));
 }
 
-/* 하단 바 긴급 모드 — 광고 바와 같은 자리(#adBar)에서 빨간 긴급 바로 바뀐다 */
-.ad-bar.is-urgent {
+/* v2.25.2: 빨간 긴급 바는 화면 맨 위 상단(상태바 아래 10px)에 내려왔다가 10초 뒤 위로 자동 퇴장 — 홈·잠금 화면·다른 앱 위 모두 같은 자리
+   (일반 하단 광고 바 .ad-bar:not(.is-urgent) 는 기존처럼 하단 그대로) */
+.ad-bar.is-urgent,
+body.ad-visible .ad-bar.is-urgent {
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  bottom: auto;
   height: auto;
-  min-height: calc(var(--adbar-h) + env(safe-area-inset-bottom, 0px));
+  min-height: 0;
   padding-top: 6px;
-  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: 6px;
   background: linear-gradient(135deg, #c0101f, #6d0a12);
-  border-top: 2px solid #ff9aa2;
-  box-shadow: 0 -10px 26px rgba(255, 30, 50, 0.4);
+  border-top: 0;
+  border-bottom: 2px solid #ff9aa2;
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 10px 26px rgba(255, 30, 50, 0.4);
   gap: 10px;   /* v2.16.4: 확인 ↔ × 사이 최소 8px 이상(10px) */
+  z-index: 270;
+  transform: translateX(-50%) translateY(-110%);
+}
+.ad-bar.is-urgent.is-show {
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
 }
 .urgent-bar-badge {
   flex: 0 0 auto;
@@ -2392,7 +2407,7 @@ body.ad-visible.ad-bar-visible.urgent-bar-visible .urgent-fab {
    `body.ad-visible .ad-bar` 의 bottom 규칙보다 우선하도록 body.ad-visible 판도 함께 덮는다. */
 .ad-bar.is-over-splash,
 body.ad-visible .ad-bar.is-over-splash {
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
   bottom: auto;
   height: auto;
   min-height: 0;
@@ -3103,6 +3118,18 @@ body.ad-visible .ad-bar.is-over-splash {
 .admin-badge.is-done { background: #d1fae5; color: #065f46; }
 .admin-badge.is-cancelled { background: #f3f4f6; color: #4b5563; }
 
+/* v2.25.2: 설정 탭 — 다른 앱 위 맨 위 상단 10초 긴급 팝업 권한 카드(APK 에서만 표시) */
+.overlay-perm-card {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  border-radius: var(--radius-sm);
+  background: rgba(220, 38, 38, 0.05);
+}
+.overlay-perm-card .hint { margin: 0 0 8px; word-break: keep-all; overflow-wrap: break-word; line-height: 1.45; }
+.overlay-perm-card .hint.overlay-perm-on { color: #15803d; font-weight: 800; }
+.overlay-perm-card .btn { margin: 0 0 8px; }
+
 /* v2.17.14: 🚨 긴급 버튼 사용 설명서 — 평소 글씨 크기의 차분한 목록(큰 강조·형광·빨간 경고 박스 없음) */
 .urgent-guide-link-row { display: flex; justify-content: flex-start; margin: 8px 0 0; }
 .urgent-guide-link { min-height: 44px; padding: 0 14px; font-size: 15px; touch-action: manipulation; }
@@ -3171,6 +3198,7 @@ body.ad-visible .ad-bar.is-over-splash {
 
 /* v2.18.0: 안드로이드 APK 전용 🔋 배터리 제한 없음 버튼 (네이티브 브리지가 없으면 hidden) */
 .native-battery-btn { margin-top: 8px; font-size: 16px; }
+
 
 /* ═══════════════════════════════════════════════════════════════════════
  * v2.18.0 (1000021096 · 사장님 지시 2026-12-25 10:45~10:46)

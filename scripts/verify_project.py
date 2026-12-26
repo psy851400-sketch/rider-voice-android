@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.25.1';", "www/app.js APP_VERSION 이 v2.25.1 이 아님"),
+        ("var APP_VERSION = 'v2.25.2';", "www/app.js APP_VERSION 이 v2.25.2 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.25.1';" in sw_js_www and "rider-voice-app-v78" in sw_js_www,
-          "www/sw.js 가 v78 / SW_APP_VERSION v2.25.1 이 아님")
+    check("var SW_APP_VERSION = 'v2.25.2';" in sw_js_www and "rider-voice-app-v79" in sw_js_www,
+          "www/sw.js 가 v78 / SW_APP_VERSION v2.25.2 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -427,7 +427,7 @@ def main() -> int:
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.25.1'" in _vg, "android/variables.gradle appVersionName 이 2.25.1 아님")
+    check("appVersionName = '2.25.2'" in _vg, "android/variables.gradle appVersionName 이 2.25.2 아님")
 
     # ── v2.23.0: 📍 양방향 카메라 도로 위 판정(axisDeg · 횡거리 25m · 진행방향 60°) + gw-133 기둥 실측 재교정 ──
     _gw133n = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
@@ -518,7 +518,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.25.1", "www/index.html 현재 버전 v2.25.1 아님"),
+        ("현재 버전: v2.25.2", "www/index.html 현재 버전 v2.25.2 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -646,14 +646,72 @@ def main() -> int:
           "www/app.js 에 옛 GitHub Release 링크가 남아 있음")
     check("url:" not in app_js_www[app_js_www.find("function shareInvite()"):app_js_www.find("function isStandaloneApp", app_js_www.find("function shareInvite()"))],
           "www/app.js shareInvite() 에 url 필드가 생김(text 중복 방지 규칙)")
-    check("var APP_VERSION = 'v2.25.1';" in app_js_www and "var SW_APP_VERSION = 'v2.25.1';" in sw_js_www
-          and "var CACHE_NAME = 'rider-voice-app-v78';" in sw_js_www and "현재 버전: v2.25.1" in app_html_www,
-          "www 버전 표기 v2.25.1 / sw v78 / 현재 버전 v2.25.1 아님")
+    check("var APP_VERSION = 'v2.25.2';" in app_js_www and "var SW_APP_VERSION = 'v2.25.2';" in sw_js_www
+          and "var CACHE_NAME = 'rider-voice-app-v79';" in sw_js_www and "현재 버전: v2.25.2" in app_html_www,
+          "www 버전 표기 v2.25.2 / sw v79 / 현재 버전 v2.25.2 아님")
     _assets_www = sw_js_www.split("var STATIC_ASSETS = [", 1)[1].split("];", 1)[0] if "var STATIC_ASSETS = [" in sw_js_www else ""
     check(bool(_assets_www) and ".apk" not in _assets_www and ".zip" not in _assets_www and "/get" not in _assets_www,
           "www/sw.js 정적 캐시 목록에 zip/apk 가 들어감(금지)")
     _pkg_v = json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version")
-    check(_pkg_v == "2.25.1", f"package.json version 이 2.25.1 이 아님({_pkg_v})")
+    check(_pkg_v == "2.25.2", f"package.json version 이 2.25.2 이 아님({_pkg_v})")
+
+    # ── v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 (SYSTEM_ALERT_WINDOW · 앱 안 긴급 바 상단 이동 · 겹침 수정 · 권한 버튼) ──
+    check("android.permission.SYSTEM_ALERT_WINDOW" in perms, "Manifest 에 SYSTEM_ALERT_WINDOW 없음")
+    check("android.permission.WAKE_LOCK" in perms, "Manifest 에 WAKE_LOCK 없음(화면 깨우기)")
+    check("android.permission.USE_FULL_SCREEN_INTENT" not in perms and "USE_FULL_SCREEN_INTENT" not in _manifest,
+          "AndroidManifest 에 USE_FULL_SCREEN_INTENT 추가됨(금지)")
+    for needle, msg in [
+        ("private static final long OVERLAY_SHOW_MS = 10_000L;", "RiderMonitorService OVERLAY_SHOW_MS = 10_000L 없음"),
+        ("private boolean showUrgentOverlay(", "RiderMonitorService showUrgentOverlay 없음"),
+        ("private void hideUrgentOverlay()", "RiderMonitorService hideUrgentOverlay 없음"),
+        ("Settings.canDrawOverlays(this)", "RiderMonitorService Settings.canDrawOverlays 없음"),
+        ("WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY", "TYPE_APPLICATION_OVERLAY 없음"),
+        ("lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;", "오버레이 Gravity.TOP 없음"),
+        ("WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE", "FLAG_NOT_FOCUSABLE 없음"),
+        ("WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED", "FLAG_SHOW_WHEN_LOCKED 없음"),
+        ("PixelFormat.TRANSLUCENT", "PixelFormat.TRANSLUCENT 없음"),
+        ("mainHandler.postDelayed(urgentOverlayDismiss, OVERLAY_SHOW_MS);", "오버레이 10초 자동 제거 예약 없음"),
+        ("private PendingIntent openAppIntent(String postId)", "오버레이 본문 탭 openAppIntent(postId) 없음"),
+        ("PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP", "화면 깨우기 WakeLock 없음"),
+        ("boolean webShowsSplashTopBar", "PIN 잠금 화면 WebView 상단 바 중복 방지 게이트 없음"),
+        ("showUrgentOverlay(region, body, id)", "fireUrgentAlert 가 showUrgentOverlay 를 부르지 않음"),
+        ("postHighNotification(NOTIF_ID_URGENT, CHANNEL_URGENT_V2,", "이중 보장 알림(rider_urgent_v2) 유지 안 됨"),
+    ]:
+        check(needle in _java, msg)
+    _dest_i = _java.find("public void onDestroy()")
+    _dest_j = _java.find("public IBinder onBind", _dest_i)
+    check(_dest_i >= 0 and _dest_j > _dest_i and "hideUrgentOverlay();" in _java[_dest_i:_dest_j],
+          "RiderMonitorService.onDestroy 에서 hideUrgentOverlay 호출 없음")
+    for needle, msg in [
+        ("public void canDrawOverlays(PluginCall call)", "RiderNativePlugin.canDrawOverlays 없음"),
+        ("public void openOverlaySettings(PluginCall call)", "RiderNativePlugin.openOverlaySettings 없음"),
+        ("Settings.ACTION_MANAGE_OVERLAY_PERMISSION", "openOverlaySettings ACTION_MANAGE_OVERLAY_PERMISSION 없음"),
+        ('o.put("overlayGranted", canDrawOverlaysNow());', "getMonitorStatus overlayGranted 없음"),
+    ]:
+        check(needle in _plugin, msg)
+    for needle, msg in [
+        (".ad-bar.is-urgent,\nbody.ad-visible .ad-bar.is-urgent {", "www/styles.css .ad-bar.is-urgent 상단 고정 규칙 없음"),
+        ("top: calc(env(safe-area-inset-top, 0px) + 10px);", "www/styles.css 긴급 바 top safe-area+10px 없음"),
+        (".ad-bar.is-urgent.is-show {", "www/styles.css .ad-bar.is-urgent.is-show 없음"),
+        ("body.ad-bar-visible.urgent-bar-visible .urgent-fab {\n  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px);\n}", "www/styles.css 긴급 바 표시 중 🚨 버튼 상향 이동 제거 규칙 없음"),
+        ("id=\"overlayPermCard\"", "www/index.html #overlayPermCard 없음"),
+        ("id=\"overlayPermBtn\"", "www/index.html #overlayPermBtn 없음"),
+        ("상단 팝업 권한 켜기", "www/index.html 상단 팝업 권한 켜기 버튼 없음"),
+        ("function updateOverlayPermUI()", "www/app.js updateOverlayPermUI 없음"),
+        ("function refreshOverlayPermission()", "www/app.js refreshOverlayPermission 없음"),
+        ("riderNativeCall('openOverlaySettings', {})", "www/app.js openOverlaySettings 호출 없음"),
+        ("riderNativeCall('canDrawOverlays', {})", "www/app.js canDrawOverlays 호출 없음"),
+        ("다른 앱 위 팝업: 켜짐 ✅", "www/app.js 팝업 권한 켜짐 문구 없음"),
+        ("다른 앱 위 팝업: 꺼짐 (캐시워크·티맵 위 10초 표시용)", "www/app.js 팝업 권한 꺼짐 문구 없음"),
+        ("refreshOverlayPermission();", "www/app.js 복귀 시 refreshOverlayPermission 호출 없음"),
+        ("var URGENT_BAR_SHOW_MS = 10000;", "www/app.js 긴급 바 10초 상수 아님"),
+    ]:
+        check(needle in app_js_www or needle in app_html_www or needle in css_www, msg)
+    check("bottom: calc(var(--tabbar-h) + var(--urgentbar-h) + 14px" not in css_www
+          and "bottom: calc(var(--tabbar-h) + var(--ad-h) + 12px + var(--urgentbar-h) + 12px" not in css_www,
+          "www/styles.css 🚨 버튼이 아직 긴급 바 높이만큼 위로 올라감")
+    check(".ad-bar {\n  position: fixed;\n  left: 50%;\n  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));" in css_www,
+          "www/styles.css 일반 하단 광고 바(.ad-bar) 하단 고정이 바뀜")
 
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
@@ -744,7 +802,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22501")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22502")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:
