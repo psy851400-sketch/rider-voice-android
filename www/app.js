@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.10)
+ * 라이더 보이스 - app.js (v2.25.11)
+ * v2.25.11: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 — 2026-12-27 14:16~14:23 사장님 사진 제보("이거 어디가 문제인지 알겠지?" → "Okay."): ① 배달 중 감시(.urgent-toggle.push-toggle) 안 상태 띠(.urgent-toggle-state) '켜짐 · 화면 꺼져도 긴급·후면 알림' 이 큰 글씨에서 버튼 좌우로 삐져나옴 ② 🔔 알림 받기 미읽음 배지(#inboxBadge) 위·오른쪽 잘림 → **JS 변경 없음(styles.css 만 수정)** · 버전 표기만 v2.25.11
  * v2.25.10: 🔄 APK 에서 새 버전 배지 헛뜸 수정 — 2026-12-27 14:06 사장님 사진 제보: 설정에 이미 v2.25.9 로 업데이트됐는데 화면 위 파란 🔄 새 버전 있음 — 업데이트 배지가 안 사라져 제목·알림 받기를 가림. ① showUpdateBadge(show): isApkUpdateMode() 이면 항상 hidden=true(APK 는 배지 절대 안 띄움) ② markUpdateReady(worker): APK 이면 waiting=false · 배지 숨김 · updateVoice 대기/재시도 해제 · #appUpdateStatus=APK_UPDATE_NOTE 유지 · worker 에 SKIP_WAITING 만 조용히 전송하고 return ③ watchServiceWorkerUpdates: APK 이면 statechange installed 에서 SKIP_WAITING 만 조용히 전송(배지·음성 없음) ④ queueUpdateVoice/flushUpdateVoicePending/noteUpdateReadyVersion: APK 이면 pending=false·clearUpdateVoiceRetry·tries=0 후 false(새 버전 음성 절대 재생 안 함) ⑤ registerSW: navigator.serviceWorker controllerchange 리스너(중복 방지 swControllerChangeBound) — 새 워커가 이미 활성화(clients.claim/skipWaiting)됐으면 updateState.waiting=false · showUpdateBadge(false) ⑥ 웹/PWA 업데이트(onAppUpdateClick→applyAppUpdate · #updateBadge 클릭 · UPDATE_VOICE_MSG)는 그대로
  * v2.25.9: 🚨 긴급 알림은 사장님 멘트만 + 다른 폰 화면 꺼짐·PIN 화면 TTS 수리 — 2026-12-27 12:58~12:59 사장님 통화: "긴급 알림에 내 멘트만 넣어. 내가 불러 주는 것만. 춘천 긴급 알림, 이거는 빼 버려." · "다른 핸드폰은 화면을 켜서 눌러 봐야만 소리가 나오네." ① urgentAlertSpeech(post) = cleanRepeatedPhrase(communitySpeechBody(post)) — '긴급 알림!'·'긴급 단속 알림!'·'○○에서 단속 중입니다.'·'지금 확인하세요.' 자동 앞/뒤 문구 전부 제거, urgentParseSpeech.speech 도 본문만 ② renderUrgentBar: strong.urgent-bar-place(장소) 없이 🚨 긴급 배지 + 본문만 큼직하게 · aria-label = 본문 + '. 눌러서 정보방에서 보기' ③ pushPostFromPayload: payload.body 만 사용(예전 제목을 본문으로 쓰지 않음) · 빈 본문이면 '' ('춘천 긴급 알림이에요' 자동 fallback 삭제) ④ buildInboxItem: kind === 'urgent' 는 strong.inbox-place 없이 본문만(공지 항목은 기존 유지) ⑤ URGENT_GUIDE_SPEECH·index.html 설명을 말한 내용만 읽고 띄우는 동작에 맞게 갱신 ⑥ showUrgentAlert: riderNativePlugin() && push.nativeOn && splashVisible() 이면 서비스(RiderMonitorService)가 직접 낭독 → WebView 는 빨간 긴급 바 + 알림함 기록 + markUrgentSpoken 만(중복 speak()/playUrgentBeep() 생략) · #urgentPushBanner(🔊 듣기) 직접 누르면 재생 · nativeServiceSpeaksUrgent() ⑦ sameUrgentRegion 지역별 필터·community_posts.region 저장은 그대로 · 정적 캐시 v86 · SW_APP_VERSION = 'v2.25.9'
  * v2.25.8: 🙋 동네 심부름 상단 팝업(긴급보다 조금 크게 · 한 상자에 전부 · 스크롤·흐름 없음) + 심부름 상세 보기 화면 (2026-12-27 09:20~09:26 사장님 통화: "심부름 요청이 들어왔을 때도 긴급 알림창처럼 그렇게 뜨게… 조금 더 크게" · "긴급 알림창보단 조금 더 크게 해서, 글자가 한 창에 다 보일 수 있게" · "터치를 하면, 그 심부름 요청사항 속으로 들어갈 수가 있어야지") — ① Android RiderMonitorService.showErrandOverlay: 긴급 팝업과 같은 맨 위 상단 오버레이(SYSTEM_ALERT_WINDOW · TYPE_APPLICATION_OVERLAY · Gravity.TOP · 공용 슬롯 — 한 자리에 하나만) · 12초(ERRAND_OVERLAY_SHOW_MS = 12_000L) · 긴급보다 조금 크게(배지 14sp vs 13 · 수고비 18sp vs 지역 15 · 경로 20→18/16sp 최대 2줄 · 📝 할 일 17→15/14sp 최대 2줄 · 패딩 14/12 vs 12/10 · 말줄임 · 마퀴/스크롤 없음) · 파랑 #1D4ED8(차량 심부름은 주황 #C2410C)으로 긴급 빨강 #C81E1E 와 구분 · fireErrandAlert → 앱이 화면 앞이 아니고 권한 있으면 표시(화면 꺼짐이면 wake lock) · 탭 → openErrandIntent(EXTRA_OPEN_ERRAND = 심부름 id) → MainActivity → RiderNativePlugin 대기값 + window.__rvOpenErrand ② 웹 심부름 상세 보기 #errandDetailPanel · 목록 카드(data-errand-card)를 탭하면 openErrandDetail · 내용 전체(지역·출발→도착·할 일·수고비·이동수단·올라온 시각·남은 시간·상태) + 카드와 똑같은 동작(errandStatusNodes 공유 — 수락 확인 상자 이름·전화 미리 채움·티맵·전화·문자·완료·취소·수락한 라이더 이름·전화) · ← 목록으로 · 뒤로 가기 __rvHandleBack 은 상세→목록 ③ 딥링크: RiderNative.consumePendingOpen / window.__rvOpenErrand → maybeOpenErrandDeepLink → PIN 잠금 화면이면 풀고 바로 · 목록에 없으면 서버 조회 뒤 상세 · 못 찾으면 목록 폴백 + 안내 ④ 웹 상단 배너(앱 화면 안): #topNotifySub 에 📝 할 일 한 줄(한 줄 말줄임) · 배지 14px·첫 줄 16px·패딩 살짝 — 새 글 배너·긴급 바 스타일 그대로 ⑤ 정적 캐시 v85 · SW_APP_VERSION = 'v2.25.8'
@@ -321,7 +322,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.10';
+  var APP_VERSION = 'v2.25.11';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -330,7 +331,7 @@
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
   // v2.16.1 💌 친구 초대 — v2.25.6: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2256 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22510';
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22511';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -7840,7 +7841,7 @@
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
   // v2.25.6: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2256 캐시 무효화)
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22510';
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22511';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 

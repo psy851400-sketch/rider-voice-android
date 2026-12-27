@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.25.10)
+ * 라이더 보이스 - styles.css (v2.25.11)
+ * v2.25.11: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 — 2026-12-27 14:16~14:23 사장님 사진 제보("이거 어디가 문제인지 알겠지?" → "Okay."): ① .urgent-toggle/.push-toggle 에 max-width 100% · box-sizing border-box · flex-wrap wrap · row-gap 6px · overflow-wrap break-word 를 넣고, .urgent-toggle-state 는 flex 0 1 auto · max-width 100% · min-width 46px · box-sizing border-box · margin-left auto · padding 4px 10px · border-radius 16px · line-height 1.25 · white-space normal · word-break keep-all · overflow-wrap break-word — 큰 글씨에서 '켜짐 · 화면 꺼져도 긴급·후면 알림' 이 버튼 안쪽에서 단어 단위로 줄바꿈(버튼 밖 삐져나움 0 · 짧은 '꺼짐'/'켜짐' 은 알약 모양 유지) ② .topbar padding-top calc(14px + env(safe-area-inset-top)) · overflow visible · .topbar-actions padding-right 2px · .inbox-badge top -4px · right -4px · z-index 2 — 🔔 미읽음 배지(30 등)가 위·오른쪽 끝에서 잘리지 않게 · 정적 캐시 v88
  * v2.25.10: 🔄 APK 새 버전 배지 헛뜸 수정 — 스타일 변경 없음(버전 표기만 v2.25.10)
  * v2.25.9: 🚨 긴급 알림은 사장님 멘트만 — 빨간 긴급 바에 장소 줄(.urgent-bar-place) 없이 본문만 큼직하게(스타일 변경 없음 · 버전 표기만 v2.25.9)
  * v2.25.8: 🙋 심부름 상단 배너 조금 크게(.top-notify.is-errand 배지 14px·첫 줄 16px·둘째 줄 #topNotifySub 말줄임) + 심부름 상세 보기(.errand-detail-*) + 카드 탭 안내(.errand-open-detail) · 긴급 바·새 글 배너 스타일 그대로 · 정적 캐시 v85
@@ -179,6 +180,7 @@ body.ad-visible.urgent-bar-visible .app {
   padding-bottom: calc(var(--tabbar-h) + var(--ad-h) + 12px + var(--urgentbar-h) + 52px + env(safe-area-inset-bottom, 0px));
 }
 
+/* v2.25.11: 🔔 미읽음 배지(#inboxBadge)가 위쪽 끝에서 잘리지 않게 상단 여유 2px 추가(12→14px) · 배지가 버튼 밖으로 보이도록 overflow: visible */
 .topbar {
   position: sticky;
   top: 0;
@@ -188,7 +190,8 @@ body.ad-visible.urgent-bar-visible .app {
   justify-content: space-between;
   gap: 10px;
   padding: 12px 16px 10px;
-  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+  overflow: visible;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
@@ -2188,12 +2191,18 @@ body.is-splash-open { overflow: hidden; overscroll-behavior: none; touch-action:
 
 /* ───────────────────────── 🚨 긴급 단속 알림 (v2.13.0) ───────────────────────── */
 /* 정보방 글쓰기의 긴급 토글 */
+/* v2.25.11: 🎨 큰 글씨(갤럭시 글자 크기 확대)에서 상태 띠(.urgent-toggle-state)가 버튼 좌우 테두리 밖으로 삐져나오지 않게
+ *   버튼은 폭 100% 안에서 줄바꿈(flex-wrap · row-gap 6px)하고, 상태 띠는 줄어들 수 있게(flex: 0 1 auto) + max-width 100% + 단어 단위 줄바꿈(keep-all) */
 .urgent-toggle {
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   min-height: 56px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  row-gap: 6px;
   margin: 0 0 6px;
   padding: 8px 14px;
   border: 2px solid rgba(220, 38, 38, 0.5);
@@ -2204,6 +2213,7 @@ body.is-splash-open { overflow: hidden; overscroll-behavior: none; touch-action:
   font-weight: 900;
   text-align: left;
   touch-action: manipulation;
+  overflow-wrap: break-word;
 }
 .urgent-toggle.is-on {
   background: linear-gradient(135deg, #c8102e, #7a0a17);
@@ -2214,15 +2224,22 @@ body.is-splash-open { overflow: hidden; overscroll-behavior: none; touch-action:
 .urgent-toggle-icon { font-size: 22px; flex: 0 0 auto; }
 .urgent-toggle-text { flex: 1 1 auto; }
 .urgent-toggle-state {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  max-width: 100%;
   min-width: 46px;
+  box-sizing: border-box;
+  margin-left: auto;
   text-align: center;
-  padding: 3px 8px;
-  border-radius: 999px;
+  padding: 4px 10px;
+  border-radius: 16px;
   background: rgba(220, 38, 38, 0.12);
   color: #b91c1c;
   font-size: 13px;
   font-weight: 900;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 .urgent-toggle.is-on .urgent-toggle-state {
   background: rgba(0, 0, 0, 0.25);
@@ -2758,7 +2775,8 @@ body.ad-visible .ad-bar.is-over-splash {
 
 /* ───────────────────────── v2.16.5 🔔 알림함 (긴급·공지 모아보기 · 다시 듣기 · 삭제 · 전체 비우기) ───────────────────────── */
 /* 헤더 오른쪽 🔔 알림함 버튼 + 미읽음 배지 */
-.topbar-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+/* v2.25.11: 배지가 화면 오른쪽 가장자리에 닿지 않게 오른쪽 여유 2px */
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; padding-right: 2px; }
 .inbox-btn {
   position: relative;
   display: inline-flex;
@@ -2791,10 +2809,12 @@ body.ad-visible .ad-bar.is-over-splash {
 }
 .inbox-btn.is-off .inbox-btn-icon { filter: grayscale(1); }
 .inbox-btn-icon { font-size: 18px; line-height: 1; }
+/* v2.25.11: 🔔 미읽음 배지(30 등)를 버튼 안쪽으로 3px/2px 당겨 위·오른쪽 잘림 방지 · 버튼 위에 확실히 표시(z-index: 2) */
 .inbox-badge {
   position: absolute;
-  top: -7px;
-  right: -6px;
+  top: -4px;
+  right: -4px;
+  z-index: 2;
   min-width: 22px;
   height: 22px;
   padding: 0 5px;
@@ -3217,7 +3237,8 @@ body.ad-visible .ad-bar.is-over-splash {
 .seg-4 .seg-btn { padding: 6px 2px; }
 
 /* 3) 긴급·푸시 토글 — '꺼져 있을 때 / 도' 처럼 글자 중간에서 끊기지 않게 keep-all, 상태 배지는 다음 줄로 내려갈 수 있게 wrap */
-.urgent-toggle { flex-wrap: wrap; row-gap: 4px; }
+/* v2.25.11: row-gap 4→6px — 상태 띠가 다음 줄로 내려갔을 때 위 글자와 숨 쉴 틈 */
+.urgent-toggle { flex-wrap: wrap; row-gap: 6px; }
 .urgent-toggle-text { flex: 1 1 140px; min-width: 0; word-break: keep-all; overflow-wrap: break-word; line-height: 1.25; }
 .urgent-toggle-state { margin-left: auto; }
 

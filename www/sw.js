@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - sw.js (v2.25.10)
+ * 라이더 보이스 - sw.js (v2.25.11)
+ * v2.25.11: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.11) · 정적 캐시를 v88 로 올림 · SW_APP_VERSION = 'v2.25.11'
  * v2.25.10: 🔄 APK 새 버전 배지 헛뜸 수정 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.10) · 정적 캐시를 v87 로 올림 · SW_APP_VERSION = 'v2.25.10'
  * v2.25.9: 🚨 긴급 푸시 알림창도 사장님 멘트만 — 제목은 항상 PUSH_TITLE '🚨 라이더 보이스'(구서버의 '긴급 알림'·'긴급 단속 알림 · 춘천 …' 제목도 덮어씀) · 본문은 p.body 그대로('긴급 알림이에요'·'긴급 알림이 도착했어요' 자동 문구 삭제) · 지역 필터 swSameUrgentRegion 그대로 · 정적 캐시를 v86 으로 올림 · SW_APP_VERSION = 'v2.25.9'
  * v2.25.8: 🙋 동네 심부름 상단 팝업 + 상세 보기 — 서버 통신·푸시 변경 없음(버전 표기만 v2.25.8) · 정적 캐시를 v85 로 올림 · SW_APP_VERSION = 'v2.25.8'
@@ -123,8 +124,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v87';
-var SW_APP_VERSION = 'v2.25.10';
+var CACHE_NAME = 'rider-voice-app-v88';
+var SW_APP_VERSION = 'v2.25.11';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [
