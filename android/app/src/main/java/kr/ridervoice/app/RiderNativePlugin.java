@@ -974,6 +974,11 @@ public class RiderNativePlugin extends Plugin {
     @PluginMethod
     public void startMonitor(final PluginCall call) {
         applyMonitorConfig(call);
+        try {
+            // v2.25.12: 사용자가 다시 켰다 — 부팅·자동 시작 때 다시 켜도 되게 중지 표시를 지운다
+            prefs().edit().putBoolean(RiderMonitorService.KEY_MONITOR_USER_STOPPED, false).apply();
+        } catch (Exception ignored) {
+        }
         if (Build.VERSION.SDK_INT >= 33 && !hasNotificationPermission()) {
             requestPermissionForAlias("notifications", call, "notificationsPermissionCallback");
             return;
@@ -1035,7 +1040,9 @@ public class RiderNativePlugin extends Plugin {
             getContext().stopService(new Intent(getContext(), RiderMonitorService.class));
         } catch (Exception ignored) {
         }
-        prefs().edit().putBoolean(RiderMonitorService.KEY_RUNNING, false).apply();
+        // v2.25.12: 사용자가 직접 끈 것이다 — 부팅·자동 시작 때 다시 켜지 않는다
+        prefs().edit().putBoolean(RiderMonitorService.KEY_RUNNING, false)
+                .putBoolean(RiderMonitorService.KEY_MONITOR_USER_STOPPED, true).apply();
         JSObject r = buildStatusObject();
         r.put("running", false);
         call.resolve(r);
@@ -1079,6 +1086,15 @@ public class RiderNativePlugin extends Plugin {
         o.put("ignoringBatteryOptimizations", isIgnoringBatteryOptimizations());
         o.put("overlayGranted", canDrawOverlaysNow());   // v2.25.2: 다른 앱 위 상단 긴급 팝업(SYSTEM_ALERT_WINDOW) 허용 여부
         o.put("appForeground", RiderMonitorService.isAppForeground());
+        // v2.25.12: 백그라운드 긴급 알림 진단 — 마지막 폴링 결과 코드·시각·횟수 · 서비스 시작 시각 · WebView 앞 하트비트 · 화면 꺼짐 폴링 잠금
+        o.put("monitorUserStopped", p.getBoolean(RiderMonitorService.KEY_MONITOR_USER_STOPPED, false));
+        o.put("lastUrgentResult", p.getString(RiderMonitorService.KEY_LAST_URGENT_RESULT, ""));
+        o.put("lastUrgentResultAt", p.getLong(RiderMonitorService.KEY_LAST_URGENT_RESULT_AT, 0L));
+        o.put("lastUrgentPollDoneAt", p.getLong(RiderMonitorService.KEY_LAST_URGENT_POLL_DONE_AT, 0L));
+        o.put("serviceStartedAt", p.getLong(RiderMonitorService.KEY_SERVICE_STARTED_AT, 0L));
+        o.put("urgentPollCount", p.getLong(RiderMonitorService.KEY_URGENT_POLL_COUNT, 0L));
+        o.put("webFrontAt", p.getLong(RiderMonitorService.KEY_WEB_FRONT_AT, 0L));
+        o.put("pollWakeLockHeld", RiderMonitorService.isPollWakeLockHeld());
         o.put("splashVisible", p.getBoolean(RiderMonitorService.KEY_SPLASH_VISIBLE, false));   // v2.25.0 PIN 잠금 화면 표시 여부
         o.put("lastUrgentCheckAt", p.getLong(RiderMonitorService.KEY_LAST_URGENT_CHECK_AT, 0L));
         o.put("lastUrgentAlertId", p.getString(RiderMonitorService.KEY_LAST_URGENT_ALERT_ID, ""));
@@ -1229,6 +1245,13 @@ public class RiderNativePlugin extends Plugin {
         String id = call.getString("id", "");
         if (id == null) id = "";
         id = id.trim();
+        // v2.25.12: 앱이 "진짜 앞"(활동 보임 + WebView 하트비트 살아 있음)일 때만 seen 으로 받는다.
+        //   뒤로 가기·홈·화면 꺼짐으로 백그라운드가 된 WebView 가 먼저 긴급 글을 보고 markUrgentSeen 을 불러도
+        //   서비스(RiderMonitorService.pollUrgentOnce)의 알림을 가로채지 못하게 무시한다.
+        if (!id.isEmpty() && (!RiderMonitorService.isAppForeground() || !RiderMonitorService.isWebForegroundFresh(getContext()))) {
+            call.resolve(new JSObject().put("ok", true).put("ignored", true));
+            return;
+        }
         if (!id.isEmpty()) {
             try {
                 SharedPreferences p = prefs();
@@ -1251,6 +1274,20 @@ public class RiderNativePlugin extends Plugin {
             }
         }
         call.resolve(new JSObject().put("ok", true));
+    }
+
+    /** v2.25.12: WebView JS 가 2~3초마다 부른다 — 앱이 앞에 살아 있다는 하트비트(web_front_at). 앞일 때만 갱신한다. */
+    @PluginMethod
+    public void webFrontPing(PluginCall call) {
+        boolean ok = false;
+        try {
+            if (RiderMonitorService.isAppForeground()) {
+                RiderMonitorService.touchWebForeground(getContext());
+                ok = true;
+            }
+        } catch (Exception ignored) {
+        }
+        call.resolve(new JSObject().put("ok", ok));
     }
 
     /** v2.20.0 🙋 웹앱이 동네 심부름을 목록에서 봤다/알렸다 — 서비스가 같은 심부름을 다시 울리지 않게 seen_errand_ids 에 넣는다. */

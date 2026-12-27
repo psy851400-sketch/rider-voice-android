@@ -159,12 +159,38 @@ public class MainActivity extends BridgeActivity {
         super.onResume();
         // 앱 화면이 보이는 동안에는 WebView JS 가 긴급·후면 알림을 맡는다 (RiderMonitorService 는 소리·알림을 내지 않음)
         RiderMonitorService.setAppForeground(true);
+        // v2.25.12: WebView 가 실제로 앞에 살아 있음(하트비트) — 백그라운드(뒤로 가기·홈·화면 꺼짐)에서는 0 이 되어 서비스가 직접 알린다
+        RiderMonitorService.markWebForeground(this, true);
+        notifyWebAppState(true);
     }
 
     @Override
     public void onPause() {
+        // v2.25.12: 뒤로 가기(moveTaskToBack)·홈·화면 꺼짐 → 무조건 false. onResume 에서만 true 로 돌아온다.
         RiderMonitorService.setAppForeground(false);
+        RiderMonitorService.markWebForeground(this, false);
+        notifyWebAppState(false);
         super.onPause();
+    }
+
+    @Override
+    public void onStop() {
+        // v2.25.12: onPause 가 안 불리는 경로가 있어도 앱은 더 이상 앞이 아니다
+        RiderMonitorService.setAppForeground(false);
+        RiderMonitorService.markWebForeground(this, false);
+        notifyWebAppState(false);
+        super.onStop();
+    }
+
+    /** v2.25.12: 앱이 앞(true)/뒤(false)임을 WebView JS 에도 알린다 — 백그라운드 WebView 가 긴급 알림을 가로채지 않게 */
+    private void notifyWebAppState(boolean fg) {
+        try {
+            final WebView webView = (bridge != null) ? bridge.getWebView() : null;
+            if (webView == null) return;
+            String js = "(function(){try{if(window.__rvNativeAppState)window.__rvNativeAppState(" + (fg ? "true" : "false") + ");}catch(e){}})()";
+            webView.evaluateJavascript(js, null);
+        } catch (Exception ignored) {
+        }
     }
 
     /* ───────────────────────── v2.17.32 ① 외부 앱 스킴 ───────────────────────── */

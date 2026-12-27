@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.11)
+ * 라이더 보이스 - app.js (v2.25.12)
+ * v2.25.12: 🚨 앱을 안 열어도(뒤로 가기·홈·화면 꺼짐) 긴급 팝업이 반드시 뜨게 + 알림 겉문구 '긴급 알림' 하나로 통일 — ① 백그라운드 WebView 가 긴급 글을 먼저 보고 markUrgentRead/markUrgentSeen 으로 서비스 알림을 가로채던 경합 차단: MainActivity.onPause/onStop → window.__rvNativeAppState(false) → maybeAlertUrgentPost 즉시 중단, 네이티브 markUrgentSeen 도 앱이 앞이고 하트비트가 살아 있을 때만 받음 · 앱이 앞일 때만 3초마다 webFrontPing 하트비트 ② 앱을 열 때 감시가 꺼져 있고 한 번도 직접 끈 적이 없으며(monitorUserStopped !== true) 🔔 알림 받기 + 위치·알림 권한이 있으면 배달 중 감시 자동 시작 · 죽은 서비스는 다시 켜고(prefRunning) ③ 백그라운드 서비스가 이미 알린 긴급 글(lastUrgentAlertId)은 앱을 열어도 중복 낭독하지 않음 ④ 긴급 바 배지 '🚨 긴급' → '긴급 알림' · 구서버 자동 문구('긴급 알림이에요' 등)는 cleanUrgentAutoBody 로 빈값 처리 ⑤ 긴급 감지는 서비스(RiderMonitorService)가 화면 꺼짐 PARTIAL_WAKE_LOCK · 10초 알람 백업 · onTaskRemoved/BOOT_COMPLETED 재시작으로 직접 처리 · 정적 캐시 v89 · SW_APP_VERSION = 'v2.25.12'
  * v2.25.11: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 — 2026-12-27 14:16~14:23 사장님 사진 제보("이거 어디가 문제인지 알겠지?" → "Okay."): ① 배달 중 감시(.urgent-toggle.push-toggle) 안 상태 띠(.urgent-toggle-state) '켜짐 · 화면 꺼져도 긴급·후면 알림' 이 큰 글씨에서 버튼 좌우로 삐져나옴 ② 🔔 알림 받기 미읽음 배지(#inboxBadge) 위·오른쪽 잘림 → **JS 변경 없음(styles.css 만 수정)** · 버전 표기만 v2.25.11
  * v2.25.10: 🔄 APK 에서 새 버전 배지 헛뜸 수정 — 2026-12-27 14:06 사장님 사진 제보: 설정에 이미 v2.25.9 로 업데이트됐는데 화면 위 파란 🔄 새 버전 있음 — 업데이트 배지가 안 사라져 제목·알림 받기를 가림. ① showUpdateBadge(show): isApkUpdateMode() 이면 항상 hidden=true(APK 는 배지 절대 안 띄움) ② markUpdateReady(worker): APK 이면 waiting=false · 배지 숨김 · updateVoice 대기/재시도 해제 · #appUpdateStatus=APK_UPDATE_NOTE 유지 · worker 에 SKIP_WAITING 만 조용히 전송하고 return ③ watchServiceWorkerUpdates: APK 이면 statechange installed 에서 SKIP_WAITING 만 조용히 전송(배지·음성 없음) ④ queueUpdateVoice/flushUpdateVoicePending/noteUpdateReadyVersion: APK 이면 pending=false·clearUpdateVoiceRetry·tries=0 후 false(새 버전 음성 절대 재생 안 함) ⑤ registerSW: navigator.serviceWorker controllerchange 리스너(중복 방지 swControllerChangeBound) — 새 워커가 이미 활성화(clients.claim/skipWaiting)됐으면 updateState.waiting=false · showUpdateBadge(false) ⑥ 웹/PWA 업데이트(onAppUpdateClick→applyAppUpdate · #updateBadge 클릭 · UPDATE_VOICE_MSG)는 그대로
  * v2.25.9: 🚨 긴급 알림은 사장님 멘트만 + 다른 폰 화면 꺼짐·PIN 화면 TTS 수리 — 2026-12-27 12:58~12:59 사장님 통화: "긴급 알림에 내 멘트만 넣어. 내가 불러 주는 것만. 춘천 긴급 알림, 이거는 빼 버려." · "다른 핸드폰은 화면을 켜서 눌러 봐야만 소리가 나오네." ① urgentAlertSpeech(post) = cleanRepeatedPhrase(communitySpeechBody(post)) — '긴급 알림!'·'긴급 단속 알림!'·'○○에서 단속 중입니다.'·'지금 확인하세요.' 자동 앞/뒤 문구 전부 제거, urgentParseSpeech.speech 도 본문만 ② renderUrgentBar: strong.urgent-bar-place(장소) 없이 🚨 긴급 배지 + 본문만 큼직하게 · aria-label = 본문 + '. 눌러서 정보방에서 보기' ③ pushPostFromPayload: payload.body 만 사용(예전 제목을 본문으로 쓰지 않음) · 빈 본문이면 '' ('춘천 긴급 알림이에요' 자동 fallback 삭제) ④ buildInboxItem: kind === 'urgent' 는 strong.inbox-place 없이 본문만(공지 항목은 기존 유지) ⑤ URGENT_GUIDE_SPEECH·index.html 설명을 말한 내용만 읽고 띄우는 동작에 맞게 갱신 ⑥ showUrgentAlert: riderNativePlugin() && push.nativeOn && splashVisible() 이면 서비스(RiderMonitorService)가 직접 낭독 → WebView 는 빨간 긴급 바 + 알림함 기록 + markUrgentSpoken 만(중복 speak()/playUrgentBeep() 생략) · #urgentPushBanner(🔊 듣기) 직접 누르면 재생 · nativeServiceSpeaksUrgent() ⑦ sameUrgentRegion 지역별 필터·community_posts.region 저장은 그대로 · 정적 캐시 v86 · SW_APP_VERSION = 'v2.25.9'
@@ -322,7 +323,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.11';
+  var APP_VERSION = 'v2.25.12';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -331,7 +332,7 @@
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
   // v2.16.1 💌 친구 초대 — v2.25.6: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2256 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22511';
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22512';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -4658,7 +4659,7 @@
     el.textContent = '';
     var badge = document.createElement('span');
     badge.className = 'urgent-bar-badge';
-    badge.textContent = '🚨 긴급';
+    badge.textContent = '긴급 알림';   // v2.25.12: 사장님 "그냥 긴급 알림, 이렇게만 넣으라고" (🚨 긴급 → 긴급 알림)
     el.appendChild(badge);
 
     var main = document.createElement('button');
@@ -4837,6 +4838,10 @@
   //          showUrgentBar() 는 .is-over-splash 로 잠금 화면 위에 바로 뜨고, markUrgentRead 로 잠금 해제 후 중복 울림도 없다.
   function maybeAlertUrgentPost() {
     if (adBar.urgentPost) return;
+    // v2.25.12: APK 에서 앱이 뒤로 가기·홈·화면 꺼짐으로 백그라운드면(push.nativeForeground === false) WebView JS 는 긴급 알림을 내지 않는다.
+    //  · 배경 WebView 가 먼저 새 긴급 글을 보고 markUrgentRead → markUrgentSeen 으로 서비스 알림을 가로채는 경합을 막는다
+    //  · 이때는 전경 서비스(RiderMonitorService.pollUrgentOnce)가 알림·소리·진동·맨 위 상단 팝업을 직접 낸다 (앱을 다시 열면 이 플래그가 true 로 돌아와 정상 동작)
+    if (riderNativePlugin() && push.nativeForeground === false) return;
     var vis = visibleCommunityPosts();
     var now = Date.now();
     var best = null;
@@ -6943,6 +6948,7 @@
     nativeOn: false,
     nativeStatus: null,
     nativeReviveTried: false,   // v2.25.4: 절전 등으로 죽어 있던 감시 서비스를 포그라운드에서 1회만 자동 재기동 (무한 루프 방지)
+    nativeForeground: true,     // v2.25.12: 앱이 화면 앞인지 — MainActivity.onPause/onStop 이 __rvNativeAppState(false) 로 내리고, 그때는 WebView 가 긴급 알림을 가로채지 않는다
     batteryAsked: false
   };
   var swReg = null;
@@ -7088,8 +7094,22 @@
         var wasOn = !!push.nativeOn;   // v2.25.4: 이번 갱신 전에 켜져 있던 것으로 알고 있었는지
         push.nativeOn = !!st.running;   // v2.25.4: running 은 실제 서비스 생존 여부(isServiceRunning)
         push.nativeStatus = st;
-        // v2.25.4: 절전·OS 강제 종료로 서비스가 죽었는데 저장값(prefRunning)만 켜져 있으면 포그라운드 복귀 때 조용하 1회만 다시 켠다
-        if (!st.running && st.prefRunning === true && (wasOn || !!state.settings.rearAlert) && !push.nativeReviveTried) {
+        // v2.25.12: 백그라운드 서비스가 이미 알린 긴급 글은 앱을 열었을 때 또 울리지 않는다(같은 글 중복 낭독 방지) — 알림함 기록은 정보방 동기화로 유지
+        try {
+          var laid = String(st.lastUrgentAlertId || '');
+          var lat = Number(st.lastUrgentAlertAt || 0);
+          if (laid && lat && (Date.now() - lat) < (30 * 60 * 1000) && !state.urgentRead[laid]) {
+            state.urgentRead[laid] = true;
+            saveUrgentRead();
+          }
+        } catch (eSync) {}
+        // v2.25.4: 절전·OS 강제 종료로 서비스가 죽었는데 저장값(prefRunning)만 켜져 있으면 포그라운드 복귀 때 조용히 1회만 다시 켠다
+        // v2.25.12: 한 번도 직접 끈 적이 없고(monitorUserStopped !== true) 🔔 알림 받기 켜짐 + 위치·알림 권한이 이미 있으면
+        //           앱을 열 때 자동으로 감시를 시작한다 — "뒤로 가기만 해 둔 상태에서도 긴급 팝업" 이 토글을 몰라도 동작하게.
+        var reviveWanted = (st.prefRunning === true && (wasOn || !!state.settings.rearAlert)) || (st.prefRunning === true && st.monitorUserStopped !== true);
+        var autoWanted = (st.prefRunning !== true && st.monitorUserStopped !== true && alertsOn()
+          && st.hasLocationPermission === true && st.hasNotificationPermission === true);
+        if (!st.running && (reviveWanted || autoWanted) && !push.nativeReviveTried) {
           push.nativeReviveTried = true;
           riderNativeCall('startMonitor', nativeMonitorConfig()).then(function (res) {
             if (res && res.running) { push.nativeOn = true; push.nativeStatus = res; }
@@ -7449,11 +7469,25 @@
     return true;
   }
 
+  // v2.25.12: 구서버(send-urgent-push 구버전)가 빈 본문에 붙이던 자동 문구는 사장님 멘트가 아니므로 빈값으로 —
+  //  '긴급 알림이에요' · '긴급 단속 알림이 도착했어요' · '🚨 긴급 단속 알림'(제목만) 같은 자동 문구를 본문으로 쓰지 않는다.
+  //  사장님이 불러 준 실제 본문('온의동 사거리 단속 중' 등)은 그대로 둔다.
+  function cleanUrgentAutoBody(text) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    var plain = s.replace(/^🚨\s*/, '').trim();
+    if (/^(긴급\s*)?(단속\s*)?알림이에요\.?$/.test(plain)) return '';
+    if (/^(긴급\s*)?(단속\s*)?알림이?\s*도착했어요\.?$/.test(plain)) return '';
+    if (/^(긴급\s*)?(단속\s*)?알림$/.test(plain)) return '';
+    return s;
+  }
+
   function pushPostFromPayload(payload) {
     payload = payload || {};
     // v2.25.9: 푸시 payload 에서는 본문(body)만 쓴다 — 예전 제목('🚨 긴급 단속 알림 · 춘천 …')을 본문으로 쓰지 않고,
     //          본문이 비면 '' 그대로 둔다 (지역·긴급 자동 문구 없음)
-    var body = dedupeUrgentTranscript(A.cleanLine(payload.body || '', COMMUNITY_MAX_BODY));
+    // v2.25.12: 구서버가 붙인 자동 문구는 cleanUrgentAutoBody 로 걷어낸다
+    var body = dedupeUrgentTranscript(A.cleanLine(cleanUrgentAutoBody(payload.body || ''), COMMUNITY_MAX_BODY));
     var region = dedupeUrgentTranscript(A.cleanLine(payload.region || '', 20));
     var id = String(payload.postId || payload.post_id || '');
     return {
@@ -7841,7 +7875,7 @@
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
   // v2.25.6: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2256 캐시 무효화)
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22511';
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22512';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 
@@ -16099,6 +16133,16 @@
   }
   try { window.__rvHandleBack = rvHandleBack; } catch (e) {}
 
+  // v2.25.12: MainActivity.onResume/onPause·onStop 이 앱이 앞인지 알려 준다 — 뒤로 가기·홈·화면 꺼짐(백그라운드)에서는
+  //  WebView JS 가 긴급 알림을 그리거나 markUrgentSeen 으로 서비스의 알림을 가로채지 않고, 전경 서비스가 직접 알림을 낸다.
+  function rvNativeAppState(fg) {
+    push.nativeForeground = fg !== false;
+    if (push.nativeForeground) {
+      try { if (state.communityLoaded) maybeAlertUrgentPost(); } catch (e) {}
+    }
+  }
+  try { window.__rvNativeAppState = rvNativeAppState; } catch (e) {}
+
   // v2.17.32: Android WebView 는 시스템 글자 크기를 textZoom(1.3~1.5)으로 키운다 — 탭 바·하단 바가
   //           내용만큼 높아지면 CSS 변수(--tabbar-h · --adbar-h · --urgentbar-h)를 실제 높이로 맞춰
   //           본문 아래 여백과 🚨 긴급 버튼 위치가 겹치지 않게 한다.
@@ -16253,6 +16297,17 @@
       if (!cloudConfigured()) return;
       loadErrands({ silent: true, watch: true });
     }, ERRAND_POLL_MS);
+
+    // v2.25.12: APK — 앱이 앞에 살아 있다는 하트비트(3초마다) → 서비스(RiderMonitorService)가 긴급 알림을 WebView 에 맡길지 판단한다.
+    //  앱이 뒤로 가기·홈·화면 꺼짐이면 nativeForeground=false / 하트비트 0 → 서비스가 직접 알림·소리·진동·맨 위 상단 팝업.
+    setInterval(function () {
+      try {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (push.nativeForeground === false) return;
+        if (!riderNativePlugin()) return;
+        riderNativeCall('webFrontPing', {}).catch(function () {});
+      } catch (e) {}
+    }, 3000);
 
     // 서비스 워커 (PWA 오프라인 캐시)
     if ('serviceWorker' in navigator) {

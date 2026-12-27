@@ -31,6 +31,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- v2.18.0: 삼성 절전에서도 화면 꺼짐 감시가 계속되도록 '배터리 제한 없음' 설정 화면 요청 -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- v2.25.12: 폰을 껐다 켜도 감시 서비스(RiderMonitorService)를 자동으로 다시 켜기 위해 부팅 완료 방송을 받는다 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- 화면 켜짐 유지(Wake Lock) · 진동 알림 -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -131,7 +133,20 @@
         <service
             android:name=".RiderMonitorService"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="location" />
+
+        <!-- v2.25.12: 부팅 완료·업데이트·최근 앱 목록에서 지움·10초 알람 백업 깨우기 → 감시 서비스 자동 복구 -->
+        <receiver
+            android:name=".MonitorRestartReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

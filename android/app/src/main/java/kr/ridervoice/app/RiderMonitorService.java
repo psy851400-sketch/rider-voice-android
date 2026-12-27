@@ -1,14 +1,17 @@
 package kr.ridervoice.app;
 
 import android.Manifest;
+import android.app.AlarmManager;
 import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
@@ -30,6 +33,7 @@ import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -98,6 +102,12 @@ import java.util.TimeZone;
  *     탭 → 앱 열기 + EXTRA_OPEN_ERRAND(심부름 id) → 서버 → 앱 “그 심부름 상세 화면” 직행 · × → 즉시 내리기.
  *  ▸ v2.19.1 🔕 알림 받기/끄기(alertsEnabled=false): 긴급·심부름은 알림·진동·TTS 없이 본 것만 기록한다
  *     (후면 카메라 알림은 홈 카드 #rearToggleBtn 의 별도 토글로 독립 동작).
+ *  ▸ v2.25.12 🚨 앱을 안 열어도(뒤로 가기·홈·화면 꺼짐) 긴급 팝업이 반드시 뜨게:
+ *     · 알림 제목·채널 이름·상단 오버레이 배지 = '긴급 알림' 하나로 고정 (지역·'단속 알림'·'라이더 보이스' 없음)
+ *     · 화면 꺼짐 동안 PARTIAL_WAKE_LOCK(rider_voice:monitor_poll) 으로 10초 폴링 유지 + AlarmManager(setAndAllowWhileIdle) 백업 깨우기
+ *     · onTaskRemoved(최근 앱 목록에서 지움) → 즉시 재시작 + 알람 백업 · BOOT_COMPLETED/MY_PACKAGE_REPLACED 리시버로 자동 복구
+ *     · WebView 하트비트(web_front_at)가 살아 있을 때만 WebView JS 에 맡긴다 — 백그라운드 WebView 가 markUrgentSeen 으로 가로채지 못하게
+ *     · 마지막 폴링 결과 코드(last_urgent_result)를 prefs 에 남겨 실기기 진단 가능
  */
 public class RiderMonitorService extends Service {
 
@@ -131,6 +141,15 @@ public class RiderMonitorService extends Service {
     // v2.25.9: 서비스 TTS 진단 — 마지막 긴급 낭독 상태(ok / queued / reinit / err) · 마지막 시각 (UI 스위치 없음 · 진단용)
     public static final String KEY_LAST_URGENT_TTS_STATE = "last_urgent_tts_state";
     public static final String KEY_LAST_URGENT_TTS_STATE_AT = "last_urgent_tts_state_at";
+    // v2.25.12: 사용자가 [중지]로 직접 끈 경우(자동 시작·부팅 복구 금지) · 폴링 진단 · 서비스 시작 시각 · WebView 앞 하트비트
+    public static final String KEY_MONITOR_USER_STOPPED = "monitor_user_stopped";
+    public static final String KEY_LAST_URGENT_RESULT = "last_urgent_result";
+    public static final String KEY_LAST_URGENT_RESULT_AT = "last_urgent_result_at";
+    public static final String KEY_LAST_URGENT_POLL_DONE_AT = "last_urgent_poll_done_at";
+    public static final String KEY_SERVICE_STARTED_AT = "service_started_at";
+    public static final String KEY_URGENT_POLL_COUNT = "urgent_poll_count";
+    public static final String KEY_WEB_FRONT_AT = "web_front_at";
+    static final long WEB_FRONT_FRESH_MS = 15000L;
     // v2.20.0 🗺️ 오늘 동선 — 화면이 꺼져 있어도 GPS 를 가볍게 누적 저장(JSON 배열 [[lat,lng,t],...])
     public static final String KEY_TRACK_POINTS = "track_points_json";
     public static final String KEY_TRACK_DAY = "track_day";
@@ -216,6 +235,14 @@ public class RiderMonitorService extends Service {
     private int ttsReinitStreak = 0;
     private static final int PENDING_TTS_MAX = 8;
 
+    // v2.25.12: 화면 꺼짐 동안 10초 폴링(Handler.postDelayed)이 잠들지 않게 잡아 두는 PARTIAL_WAKE_LOCK — 화면 켜짐/서비스 종료 시 즉시 해제
+    private static final String POLL_WAKE_TAG = "rider_voice:monitor_poll";
+    private static final long POLL_WAKE_MAX_MS = 12L * 60L * 60L * 1000L;
+    private PowerManager.WakeLock pollWakeLock = null;
+    private BroadcastReceiver screenReceiver = null;
+    // v2.25.12: 살아 있는 서비스 인스턴스 — AlarmManager 백업 깨우기(pokeUrgentPoll) 가 직접 부른다
+    private static volatile RiderMonitorService sInstance = null;
+
     // v2.25.2: 맨 위 상단 10초 빨간 오버레이 뷰(WindowManager addView) + 자동 제거 예약
     // v2.25.8: 긴급·심부름 상단 팝업 공용 슬롯 — 한 자리에 한 번에 하나만(새 팝업이 오면 hideUrgentOverlay 로 먼저 내림)
     private View urgentOverlayView;
@@ -231,6 +258,7 @@ public class RiderMonitorService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        sInstance = this;
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         createNotificationChannels();
         workerThread = new HandlerThread("RiderMonitorWorker");
@@ -238,12 +266,36 @@ public class RiderMonitorService extends Service {
         worker = new Handler(workerThread.getLooper());
         initTts();
         worker.post(this::loadRearMonitor);
+        // v2.25.12: 화면이 꺼지면 10초 폴링이 잠들지 않게 PARTIAL_WAKE_LOCK 을 잡고, 켜지면 바로 푼다
+        try {
+            screenReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    String a = intent != null ? intent.getAction() : null;
+                    if (Intent.ACTION_SCREEN_OFF.equals(a)) {
+                        if (running) acquirePollWakeLock();
+                    } else if (Intent.ACTION_SCREEN_ON.equals(a)) {
+                        releasePollWakeLock();
+                    }
+                }
+            };
+            IntentFilter sf = new IntentFilter();
+            sf.addAction(Intent.ACTION_SCREEN_ON);
+            sf.addAction(Intent.ACTION_SCREEN_OFF);
+            registerReceiver(screenReceiver, sf);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : null;
         if (ACTION_STOP.equals(action)) {
+            // v2.25.12: 사용자가 직접 끈 것이다 — 부팅·자동 시작 때 다시 켜지 않는다
+            try {
+                prefs.edit().putBoolean(KEY_MONITOR_USER_STOPPED, true).apply();
+            } catch (Exception ignored) {
+            }
             stopSelfClean();
             return START_NOT_STICKY;
         }
@@ -263,25 +315,65 @@ public class RiderMonitorService extends Service {
             stopSelfClean();
             return START_NOT_STICKY;
         }
+        boolean wasRunning = running;
         running = true;
         serviceRunning = true;
-        prefs.edit().putBoolean(KEY_RUNNING, true).remove(KEY_START_FAILED_REASON).apply();
+        android.content.SharedPreferences.Editor ed = prefs.edit()
+                .putBoolean(KEY_RUNNING, true)
+                .remove(KEY_START_FAILED_REASON);
+        if (!wasRunning) ed.putLong(KEY_SERVICE_STARTED_AT, System.currentTimeMillis());
+        if (ACTION_START.equals(action)) ed.putBoolean(KEY_MONITOR_USER_STOPPED, false);   // v2.25.12: 다시 켜면 자동 복구 허용
+        ed.apply();
         if (ACTION_RELOAD.equals(action)) reloadConfig();
         else applyConfig();
         scheduleUrgentPoll(lastUrgentPollStart() == 0 ? 800L : URGENT_POLL_INTERVAL_MS);
         scheduleConfigTick();
+        // v2.25.12: 화면이 꺼져 있으면 10초 폴링이 잠들지 않게 지금 잠그고, 알람 깨우기를 10초 뒤로 예약
+        if (!isScreenInteractive()) acquirePollWakeLock();
+        schedulePollAlarm(URGENT_POLL_INTERVAL_MS);
         return START_STICKY;
+    }
+
+    /**
+     * v2.25.12: 최근 앱 목록에서 지워져도(삼성 One UI 등은 서비스를 통째로 내린다) 감시를 이어 간다.
+     *  · 곧바로 startForegroundService 재시작 시도(허용되는 기기) + 1.5초 뒤 AlarmManager 재시작 알람 백업
+     */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        try {
+            if (running && prefs != null && prefs.getBoolean(KEY_URGENT_ENABLED, true)
+                    && !prefs.getBoolean(KEY_MONITOR_USER_STOPPED, false)) {
+                setUrgentResult("task_removed_restart");
+                try {
+                    Intent svc = new Intent(getApplicationContext(), RiderMonitorService.class).setAction(ACTION_START);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ContextCompat.startForegroundService(getApplicationContext(), svc);
+                    else getApplicationContext().startService(svc);
+                } catch (Throwable ignored) {
+                }
+                scheduleRestartAlarm(1500L);
+            }
+        } catch (Throwable ignored) {
+        }
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override
     public void onDestroy() {
         running = false;
         serviceRunning = false;
+        if (sInstance == this) sInstance = null;
         stopLocationUpdates();
         urgentPollScheduled = false;
         configTickScheduled = false;
         hideUrgentOverlay();   // v2.25.2: 서비스가 내려가면 맨 위 상단 긴급·심부름 오버레이도 반드시 내린다(메모리 누수 방지)
         mainHandler.removeCallbacksAndMessages(null);
+        releasePollWakeLock();
+        cancelPollAlarm();
+        try {
+            if (screenReceiver != null) unregisterReceiver(screenReceiver);
+        } catch (Throwable ignored) {
+        }
+        screenReceiver = null;
         try {
             if (workerThread != null) workerThread.quitSafely();
         } catch (Exception ignored) {
@@ -316,6 +408,8 @@ public class RiderMonitorService extends Service {
         } catch (Exception ignored) {
         }
         stopLocationUpdates();
+        releasePollWakeLock();
+        cancelPollAlarm();
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE);
             else stopForeground(true);
@@ -326,6 +420,151 @@ public class RiderMonitorService extends Service {
         } catch (Exception ignored) {
         }
         stopSelf();
+    }
+
+    /* ───────────────────────── v2.25.12 화면 꺼짐 폴링 유지 · 알람 백업 · 진단 ───────────────────────── */
+
+    private boolean isScreenInteractive() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            return pm == null || pm.isInteractive();
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    /** 화면 꺼짐 동안 10초 폴링(Handler.postDelayed)이 잠들지 않게 CPU 를 부분 잠금 — 화면 켜짐/종료/중지 시 해제 */
+    private void acquirePollWakeLock() {
+        try {
+            if (!running) return;
+            if (pollWakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm == null) return;
+                pollWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, POLL_WAKE_TAG);
+                pollWakeLock.setReferenceCounted(false);
+            }
+            if (!pollWakeLock.isHeld()) pollWakeLock.acquire(POLL_WAKE_MAX_MS);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void releasePollWakeLock() {
+        try {
+            if (pollWakeLock != null && pollWakeLock.isHeld()) pollWakeLock.release();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static boolean isPollWakeLockHeld() {
+        try {
+            RiderMonitorService s = sInstance;
+            return s != null && s.pollWakeLock != null && s.pollWakeLock.isHeld();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** v2.25.12: 10초 알람 백업 — 화면 꺼짐·Doze 에서 Handler 타이머가 멈춰도 CPU 를 깨워 폴링한다(setAndAllowWhileIdle) */
+    private void schedulePollAlarm(long delayMs) {
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(this, MonitorRestartReceiver.class).setAction(MonitorRestartReceiver.ACTION_POLL_TICK);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getBroadcast(this, 4302, i, flags);
+            long triggerAt = SystemClock.elapsedRealtime() + Math.max(1000L, delayMs);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+            else am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void cancelPollAlarm() {
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(this, MonitorRestartReceiver.class).setAction(MonitorRestartReceiver.ACTION_POLL_TICK);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+            am.cancel(PendingIntent.getBroadcast(this, 4302, i, flags));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** v2.25.12: 최근 앱 목록에서 지워질 때 — 1.5초 뒤 감시 서비스를 다시 켜는 알람 백업 */
+    private void scheduleRestartAlarm(long delayMs) {
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(this, MonitorRestartReceiver.class).setAction(MonitorRestartReceiver.ACTION_RESTART_MONITOR);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getBroadcast(this, 4301, i, flags);
+            long triggerAt = SystemClock.elapsedRealtime() + Math.max(500L, delayMs);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+            else am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** v2.25.12: 알람이 깨운 CPU 로 지금 한 번 폴링 — 자고 있던 Handler 타이머를 무시하고 바로 깨운다 */
+    public static void pokeUrgentPoll(Context ctx) {
+        try {
+            final RiderMonitorService s = sInstance;
+            if (s == null || !s.running) return;
+            s.acquirePollWakeLock();
+            s.mainHandler.post(() -> {
+                try {
+                    if (!s.running) return;
+                    s.mainHandler.removeCallbacks(s.urgentPoll);
+                    s.urgentPollScheduled = false;
+                    s.scheduleUrgentPoll(0L);
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** v2.25.12: 폴링 결과 코드 기록(진단) — not_running · urgent_off · no_config · http_fail · parse_fail · no_new · alerts_off · defer_web · fired */
+    private void setUrgentResult(String code) {
+        try {
+            long now = System.currentTimeMillis();
+            prefs.edit()
+                    .putString(KEY_LAST_URGENT_RESULT, code == null ? "" : code)
+                    .putLong(KEY_LAST_URGENT_RESULT_AT, now)
+                    .putLong(KEY_LAST_URGENT_POLL_DONE_AT, now)
+                    .apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** v2.25.12: 앱(MainActivity)이 앞에 있는지 — onResume true / onPause·onStop false. WebView 하트비트 시각도 같이 맞춘다 */
+    public static void markWebForeground(Context ctx, boolean foreground) {
+        try {
+            if (ctx == null) return;
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            p.edit().putLong(KEY_WEB_FRONT_AT, foreground ? System.currentTimeMillis() : 0L).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** v2.25.12: WebView JS 가 실제로 앞에서 살아 있는지(하트비트가 15초 안) — 아니면 서비스가 직접 긴급 알림을 낸다 */
+    public static boolean isWebForegroundFresh(Context ctx) {
+        try {
+            if (ctx == null) return false;
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            long at = p.getLong(KEY_WEB_FRONT_AT, 0L);
+            return at > 0L && (System.currentTimeMillis() - at) < WEB_FRONT_FRESH_MS;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** v2.25.12: WebView JS 가 2~3초마다 부른다 — 앞에 살아 있다고 알린다(백그라운드 WebView 는 부르지 않는다) */
+    public static void touchWebForeground(Context ctx) {
+        markWebForeground(ctx, true);
     }
 
     private boolean startForegroundCompat() {
@@ -374,8 +613,8 @@ public class RiderMonitorService extends Service {
                     .build();
             Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
 
-            NotificationChannel urgent = new NotificationChannel(CHANNEL_URGENT, "긴급 단속 알림", NotificationManager.IMPORTANCE_HIGH);
-            urgent.setDescription("같은 지역 라이더가 올린 긴급 단속 알림 (소리·진동·음성)");
+            NotificationChannel urgent = new NotificationChannel(CHANNEL_URGENT, "긴급 알림", NotificationManager.IMPORTANCE_HIGH);
+            urgent.setDescription("같은 지역 라이더가 올린 긴급 알림 (소리·진동·음성)");
             urgent.enableVibration(true);
             urgent.setVibrationPattern(new long[]{0, 300, 150, 300, 150, 300});
             urgent.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -383,8 +622,8 @@ public class RiderMonitorService extends Service {
             nm.createNotificationChannel(urgent);
 
             // v2.25.0: 긴급 알림 새 채널 — IMPORTANCE_HIGH(헤드업 팝업) · 잠금 화면 공개 표시 · 진동 · 불빛 · 기본 알림음
-            NotificationChannel urgentV2 = new NotificationChannel(CHANNEL_URGENT_V2, "긴급 단속 알림", NotificationManager.IMPORTANCE_HIGH);
-            urgentV2.setDescription("같은 지역 라이더가 올린 긴급 단속 알림 (팝업·소리·진동·음성)");
+            NotificationChannel urgentV2 = new NotificationChannel(CHANNEL_URGENT_V2, "긴급 알림", NotificationManager.IMPORTANCE_HIGH);
+            urgentV2.setDescription("같은 지역 라이더가 올린 긴급 알림 (팝업·소리·진동·음성)");
             urgentV2.enableVibration(true);
             urgentV2.setVibrationPattern(new long[]{0, 300, 150, 300, 150, 300});
             urgentV2.enableLights(true);
@@ -568,9 +807,9 @@ public class RiderMonitorService extends Service {
             row.setElevation(dp(10));
             row.setClipToPadding(false);
 
-            // 왼쪽: 🚨 긴급 배지 (흰 바탕 · 빨간 굵은 글씨)
+            // 왼쪽: '긴급 알림' 배지 (흰 바탕 · 빨간 굵은 글씨) — v2.25.12: 사장님 "그냥 긴급 알림, 이렇게만"
             TextView badge = new TextView(this);
-            badge.setText("🚨 긴급");
+            badge.setText("긴급 알림");
             badge.setTextColor(Color.parseColor("#B1121D"));
             badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
             badge.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1277,6 +1516,7 @@ public class RiderMonitorService extends Service {
                 }
             });
             scheduleUrgentPoll(URGENT_POLL_INTERVAL_MS);
+            schedulePollAlarm(URGENT_POLL_INTERVAL_MS);   // v2.25.12: 화면 꺼짐·Doze 백업 깨우기
         }
     };
 
@@ -1287,23 +1527,25 @@ public class RiderMonitorService extends Service {
     }
 
     private void pollUrgentOnce() {
-        if (!running) return;
-        if (!prefs.getBoolean(KEY_URGENT_ENABLED, true)) return;
+        if (!running) { setUrgentResult("not_running"); return; }
+        if (!prefs.getBoolean(KEY_URGENT_ENABLED, true)) { setUrgentResult("urgent_off"); return; }
         String base = prefs.getString(KEY_SUPA_URL, "");
         String key = prefs.getString(KEY_SUPA_KEY, "");
-        if (base == null || base.isEmpty() || key == null || key.isEmpty()) return;
+        if (base == null || base.isEmpty() || key == null || key.isEmpty()) { setUrgentResult("no_config"); return; }
         long now = System.currentTimeMillis();
-        prefs.edit().putLong(KEY_LAST_URGENT_CHECK_AT, now).apply();
+        prefs.edit().putLong(KEY_LAST_URGENT_CHECK_AT, now)
+                .putLong(KEY_URGENT_POLL_COUNT, prefs.getLong(KEY_URGENT_POLL_COUNT, 0L) + 1L).apply();
 
         String url = base.replaceAll("/+$", "")
                 + "/rest/v1/community_posts?select=id,region,body,urgent,created_at&urgent=eq.true&hidden=eq.false&order=created_at.desc&limit=5";
         String json = httpGet(url, key);
-        if (json == null || json.trim().isEmpty()) return;
+        if (json == null || json.trim().isEmpty()) { setUrgentResult("http_fail"); return; }
 
         JSONArray arr;
         try {
             arr = new JSONArray(json);
         } catch (Exception e) {
+            setUrgentResult("parse_fail");
             return;
         }
         String viewerScope = regionScopeOf(prefs.getString(KEY_REGION, ""));
@@ -1327,12 +1569,13 @@ public class RiderMonitorService extends Service {
                 newestAt = created;
             }
         }
-        if (newest == null) return;
+        if (newest == null) { setUrgentResult("no_new"); return; }
         // v2.19.1: 🔕 알림 받기/끄기 — 꺼짐이면 알림·진동·TTS 없이 '본 것'만 기록해 다시 켜도 밀린 알림이 울리지 않게 한다
         if (!prefs.getBoolean(KEY_ALERTS_ENABLED, true)) {
             for (JSONObject p : active) addSeenId(seen, p.optString("id", ""));
             addSeenId(seen, newest.optString("id", ""));
             saveSeenUrgentIds(seen);
+            setUrgentResult("alerts_off");
             return;
         }
         // v2.25.0: appForeground 만 믿지 않는다 — 화면이 꺼졌거나 OS 잠금 화면이면 appForeground 가 true 여도 건너뛰지 않는다.
@@ -1342,7 +1585,11 @@ public class RiderMonitorService extends Service {
         //     (WebView JS 는 nativeServiceSpeaksUrgent() 로 중복 낭독을 건너뛰고 빨간 긴급 바만 띄운다)
         boolean screenOnUnlocked = isScreenOnAndUnlocked();
         boolean splashOn = prefs.getBoolean(KEY_SPLASH_VISIBLE, false);
-        if (appForeground && screenOnUnlocked && !splashOn) return;
+        // v2.25.12: 앱이 뒤로 가기·홈·화면 꺼짐으로 백그라운드가 되면 MainActivity.onPause/onStop 이 web_front_at 을 0 으로 내린다.
+        //   하트비트(15초 이내)가 살아 있는 "진짜 앞"일 때만 WebView JS 에 맡기고, 아니면 서비스가 직접 알림·소리·진동·상단 팝업을 낸다.
+        //   (백그라운드 WebView 가 먼저 긴급 글을 보고 markUrgentSeen 으로 가로채도 서비스가 놓치지 않는다 — markUrgentSeen 도 앞일 때만 받는다)
+        boolean webFrontFresh = (now - prefs.getLong(KEY_WEB_FRONT_AT, 0L)) < WEB_FRONT_FRESH_MS;
+        if (webFrontFresh && appForeground && screenOnUnlocked && !splashOn) { setUrgentResult("defer_web"); return; }
         boolean withTts = !(appForeground && screenOnUnlocked && !splashOn);
 
         // 밀린 글을 무더기로 울리지 않도록: 가장 최신 1건만 울리고 그보다 오래된 활성 글은 조용히 확인 처리
@@ -1354,6 +1601,7 @@ public class RiderMonitorService extends Service {
         saveSeenUrgentIds(seen);
 
         fireUrgentAlert(newest, withTts);
+        setUrgentResult("fired");
     }
 
     private void fireUrgentAlert(JSONObject post, boolean withTts) {
@@ -1363,9 +1611,10 @@ public class RiderMonitorService extends Service {
             String region = post.optString("region", "");
             String body = post.optString("body", "");
             // v2.25.9: 알림 본문도 사장님 멘트(body)만 — '춘천 · ' 같은 지역 접두를 붙이지 않는다
-            String text = body == null ? "" : body.trim();
+            // v2.25.12: 구서버(send-urgent-push 구버전)의 자동 문구만 들어온 경우는 빈 본문으로 정리
+            String text = urgentBodyText(body);
             // v2.25.0: 새 채널 rider_urgent_v2 — 헤드업 팝업·잠금 화면 공개 표시 · 자동 삭제 없음(사용자가 누를 때까지 남는다)
-            // v2.25.9: 제목은 항상 '🚨 라이더 보이스' · 본문은 멘트만
+            // v2.25.12: 제목은 항상 '긴급 알림' 하나 · 본문은 멘트만 (사장님: "그냥 긴급 알림, 이렇게만")
             postHighNotification(NOTIF_ID_URGENT, CHANNEL_URGENT_V2, urgentNotificationTitle(body), text, NotificationCompat.CATEGORY_ALARM);
             vibrate(new long[]{0, 300, 150, 300, 150, 300});
             if (withTts) mainHandler.post(() -> speakNow("urgent-" + (++ttsSeq), urgentSpeechText(region, body), 1.0f, "urgent"));
@@ -1377,6 +1626,8 @@ public class RiderMonitorService extends Service {
             if (!webShowsSplashTopBar && canDrawOverlaysNow()) {
                 if (!isScreenOnAndUnlocked()) wakeScreenForOverlay();
                 mainHandler.post(() -> showUrgentOverlay(region, body, id));
+            } else if (!webShowsSplashTopBar && !isScreenOnAndUnlocked()) {
+                wakeScreenForOverlay();   // v2.25.12: 오버레이 권한이 없어도 화면을 잠깐 깨워 헤드업·잠금 화면 알림이 보이게
             }
             prefs.edit()
                     .putString(KEY_LAST_URGENT_ALERT_ID, id)
@@ -1603,15 +1854,29 @@ public class RiderMonitorService extends Service {
         }
     }
 
-    // v2.25.9: 알림 제목은 앱 이름만 — '🚨 긴급 알림'·'🚨 긴급 단속 알림'·지역 문구 없음 (사장님: "내 멘트만")
+    // v2.25.12: 알림 제목은 '긴급 알림' 하나 — 지역·'단속 알림'·'라이더 보이스' 같은 다른 제목을 붙이지 않는다
+    //  (2026-12-27 사장님: "춘천 단속 알림도 뜨더라. 그거 빼 버리라니까." · "그냥 긴급 알림, 이렇게만 넣으라고.")
     static String urgentNotificationTitle(String body) {
-        return "🚨 라이더 보이스";
+        return "긴급 알림";
+    }
+
+    // v2.25.12: 옛 서버(send-urgent-push 구버전)가 빈 본문에 붙이던 자동 문구('긴급 단속 알림이 도착했어요'·'긴급 알림이에요'·제목만)는
+    //   사장님 멘트가 아니므로 빈 본문으로 처리한다. 그 밖의 본문은 그대로 둔다.
+    static String urgentBodyText(String body) {
+        String s = body == null ? "" : body.replaceAll("\\s+", " ").trim();
+        if (s.isEmpty()) return "";
+        String plain = s;
+        while (plain.startsWith("🚨")) plain = plain.substring(1).trim();
+        if (plain.matches("(긴급\\s*)?(단속\\s*)?알림이에요\\.?")) return "";
+        if (plain.matches("(긴급\\s*)?(단속\\s*)?알림이?\\s*도착했어요\\.?")) return "";
+        if (plain.matches("(긴급\\s*)?(단속\\s*)?알림")) return "";
+        return s;
     }
 
     // v2.25.9: 서비스 TTS 는 사장님이 불러 준 본문(body)만 그대로 읽는다 —
     //   "긴급 알림!"·"긴급 단속 알림!"·"에서 단속 중입니다."·"지금 확인하세요."·지역 덧붙임 전부 제거 (region 인자는 호환용으로 유지)
     static String urgentSpeechText(String region, String body) {
-        return body == null ? "" : body.trim();
+        return urgentBodyText(body);
     }
 
     /* ───────────────────────── 서비스 TTS (오디오 포커스 덕킹) ───────────────────────── */
