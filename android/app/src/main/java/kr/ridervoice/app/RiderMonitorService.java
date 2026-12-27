@@ -87,6 +87,11 @@ import java.util.TimeZone;
  *       다음에 서비스가 이어받아도 3분 안에 같은 카메라를 다시 울리지 않는다.
  *     · 긴급·동네 심부름은 앱이 화면 앞에 있으면(appForeground=true) WebView JS 가 알린다.
  *       JS 가 읽은 긴급 글 id 는 markUrgentSeen → seen_urgent_ids 에 들어가 서비스가 다시 울리지 않는다.
+ *       단 v2.25.9: PIN 잠금 화면(#splash) 위에서는 서비스가 TTS 로 직접 읽고(WebView JS 는 중복 낭독 생략 · 빨간 긴급 바만),
+ *       화면 꺼짐·잠금 상태에서도 TTS 가 끊기지 않게 긴급 낭독 동안만 PARTIAL_WAKE_LOCK(rider_voice:urgent_tts · 최대 20초).
+ *  ▸ v2.25.9 🚨 긴급 알림은 사장님 멘트만 — urgentSpeechText·알림 본문·오버레이·제목('🚨 라이더 보이스')에서
+ *     자동 앞/뒤 문구(긴급 알림·긴급 단속 알림·에서 단속 중입니다·지금 확인하세요)·지역 줄·'춘천 · ' 접두 전부 제거.
+ *     TTS 는 USAGE_ALARM + CONTENT_TYPE_SPEECH(미디어 볼륨 0 이어도 들리게) · 끊긴 엔진은 1회 재초기화(쿨다운 30초) 후 pendingTts 재시도.
  *  ▸ v2.25.8 🙋 동네 심부름 상단 팝업: fireErrandAlert → showErrandOverlay(긴급 팝업과 같은 공용 슬롯 · 12초) —
  *     긴급보다 조금 크게(글씨 1~2단계·패딩 조금) 한 상자에 [배지·수고비] · 출발 → 도착(최대 2줄) · 📝 할 일(최대 2줄) 이
  *     스크롤·마퀴 없이 다 보인다. 색은 파랑(#1D4ED8)/차량 주황(#C2410C)으로 긴급 빨강(#C81E1E)과 구분.
@@ -123,6 +128,9 @@ public class RiderMonitorService extends Service {
     public static final String KEY_START_FAILED_REASON = "start_failed_reason";
     // v2.25.0: WebView 가 지금 PIN 잠금 화면(#splash)을 보여 주고 있는지 — app.js setAppCovered → RiderNative.setSplashVisible 이 쓴다
     public static final String KEY_SPLASH_VISIBLE = "splash_visible";
+    // v2.25.9: 서비스 TTS 진단 — 마지막 긴급 낭독 상태(ok / queued / reinit / err) · 마지막 시각 (UI 스위치 없음 · 진단용)
+    public static final String KEY_LAST_URGENT_TTS_STATE = "last_urgent_tts_state";
+    public static final String KEY_LAST_URGENT_TTS_STATE_AT = "last_urgent_tts_state_at";
     // v2.20.0 🗺️ 오늘 동선 — 화면이 꺼져 있어도 GPS 를 가볍게 누적 저장(JSON 배열 [[lat,lng,t],...])
     public static final String KEY_TRACK_POINTS = "track_points_json";
     public static final String KEY_TRACK_DAY = "track_day";
@@ -197,6 +205,16 @@ public class RiderMonitorService extends Service {
     private long ttsBusySince = 0;
     private Object ttsFocusToken = null;
     private int ttsSeq = 0;
+    // v2.25.9: 화면 꺼짐·잠금 상태에서 TTS 가 잘리지 않게 긴급 낭독 동안만 잠그는 PARTIAL_WAKE_LOCK (최대 20초 · 완료/오류/중지 시 해제)
+    private static final long URGENT_TTS_WAKE_MS = 20_000L;
+    private static final String URGENT_TTS_WAKE_TAG = "rider_voice:urgent_tts";
+    private PowerManager.WakeLock ttsWakeLock = null;
+    // v2.25.9: 삼성 절전 등으로 끊긴 TTS 엔진 1회 재초기화 — 무한 루프 방지 쿨다운(30초)과 연속 재시도 상한
+    private static final long TTS_REINIT_COOLDOWN_MS = 30_000L;
+    private static final int TTS_REINIT_MAX_STREAK = 3;
+    private long lastTtsReinitAt = 0L;
+    private int ttsReinitStreak = 0;
+    private static final int PENDING_TTS_MAX = 8;
 
     // v2.25.2: 맨 위 상단 10초 빨간 오버레이 뷰(WindowManager addView) + 자동 제거 예약
     // v2.25.8: 긴급·심부름 상단 팝업 공용 슬롯 — 한 자리에 한 번에 하나만(새 팝업이 오면 hideUrgentOverlay 로 먼저 내림)
@@ -275,6 +293,11 @@ public class RiderMonitorService extends Service {
             }
         } catch (Exception ignored) {
         }
+        try {
+            if (ttsWakeLock != null && ttsWakeLock.isHeld()) ttsWakeLock.release();
+        } catch (Throwable ignored) {
+        }
+        ttsWakeLock = null;
         RiderAudioFocus.release(this, ttsFocusToken);
         ttsFocusToken = null;
         super.onDestroy();
@@ -461,7 +484,8 @@ public class RiderMonitorService extends Service {
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
                     .setOnlyAlertOnce(false)
-                    .setTicker(title + " " + text)
+                    // v2.25.9: ticker 도 사장님 멘트(text)만 — 제목+본문을 합친 문구를 흐르게 하지 않는다
+                    .setTicker((text == null || text.trim().isEmpty()) ? title : text.trim())
                     .setAutoCancel(true)
                     .setWhen(System.currentTimeMillis())
                     .setShowWhen(true)
@@ -514,7 +538,7 @@ public class RiderMonitorService extends Service {
     }
 
     /**
-     * v2.25.2: 화면 맨 위 상단(상태바 아래 8dp)에 빨간 긴급 배너를 띄운다 — 캐시워크·티맵·홈 화면·잠금 화면 위.
+     * v2.25.2: 화면 맨 위 상단(상태바 아래 8dp)에 빨간 긴급 배너를 띄운다 — 캐시워크·티맵·홈 화면·잠금 화면 위. (v2.25.9: 노란 [지역] 줄 제거 · 본문만)
      *  · SYSTEM_ALERT_WINDOW 권한(Settings.canDrawOverlays)이 없으면 아무 것도 안 하고 false.
      *  · 이미 떠 있으면 먼저 내려 깔끔히 교체(새 10초 타이머). (메인 스레드에서 호출)
      *  · 배너 본문 탭 → 앱 열기 + 내리기 · × 탭 → 즉시 내리기 · 10초 뒤 자동 제거.
@@ -527,9 +551,7 @@ public class RiderMonitorService extends Service {
             final WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
             if (wm == null) return false;
 
-            final String place = region == null ? "" : region.trim();
             final String text = body == null ? "" : body.trim();
-
             // root: 좌우 10dp 여백
             FrameLayout root = new FrameLayout(this);
             root.setPadding(dp(10), 0, dp(10), 0);
@@ -563,33 +585,21 @@ public class RiderMonitorService extends Service {
             blp.rightMargin = dp(10);
             row.addView(badge, blp);
 
-            // 가운데: [지역] (노랑 굵게 15sp) + 본문 (흰색 굵게 17sp · 최대 3줄)
+            // 가운데: 본문만 (흰색 굵게 17sp · 최대 3줄) — v2.25.9: 노란 지역 줄 뷰 제거 (사장님 멘트만)
             LinearLayout mid = new LinearLayout(this);
             mid.setOrientation(LinearLayout.VERTICAL);
             mid.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             mlp.rightMargin = dp(4);
-            if (!place.isEmpty()) {
-                TextView tvPlace = new TextView(this);
-                tvPlace.setText("[" + place + "]");
-                tvPlace.setTextColor(Color.parseColor("#FFE36E"));
-                tvPlace.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-                tvPlace.setTypeface(Typeface.DEFAULT_BOLD);
-                tvPlace.setSingleLine(true);
-                tvPlace.setEllipsize(TextUtils.TruncateAt.END);
-                mid.addView(tvPlace);
-            }
-            if (!text.isEmpty() || place.isEmpty()) {
-                TextView tvBody = new TextView(this);
-                tvBody.setText(text);
-                tvBody.setTextColor(Color.WHITE);
-                tvBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
-                tvBody.setTypeface(Typeface.DEFAULT_BOLD);
-                tvBody.setMaxLines(3);
-                tvBody.setEllipsize(TextUtils.TruncateAt.END);
-                tvBody.setLineSpacing(0f, 1.12f);
-                mid.addView(tvBody);
-            }
+            TextView tvBody = new TextView(this);
+            tvBody.setText(text);
+            tvBody.setTextColor(Color.WHITE);
+            tvBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+            tvBody.setTypeface(Typeface.DEFAULT_BOLD);
+            tvBody.setMaxLines(3);
+            tvBody.setEllipsize(TextUtils.TruncateAt.END);
+            tvBody.setLineSpacing(0f, 1.12f);
+            mid.addView(tvBody);
             row.addView(mid, mlp);
 
             // 오른쪽: × 닫기 버튼 (터치 영역 48dp)
@@ -1327,11 +1337,13 @@ public class RiderMonitorService extends Service {
         }
         // v2.25.0: appForeground 만 믿지 않는다 — 화면이 꺼졌거나 OS 잠금 화면이면 appForeground 가 true 여도 건너뛰지 않는다.
         //   · 앱이 화면 앞이고 · 화면 켜짐 · 잠금 아님 · WebView PIN 잠금 화면(#splash) 아님 → WebView JS 가 알린다
-        //   · PIN 잠금 화면이면 WebView 가 보여도 서비스가 긴급 헤드업 알림(OS 알림창)을 띄운다 (낭독은 WebView JS 몫)
+        //   · v2.25.9: PIN 잠금 화면(#splash) 위에서도 서비스 네이티브 TTS 가 직접 낭독한다 —
+        //     예전에는 splashOn 일 때 withTts=false 라 WebView 자동재생에 맡겼는데, 자동재생이 막히면 "화면을 켜서 눌러야만 소리가 나는" 현상이 생겼다.
+        //     (WebView JS 는 nativeServiceSpeaksUrgent() 로 중복 낭독을 건너뛰고 빨간 긴급 바만 띄운다)
         boolean screenOnUnlocked = isScreenOnAndUnlocked();
         boolean splashOn = prefs.getBoolean(KEY_SPLASH_VISIBLE, false);
         if (appForeground && screenOnUnlocked && !splashOn) return;
-        boolean withTts = !(appForeground && screenOnUnlocked);
+        boolean withTts = !(appForeground && screenOnUnlocked && !splashOn);
 
         // 밀린 글을 무더기로 울리지 않도록: 가장 최신 1건만 울리고 그보다 오래된 활성 글은 조용히 확인 처리
         for (JSONObject p : active) {
@@ -1350,9 +1362,10 @@ public class RiderMonitorService extends Service {
             String id = post.optString("id", "");
             String region = post.optString("region", "");
             String body = post.optString("body", "");
-            String text = (region.isEmpty() ? "" : region + " · ") + body;
+            // v2.25.9: 알림 본문도 사장님 멘트(body)만 — '춘천 · ' 같은 지역 접두를 붙이지 않는다
+            String text = body == null ? "" : body.trim();
             // v2.25.0: 새 채널 rider_urgent_v2 — 헤드업 팝업·잠금 화면 공개 표시 · 자동 삭제 없음(사용자가 누를 때까지 남는다)
-            // v2.25.5: 본문에 '단속'이 없으면 제목도 '🚨 긴급 알림' (사장님이 말하지 않은 '단속'을 붙이지 않는다)
+            // v2.25.9: 제목은 항상 '🚨 라이더 보이스' · 본문은 멘트만
             postHighNotification(NOTIF_ID_URGENT, CHANNEL_URGENT_V2, urgentNotificationTitle(body), text, NotificationCompat.CATEGORY_ALARM);
             vibrate(new long[]{0, 300, 150, 300, 150, 300});
             if (withTts) mainHandler.post(() -> speakNow("urgent-" + (++ttsSeq), urgentSpeechText(region, body), 1.0f, "urgent"));
@@ -1590,38 +1603,28 @@ public class RiderMonitorService extends Service {
         }
     }
 
-    // v2.25.5: 알림 제목 — 본문에 '단속'이 있을 때만 '긴급 단속 알림', 없으면 '긴급 알림' (말하지 않은 단속 문구 금지)
+    // v2.25.9: 알림 제목은 앱 이름만 — '🚨 긴급 알림'·'🚨 긴급 단속 알림'·지역 문구 없음 (사장님: "내 멘트만")
     static String urgentNotificationTitle(String body) {
-        String b = body == null ? "" : body;
-        return b.contains("단속") ? "🚨 긴급 단속 알림" : "🚨 긴급 알림";
+        return "🚨 라이더 보이스";
     }
 
+    // v2.25.9: 서비스 TTS 는 사장님이 불러 준 본문(body)만 그대로 읽는다 —
+    //   "긴급 알림!"·"긴급 단속 알림!"·"에서 단속 중입니다."·"지금 확인하세요."·지역 덧붙임 전부 제거 (region 인자는 호환용으로 유지)
     static String urgentSpeechText(String region, String body) {
-        String place = region == null ? "" : region.trim();
-        String b = body == null ? "" : body.trim();
-        // v2.25.5: 본문에 '단속'이 없으면 '긴급 알림! [본문]. 지금 확인하세요.' — '단속 중입니다'를 절대 덧붙이지 않는다
-        if (!b.contains("단속")) {
-            String plain = b;
-            if (plain.isEmpty()) plain = place.isEmpty() ? "긴급 알림이 도착했어요" : (place + " 긴급 알림");
-            return "긴급 알림! " + plain + ". 지금 확인하세요.";
-        }
-        StringBuilder out = new StringBuilder("긴급 단속 알림! ");
-        if (!place.isEmpty()) out.append(place).append("에서 단속 중입니다. ");
-        else out.append("단속 중입니다. ");
-        String extra = b;
-        if (!place.isEmpty() && extra.contains(place)) extra = extra.replace(place, " ");
-        extra = extra.replaceAll("긴급|알림|공지|단속\\s*중?|입니다|이에요|예요|지금|여기", " ");
-        extra = extra.replaceAll("[.,!?~]", " ").replaceAll("\\s+", " ").trim();
-        if (extra.length() >= 2) out.append(extra).append(". ");
-        out.append("지금 확인하세요.");
-        return out.toString();
+        return body == null ? "" : body.trim();
     }
 
     /* ───────────────────────── 서비스 TTS (오디오 포커스 덕킹) ───────────────────────── */
 
+    private int ttsGen = 0;   // v2.25.9: 재초기화 때 사라진 옛 TTS 인스턴스의 뒤늦은 콜백을 무시하기 위한 세대 번호
+
     private void initTts() {
+        final int gen = ++ttsGen;
+        ttsReady = false;
+        ttsFailed = false;
         try {
             tts = new TextToSpeech(getApplicationContext(), status -> {
+                if (gen != ttsGen) return;   // v2.25.9: 옛 엔진 콜백 무시
                 if (status == TextToSpeech.SUCCESS && tts != null) {
                     try {
                         int r = tts.setLanguage(Locale.KOREAN);
@@ -1630,12 +1633,22 @@ public class RiderMonitorService extends Service {
                         }
                     } catch (Exception ignored) {
                     }
+                    // v2.25.9: 알람 스트림(USAGE_ALARM) + 음성 콘텐츠 — 미디어 볼륨이 0이거나 화면이 꺼져 있어도 들리게.
+                    //   설정이 실패하면 기본 오디오 속성으로 안전하게 폴백한다.
+                    try {
+                        tts.setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build());
+                    } catch (Throwable ignored) {
+                    }
                     try {
                         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                             @Override
                             public void onStart(String utteranceId) {
                                 ttsBusyId = utteranceId;
                                 ttsBusySince = System.currentTimeMillis();
+                                ttsReinitStreak = 0;   // v2.25.9: 실제로 말이 시작됐으면 재초기화 연속 횟수 초기화
                             }
 
                             @Override
@@ -1674,6 +1687,7 @@ public class RiderMonitorService extends Service {
             ttsBusySince = 0;
             RiderAudioFocus.release(this, ttsFocusToken);
             ttsFocusToken = null;
+            releaseTtsWakeLock();   // v2.25.9: 완료/오류/중지 → 긴급 TTS 잠금 해제 (타임아웃 20초로도 자동 해제)
         }
     }
 
@@ -1695,21 +1709,89 @@ public class RiderMonitorService extends Service {
         }
     }
 
+    /** v2.25.9: 진단용 — 마지막 긴급 TTS 상태(ok / queued / reinit / err)를 prefs 에만 남긴다 (화면 스위치 추가 없음) */
+    private void setUrgentTtsState(String state) {
+        try {
+            prefs.edit()
+                    .putString(KEY_LAST_URGENT_TTS_STATE, state)
+                    .putLong(KEY_LAST_URGENT_TTS_STATE_AT, System.currentTimeMillis())
+                    .apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void queuePendingTts(String utterId, String text, float rate, String priority) {
+        for (int i = 0; i < pendingTts.size(); i++) {
+            String[] q = pendingTts.get(i);
+            if (q != null && q.length >= 4 && utterId != null && utterId.equals(q[0])) { pendingTts.remove(i); break; }
+        }
+        pendingTts.add(new String[]{utterId, text, String.valueOf(rate), priority == null ? "normal" : priority});
+        while (pendingTts.size() > PENDING_TTS_MAX) pendingTts.remove(0);
+    }
+
+    /** v2.25.9: 절전 등으로 끊긴 TTS 엔진 1회 재초기화 — 30초 쿨다운 + 연속 3회 상한(5분 지나면 초기화)으로 무한 루프 방지 */
+    private boolean reinitTtsIfAllowed(String state) {
+        long now = System.currentTimeMillis();
+        if (lastTtsReinitAt > 0 && (now - lastTtsReinitAt) > 300_000L) ttsReinitStreak = 0;
+        if (lastTtsReinitAt > 0 && (now - lastTtsReinitAt) < TTS_REINIT_COOLDOWN_MS) return false;
+        if (ttsReinitStreak >= TTS_REINIT_MAX_STREAK) return false;
+        lastTtsReinitAt = now;
+        ttsReinitStreak++;
+        ttsReady = false;
+        ttsFailed = false;
+        try {
+            if (tts != null) {
+                try { tts.stop(); } catch (Exception ignored) {
+                }
+                try { tts.shutdown(); } catch (Exception ignored) {
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        tts = null;
+        if (state != null && !state.isEmpty()) setUrgentTtsState(state);
+        initTts();
+        return true;
+    }
+
+    private void acquireTtsWakeLock() {
+        try {
+            if (ttsWakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm == null) return;
+                ttsWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, URGENT_TTS_WAKE_TAG);
+                ttsWakeLock.setReferenceCounted(false);
+            }
+            ttsWakeLock.acquire(URGENT_TTS_WAKE_MS);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void releaseTtsWakeLock() {
+        try {
+            if (ttsWakeLock != null && ttsWakeLock.isHeld()) ttsWakeLock.release();
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void speakNow(String utterId, String text, float rate, String priority) {
         if (text == null || text.trim().isEmpty()) return;
-        if (ttsFailed || tts == null) return;
-        if (!ttsReady) {
-            // {id, text, rate, priority}
-            pendingTts.add(new String[]{utterId, text, String.valueOf(rate), priority == null ? "normal" : priority});
+        final String pri = priority == null ? "normal" : priority;
+        final boolean urgent = "urgent".equals(pri);
+        if (!ttsReady || ttsFailed || tts == null) {
+            // v2.25.9: 엔진이 준비 전이거나(ttsReady=false) 끊겼을 때(ttsFailed=true · tts=null) — 대기열에 넣고 1회 재초기화 뒤 재시도
+            queuePendingTts(utterId, text, rate, pri);
+            if (urgent) setUrgentTtsState("queued");
+            reinitTtsIfAllowed(urgent ? "reinit" : "");
             return;
         }
         try {
             long now = System.currentTimeMillis();
             boolean busyActive = ttsBusyId != null && (now - ttsBusySince) < 15000L;
             int queueMode;
-            if ("urgent".equals(priority)) {
+            if ("urgent".equals(pri)) {
                 queueMode = TextToSpeech.QUEUE_FLUSH;
-            } else if ("rear".equals(priority)) {
+            } else if ("rear".equals(pri)) {
                 queueMode = (busyActive && "urgent".equals(ttsBusyPriority)) ? TextToSpeech.QUEUE_ADD : TextToSpeech.QUEUE_FLUSH;
             } else {
                 queueMode = busyActive ? TextToSpeech.QUEUE_ADD : TextToSpeech.QUEUE_FLUSH;
@@ -1717,15 +1799,42 @@ public class RiderMonitorService extends Service {
             if (ttsFocusToken == null) {
                 ttsFocusToken = RiderAudioFocus.request(this, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
             }
+            // v2.25.9: 화면 꺼짐·잠금 상태에서 TTS 가 잘리지 않게 긴급 낭독 동안만 CPU 잠금(최대 20초 · finishTts 에서 해제)
+            if (urgent) acquireTtsWakeLock();
             Bundle params = new Bundle();
             params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+            // v2.25.9: 알람 스트림 — 미디어 볼륨이 0이어도 들리게 (TTS 엔진 호환을 위해 KEY_PARAM_STREAM 도 함께)
+            params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM);
             float r = Math.max(0.5f, Math.min(2.0f, rate));
             tts.setSpeechRate(r);
             ttsBusyId = utterId;
-            ttsBusyPriority = priority;
+            ttsBusyPriority = pri;
             ttsBusySince = now;
-            tts.speak(text, queueMode, params, utterId);
-        } catch (Exception ignored) {
+            int res = tts.speak(text, queueMode, params, utterId);
+            if (res == TextToSpeech.ERROR) {
+                // v2.25.9: speak() 가 ERROR → 끊긴 엔진으로 보고 대기열에 넣은 뒤 1회 재초기화
+                ttsReady = false;
+                ttsBusyId = null;
+                ttsBusyPriority = null;
+                ttsBusySince = 0;
+                releaseTtsWakeLock();
+                RiderAudioFocus.release(this, ttsFocusToken);
+                ttsFocusToken = null;
+                queuePendingTts(utterId, text, rate, pri);
+                if (urgent) setUrgentTtsState("err");
+                reinitTtsIfAllowed(urgent ? "reinit" : "");
+                return;
+            }
+            if (urgent) setUrgentTtsState("ok");
+        } catch (Exception e) {
+            ttsReady = false;
+            ttsBusyId = null;
+            ttsBusyPriority = null;
+            ttsBusySince = 0;
+            releaseTtsWakeLock();
+            queuePendingTts(utterId, text, rate, pri);
+            if (urgent) setUrgentTtsState("err");
+            reinitTtsIfAllowed(urgent ? "reinit" : "");
         }
     }
 

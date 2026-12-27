@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.8)
+ * 라이더 보이스 - app.js (v2.25.9)
+ * v2.25.9: 🚨 긴급 알림은 사장님 멘트만 + 다른 폰 화면 꺼짐·PIN 화면 TTS 수리 — 2026-12-27 12:58~12:59 사장님 통화: "긴급 알림에 내 멘트만 넣어. 내가 불러 주는 것만. 춘천 긴급 알림, 이거는 빼 버려." · "다른 핸드폰은 화면을 켜서 눌러 봐야만 소리가 나오네." ① urgentAlertSpeech(post) = cleanRepeatedPhrase(communitySpeechBody(post)) — '긴급 알림!'·'긴급 단속 알림!'·'○○에서 단속 중입니다.'·'지금 확인하세요.' 자동 앞/뒤 문구 전부 제거, urgentParseSpeech.speech 도 본문만 ② renderUrgentBar: strong.urgent-bar-place(장소) 없이 🚨 긴급 배지 + 본문만 큼직하게 · aria-label = 본문 + '. 눌러서 정보방에서 보기' ③ pushPostFromPayload: payload.body 만 사용(예전 제목을 본문으로 쓰지 않음) · 빈 본문이면 '' ('춘천 긴급 알림이에요' 자동 fallback 삭제) ④ buildInboxItem: kind === 'urgent' 는 strong.inbox-place 없이 본문만(공지 항목은 기존 유지) ⑤ URGENT_GUIDE_SPEECH·index.html 설명을 말한 내용만 읽고 띄우는 동작에 맞게 갱신 ⑥ showUrgentAlert: riderNativePlugin() && push.nativeOn && splashVisible() 이면 서비스(RiderMonitorService)가 직접 낭독 → WebView 는 빨간 긴급 바 + 알림함 기록 + markUrgentSpoken 만(중복 speak()/playUrgentBeep() 생략) · #urgentPushBanner(🔊 듣기) 직접 누르면 재생 · nativeServiceSpeaksUrgent() ⑦ sameUrgentRegion 지역별 필터·community_posts.region 저장은 그대로 · 정적 캐시 v86 · SW_APP_VERSION = 'v2.25.9'
  * v2.25.8: 🙋 동네 심부름 상단 팝업(긴급보다 조금 크게 · 한 상자에 전부 · 스크롤·흐름 없음) + 심부름 상세 보기 화면 (2026-12-27 09:20~09:26 사장님 통화: "심부름 요청이 들어왔을 때도 긴급 알림창처럼 그렇게 뜨게… 조금 더 크게" · "긴급 알림창보단 조금 더 크게 해서, 글자가 한 창에 다 보일 수 있게" · "터치를 하면, 그 심부름 요청사항 속으로 들어갈 수가 있어야지") — ① Android RiderMonitorService.showErrandOverlay: 긴급 팝업과 같은 맨 위 상단 오버레이(SYSTEM_ALERT_WINDOW · TYPE_APPLICATION_OVERLAY · Gravity.TOP · 공용 슬롯 — 한 자리에 하나만) · 12초(ERRAND_OVERLAY_SHOW_MS = 12_000L) · 긴급보다 조금 크게(배지 14sp vs 13 · 수고비 18sp vs 지역 15 · 경로 20→18/16sp 최대 2줄 · 📝 할 일 17→15/14sp 최대 2줄 · 패딩 14/12 vs 12/10 · 말줄임 · 마퀴/스크롤 없음) · 파랑 #1D4ED8(차량 심부름은 주황 #C2410C)으로 긴급 빨강 #C81E1E 와 구분 · fireErrandAlert → 앱이 화면 앞이 아니고 권한 있으면 표시(화면 꺼짐이면 wake lock) · 탭 → openErrandIntent(EXTRA_OPEN_ERRAND = 심부름 id) → MainActivity → RiderNativePlugin 대기값 + window.__rvOpenErrand ② 웹 심부름 상세 보기 #errandDetailPanel · 목록 카드(data-errand-card)를 탭하면 openErrandDetail · 내용 전체(지역·출발→도착·할 일·수고비·이동수단·올라온 시각·남은 시간·상태) + 카드와 똑같은 동작(errandStatusNodes 공유 — 수락 확인 상자 이름·전화 미리 채움·티맵·전화·문자·완료·취소·수락한 라이더 이름·전화) · ← 목록으로 · 뒤로 가기 __rvHandleBack 은 상세→목록 ③ 딥링크: RiderNative.consumePendingOpen / window.__rvOpenErrand → maybeOpenErrandDeepLink → PIN 잠금 화면이면 풀고 바로 · 목록에 없으면 서버 조회 뒤 상세 · 못 찾으면 목록 폴백 + 안내 ④ 웹 상단 배너(앱 화면 안): #topNotifySub 에 📝 할 일 한 줄(한 줄 말줄임) · 배지 14px·첫 줄 16px·패딩 살짝 — 새 글 배너·긴급 바 스타일 그대로 ⑤ 정적 캐시 v85 · SW_APP_VERSION = 'v2.25.8'
  * v2.25.7: 🗺️ 오늘 동선 지도 드래그 패닝 방향 수정 — 2026-12-26 22:45 사장님 통화: "동선 지도가 손가락으로 우측으로 밀면 좌측으로 가고, 좌측으로 밀면 우측으로 가고 그래. 그거 수정해야 되겠어." · panTrackBy(dx,dy) 의 중심 이동을 view.cx + dx → view.cx - dx · view.cy + dy → view.cy - dy 로 뒤집음(그리기 좌표 screenX = W/2 + (worldX - cx) 규약에 맞춰 손가락을 민 방향으로 지도 내용이 따라 움직임) · 한 손가락 드래그 · 두 손가락 핀치 중점 패닝 · PC 마우스 드래그 모두 같은 감각 · 경계 클램프(0~world) · trackZoomOverride 유지 · applyTrackZoomAt 앵커 줌 그대로 · 버전 v2.25.7 · 정적 캐시 v84 · 이번 버전은 이 수정 하나만(광고 사진·동영상 링크 없음 · 🤖 AI 전화 하기 버튼 그대로)
  * v2.25.6: 🎧 헬멧 블루투스 마이크(SCO)로 듣기 + 거리·잡음 보강 — ① 네이티브 RiderNativePlugin 이 블루투스 SCO 입력(헬멧·이어폰 마이크)을 권한 없이 감지(AudioManager.getDevices inputs TYPE_BLUETOOTH_SCO)해, 연결돼 있으면 설정 스위치 없이 항상 자동으로 헬멧 마이크로 듣는다(연결 없으면 기존처럼 휴대폰 마이크) ② startSpeech/speechState 에 bluetooth 플래그 — 긴급 듣기 상태 문구 “🎧 헬멧 마이크로 듣는 중…”·“🎧 헬멧 마이크로 이어서 듣는 중…” + 한 줄 힌트 #urgentBtHint · 일반 말로 주소 찾기도 “🎧 헬멧 마이크로 듣는 중…” ③ 거리·잡음 보강: 긴급 최소 발화 길이 2500 → 3000ms(네이티브) · 후보 선택 confidence 가중 6→8 + 장소·긴급 낱말을 다 갖춘 후보 가산(extras.js) · 1글자 listenCarry 는 accumText 가 있을 때 이어 듣기를 덮지 않게 · audio-capture 라도 2자 이상 들렸으면 그 말로 진행 · 정적 캐시 v83 · SW_APP_VERSION = 'v2.25.6'
@@ -319,7 +320,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.8';
+  var APP_VERSION = 'v2.25.9';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -328,7 +329,7 @@
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
   // v2.16.1 💌 친구 초대 — v2.25.6: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2256 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2258';
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2259';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -4185,7 +4186,7 @@
     '긴급 버튼은 화면 오른쪽 아래에 있는 빨간색 긴급 버튼이에요. 시작 비밀번호 화면에서는 키패드 칠 아래, 영 왼쪽에 있어요. ' +
     '긴급 버튼을 누르면 긴급하게 알릴 내용을 말씀해 주세요 하고 나오고 마이크가 켜집니다. 온의동 사거리 단속 중처럼 말씀하시면 되고, 말하지 않은 단속 중이라는 말은 절대 붙이지 않아요. 말이 십오 자쯤에서 잠깐 끊겨도 확인 단계로 끝내지 않고 이어서 계속 들으며 앞에 하신 말에 차곡차곡 이어 붙여 미리보기에 보여 드립니다. 다시 말해야 하면 다시 말하기 버튼이나 시트 가운데 동그란 말하기 버튼을 누르면 돼요. ' +
     '진짜 오 초 동안 조용하시거나, 초록색 다 말했어요 버튼을 누르시거나, 사십오 초가 지나면 지금까지 누적한 전체 문장으로 올라가고, 온의동 사거리 단속 중, 올렸습니다 하고 알려 드립니다. 확인 버튼은 없습니다. ' +
-    '올리면 같은 지역, 설정의 기본 지역 라이더들의 폰으로 전달됩니다. 예를 들어 기본 지역이 춘천이면 춘천 지역 라이더에게 갑니다. 받는 폰에서는 띵동 소리 뒤에, 단속이라는 말이 든 글은 긴급 단속 알림이라고 큰 소리로 읽고, 사고나 빙판처럼 단속이 아닌 긴급 공지는 긴급 알림 하고 본문을 그대로 읽어 주며, 진동이 울리고, 화면 맨 위에 빨간 긴급 바가 뜹니다. 받은 알림은 알림함에도 남습니다. ' +
+    '올리면 같은 지역, 설정의 기본 지역 라이더들의 폰으로 전달됩니다. 예를 들어 기본 지역이 춘천이면 춘천 지역 라이더에게 갑니다. 받는 폰에서는 띵동 소리 뒤에, 말씀하신 내용만 그대로 큰 소리로 읽어 주고, 진동이 울리고, 화면 맨 위에 빨간 긴급 바에 말씀하신 내용만 큼직하게 뜹니다. 받은 알림은 알림함에도 남습니다. ' +
     '앱이 백그라운드에 있어도 띵동 소리와 음성 멘트가 바로 나옵니다. 앱이 꺼져 있을 때는 설정에서 꺼져 있을 때도 긴급 알림 받기를 켜 둔 폰에 폰 상단 알림창으로 옵니다. 알림창을 누르거나 듣기를 누르면 앱이 열리면서 바로 큰 소리로 읽어 줍니다. ' +
     '긴급 알림은 삼십 분이 지나면 자동으로 만료되고, 한 기기에서는 십 초에 한 번만 올릴 수 있습니다. 같은 곳에서 같은 내용은 삼십 초 안에 두 번 올릴 수 없습니다. 제한 시간이 남아 있으면 화면에 남은 시간이 일 초마다 표시됩니다. ' +
     '운전 중에는 누르지 말고 꼭 정차한 뒤에, 실제로 필요한 긴급 소식만, 장소를 넣어서 올려 주세요. 거짓이나 장난으로 올리면 같은 지역 라이더들에게 피해가 갑니다. ' +
@@ -4518,6 +4519,7 @@
     for (var gi = 0; gi < onlyTokens.length; gi++) { if (!URGENT_GENERIC_PLACE[onlyTokens[gi]]) { allGeneric = false; break; } }
     if (onlyTokens.length && allGeneric) return { ok: false, needPlace: true, place: '', body: s, speech: '' };
     var place = urgentExtractPlace(s);
+    // v2.25.9: speech 도 본문(s)만 그대로 — 자동 앞/뒤 문구 없음
     return { ok: true, needPlace: false, place: place, body: s, speech: urgentAlertSpeech({ body: s, region: place }), corrected: !!corr.changed, heard: corr.changed ? heard : '' };
   }
 
@@ -4529,27 +4531,11 @@
     return urgentExtractPlace(body);   // v2.25.5: ' 단속 중' 덧붙임 삭제 — 본문 그대로에서 장소 단서만 뽑는다
   }
 
-  // 받는 기기에서 읽어 줄 문구 (v2.25.5)
-  //  · 본문에 '단속'이 있을 때만: "긴급 단속 알림! 온의동 사거리에서 단속 중입니다. 지금 확인하세요."
-  //  · 본문에 '단속'이 없으면: "긴급 알림! [본문]. 지금 확인하세요." (절대 '단속 중입니다'를 덧붙이지 않는다)
+  // 받는 기기에서 읽어 줄 문구 (v2.25.9)
+  //  · 사장님이 불러 준 본문(body)만 그대로 읽는다 — "긴급 알림!"·"긴급 단속 알림!"·"○○에서 단속 중입니다."·"지금 확인하세요." 같은
+  //    자동 앞/뒤 문구를 절대 붙이지 않는다 (2026-12-27 사장님: "긴급 알림에 내 멘트만 넣어. 내가 불러 주는 것만.")
   function urgentAlertSpeech(post) {
-    var place = cleanRepeatedPhrase(urgentPlaceOf(post));
-    var body = cleanRepeatedPhrase(communitySpeechBody(post));
-    if (body.indexOf('단속') < 0) {
-      var plain = body;
-      if (!plain && place) plain = place + ' 긴급 알림';
-      if (!plain) plain = '긴급 알림이 도착했어요';
-      return '긴급 알림! ' + plain + '. 지금 확인하세요.';
-    }
-    var out = '긴급 단속 알림! ';
-    if (place) out += place + '에서 단속 중입니다. ';
-    else out += '단속 중입니다. ';
-    var extra = body;
-    if (place && extra.indexOf(place) >= 0) extra = extra.replace(place, ' ');
-    extra = extra.replace(/긴급|알림|공지|단속\s*중?|입니다|이에요|예요|지금|여기/g, ' ').replace(/[.,!?~]/g, ' ').replace(/\s+/g, ' ').trim();
-    if (extra.length >= 2) out += extra + '. ';
-    out += '지금 확인하세요.';
-    return out;
+    return cleanRepeatedPhrase(communitySpeechBody(post));
   }
 
   function markUrgentRead(id) {
@@ -4676,8 +4662,9 @@
     var main = document.createElement('button');
     main.type = 'button';
     main.className = 'urgent-bar-main';
-    var urgentBarLabel = urgentPostHasEnforcement(post) ? '긴급 단속 알림' : '긴급 알림';   // v2.25.5: 본문에 '단속'이 없으면 '단속'을 붙이지 않는다
-    main.setAttribute('aria-label', urgentBarLabel + ': ' + cleanRepeatedPhrase(post.body || '') + '. 눌러서 정보방에서 보기');
+    // v2.25.9: 사장님 멘트(본문)만 표시 — '춘천' 같은 지역(장소) 강조 줄을 붙이지 않는다
+    var mainBody = cleanRepeatedPhrase(post.body || '') || post.body || '';
+    main.setAttribute('aria-label', mainBody + '. 눌러서 정보방에서 보기');
     // v2.17.31: 확인·×·본문 탭이 뒤 비밀번호 키패드(0 등)로 새지 않게 preventDefault + stopPropagation + 키패드 가드
     main.addEventListener('click', function (ev) {
       if (ev && ev.preventDefault) ev.preventDefault();
@@ -4685,13 +4672,9 @@
       armSplashKeypadGuard();
       confirmUrgentAlert(post);
     });
-    var place = document.createElement('strong');
-    place.className = 'urgent-bar-place';
-    place.textContent = urgentPlaceOf(post) || (urgentPostHasEnforcement(post) ? '긴급 단속' : '긴급');   // v2.25.5: 단속 글이 아니면 '긴급'
-    main.appendChild(place);
     var body = document.createElement('span');
     body.className = 'urgent-bar-body';
-    body.textContent = cleanRepeatedPhrase(post.body || '') || post.body || '';
+    body.textContent = mainBody;
     main.appendChild(body);
     var who = document.createElement('span');
     who.className = 'urgent-bar-who';
@@ -4879,10 +4862,14 @@
     if (!urgentSoundEnabled()) return;   // 끄면 빨간 긴급 바만 뜨고 소리·진동은 안 낸다
     try { if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {}
     markUrgentSpoken(id);   // v2.17.7: 이 글은 방금 읽음 — 같은 글 푸시가 곧바로 와도 두 번 읽지 않는다
+    push.bannerPost = post;   // v2.25.9: 사용자가 #urgentPushBanner(🔊 듣기)를 직접 누르면 이 글을 다시 재생할 수 있게
+    // v2.25.9: PIN 잠금 화면(#splash) 위에서는 네이티브 감시 서비스(RiderMonitorService)가 TTS 로 직접 읽는다 —
+    //          WebView 는 빨간 긴급 바 + 알림함 기록 + markUrgentSpoken 만 하고 중복 speak()/playUrgentBeep() 를 생략한다.
+    //          (사용자가 #urgentPushBanner 를 직접 눌렀을 때는 onUrgentPushBannerSpeak → speakUrgentPushAlert 가 그대로 재생한다)
+    if (nativeServiceSpeaksUrgent()) return;
     // v2.25.0: 잠금 화면 위에서도 띵동! → 음성 낭독을 그대로 시도한다. 자동재생이 막혀 1.2초 안에 말이 시작되지 않으면
     //          큰 🔊 듣기 배너(#urgentPushBanner)로 안내해 한 번 누르면 읽어 준다 (잠금 화면 위에서만 · 평소 화면은 기존 그대로).
     var overSplash = splashVisible();
-    push.bannerPost = post;
     announceUrgentAlertSpeech(post, function (p) {
       if (push.startTimer) { try { clearTimeout(push.startTimer); } catch (e) {} push.startTimer = null; }
       var started = false;
@@ -4899,6 +4886,12 @@
         showUrgentPushBanner(p);
       }, PUSH_SPEECH_START_TIMEOUT_MS);
     });
+  }
+
+  // v2.25.9: PIN 잠금 화면(#splash) + 앱 안(APK) + 배달 중 감시 켜짐 → 서비스(RiderMonitorService.pollUrgentOnce)가 TTS 로 직접 읽는다.
+  //  같은 순간 WebView JS 가 또 읽으면 이중 낭독이 되므로 showUrgentAlert 는 소리 없이 빨간 긴급 바만 띄운다.
+  function nativeServiceSpeaksUrgent() {
+    return !!(riderNativePlugin() && push.nativeOn && splashVisible());
   }
 
   // v2.17.3 🔔 긴급 알림도 '띵동!' 예고음 → 0.45초 뒤 최대 음량(1.0) 음성 순서로 통일.
@@ -5287,7 +5280,8 @@
     top.appendChild(time);
     card.appendChild(top);
 
-    if (it.region) {
+    // v2.25.9: 긴급 항목은 사장님 멘트(본문)만 — '춘천' 같은 지역(장소) 줄(inbox-place)을 표시하지 않는다 (공지 항목은 기존 유지)
+    if (it.region && it.kind !== 'urgent') {
       var place = document.createElement('strong');
       place.className = 'inbox-place';
       place.textContent = it.region;
@@ -7455,9 +7449,10 @@
 
   function pushPostFromPayload(payload) {
     payload = payload || {};
-    var body = dedupeUrgentTranscript(A.cleanLine(payload.body || payload.title || '', COMMUNITY_MAX_BODY));
+    // v2.25.9: 푸시 payload 에서는 본문(body)만 쓴다 — 예전 제목('🚨 긴급 단속 알림 · 춘천 …')을 본문으로 쓰지 않고,
+    //          본문이 비면 '' 그대로 둔다 (지역·긴급 자동 문구 없음)
+    var body = dedupeUrgentTranscript(A.cleanLine(payload.body || '', COMMUNITY_MAX_BODY));
     var region = dedupeUrgentTranscript(A.cleanLine(payload.region || '', 20));
-    if (!body) body = region ? (region + ' 긴급 알림이에요') : '긴급 알림이 도착했어요';   // v2.25.5: ' 단속 중' 자동 덧붙임 삭제
     var id = String(payload.postId || payload.post_id || '');
     return {
       id: id || 'push',
@@ -7810,7 +7805,7 @@
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
   // v2.25.6: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2256 캐시 무효화)
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2258';
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2259';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 

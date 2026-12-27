@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.25.8';", "www/app.js APP_VERSION 이 v2.25.8 이 아님"),
+        ("var APP_VERSION = 'v2.25.9';", "www/app.js APP_VERSION 이 v2.25.9 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.25.8';" in sw_js_www and "rider-voice-app-v85" in sw_js_www,
-          "www/sw.js 가 v85 / SW_APP_VERSION v2.25.8 이 아님")
+    check("var SW_APP_VERSION = 'v2.25.9';" in sw_js_www and "rider-voice-app-v86" in sw_js_www,
+          "www/sw.js 가 v86 / SW_APP_VERSION v2.25.9 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -427,7 +427,7 @@ def main() -> int:
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.25.8'" in _vg, "android/variables.gradle appVersionName 이 2.25.8 아님")
+    check("appVersionName = '2.25.9'" in _vg, "android/variables.gradle appVersionName 이 2.25.9 아님")
 
     # ── v2.23.0: 📍 양방향 카메라 도로 위 판정(axisDeg · 횡거리 25m · 진행방향 60°) + gw-133 기둥 실측 재교정 ──
     _gw133n = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
@@ -518,7 +518,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.25.8", "www/index.html 현재 버전 v2.25.8 아님"),
+        ("현재 버전: v2.25.9", "www/index.html 현재 버전 v2.25.9 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -618,7 +618,7 @@ def main() -> int:
         ('CHANNEL_URGENT_V2 = "rider_urgent_v2"', "RiderMonitorService 새 긴급 채널 rider_urgent_v2 없음"),
         (".setVisibility(NotificationCompat.VISIBILITY_PUBLIC)", "postHighNotification VISIBILITY_PUBLIC 없음"),
         (".setOnlyAlertOnce(false)", "postHighNotification setOnlyAlertOnce(false) 없음"),
-        (".setTicker(title + \" \" + text)", "postHighNotification setTicker 없음"),
+        (".setTicker((text == null || text.trim().isEmpty()) ? title : text.trim())", "postHighNotification setTicker(멘트만) 없음"),
         (".setPriority(NotificationCompat.PRIORITY_MAX)", "postHighNotification PRIORITY_MAX 없음"),
         ("pm.isInteractive()", "RiderMonitorService isInteractive 확인 없음"),
         ("km.isKeyguardLocked()", "RiderMonitorService isKeyguardLocked 확인 없음"),
@@ -633,8 +633,8 @@ def main() -> int:
     #   · INVITE_TEXT 안내 3줄(ZIP 받기 → 압축 풀기 → 설치) · 기능 100% 무변경(버전 표기만)
     _get_url = "https://steep-disk-8d9a.psy851400.workers.dev/get"
     for needle, msg in [
-        ("var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2258';", "www/app.js INVITE_URL 이 Cloudflare /get?v=2258 가 아님"),
-        ("var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2258';", "www/app.js APK_UPDATE_URL 이 Cloudflare /get?v=2258 가 아님"),
+        ("var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2259';", "www/app.js INVITE_URL 이 Cloudflare /get?v=2259 가 아님"),
+        ("var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2259';", "www/app.js APK_UPDATE_URL 이 Cloudflare /get?v=2259 가 아님"),
         ("1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]", "www/app.js INVITE_TEXT 안내 1번(ZIP 받기) 없음"),
         ("2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)", "www/app.js INVITE_TEXT 안내 2번(압축 풀기·설치) 없음"),
         ("return INVITE_TEXT + '\\n' + INVITE_URL;", "www/app.js inviteFullText() 가 INVITE_TEXT + 줄바꿈 + INVITE_URL 이 아님"),
@@ -646,14 +646,14 @@ def main() -> int:
           "www/app.js 에 옛 GitHub Release 링크가 남아 있음")
     check("url:" not in app_js_www[app_js_www.find("function shareInvite()"):app_js_www.find("function isStandaloneApp", app_js_www.find("function shareInvite()"))],
           "www/app.js shareInvite() 에 url 필드가 생김(text 중복 방지 규칙)")
-    check("var APP_VERSION = 'v2.25.8';" in app_js_www and "var SW_APP_VERSION = 'v2.25.8';" in sw_js_www
-          and "var CACHE_NAME = 'rider-voice-app-v85';" in sw_js_www and "현재 버전: v2.25.8" in app_html_www,
-          "www 버전 표기 v2.25.8 / sw v85 / 현재 버전 v2.25.8 아님")
+    check("var APP_VERSION = 'v2.25.9';" in app_js_www and "var SW_APP_VERSION = 'v2.25.9';" in sw_js_www
+          and "var CACHE_NAME = 'rider-voice-app-v86';" in sw_js_www and "현재 버전: v2.25.9" in app_html_www,
+          "www 버전 표기 v2.25.9 / sw v86 / 현재 버전 v2.25.9 아님")
     _assets_www = sw_js_www.split("var STATIC_ASSETS = [", 1)[1].split("];", 1)[0] if "var STATIC_ASSETS = [" in sw_js_www else ""
     check(bool(_assets_www) and ".apk" not in _assets_www and ".zip" not in _assets_www and "/get" not in _assets_www,
           "www/sw.js 정적 캐시 목록에 zip/apk 가 들어감(금지)")
     _pkg_v = json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version")
-    check(_pkg_v == "2.25.8", f"package.json version 이 2.25.8 이 아님({_pkg_v})")
+    check(_pkg_v == "2.25.9", f"package.json version 이 2.25.9 이 아님({_pkg_v})")
 
     # ── v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 (SYSTEM_ALERT_WINDOW · 앱 안 긴급 바 상단 이동 · 겹침 수정 · 권한 버튼) ──
     check("android.permission.SYSTEM_ALERT_WINDOW" in perms, "Manifest 에 SYSTEM_ALERT_WINDOW 없음")
@@ -980,6 +980,101 @@ def main() -> int:
           "styles.css(v2.25.8): 심부름 배너 확대·상세 화면 스타일 없음")
     notes.append("v2.25.8: 🙋 심부름 상단 팝업(공용 슬롯 · 12초 · 긴급보다 조금 크게 · 스크롤/마퀴 없음 · 파랑/주황) · 탭 → EXTRA_OPEN_ERRAND → 상세 직행 · #errandDetailPanel 상세 보기(카드와 같은 동작) · #topNotifySub 할 일 한 줄")
 
+
+    # ── v2.25.9: 🚨 긴급 알림은 사장님 멘트만 + 다른 폰 화면 꺼짐·PIN 잠금 화면 TTS 수리 ──
+    _svc259 = (ROOT / "android/app/src/main/java/kr/ridervoice/app/RiderMonitorService.java").read_text(encoding="utf-8")
+    _sw259 = sw_js_www
+    _rub_i = app_js_www.find("function renderUrgentBar(post)")
+    _rub_j = app_js_www.find("function showUrgentBar(post)", _rub_i)
+    _rub_259 = app_js_www[_rub_i:_rub_j] if 0 <= _rub_i < _rub_j else ""
+    _pp259_i = app_js_www.find("function pushPostFromPayload(payload)")
+    _pp259_j = app_js_www.find("function handleUrgentPushPayload", _pp259_i)
+    _pp259 = app_js_www[_pp259_i:_pp259_j] if 0 <= _pp259_i < _pp259_j else ""
+    _uas259_i = app_js_www.find("function urgentAlertSpeech(post)")
+    _uas259_j = app_js_www.find("function markUrgentRead", _uas259_i)
+    _uas259 = app_js_www[_uas259_i:_uas259_j] if 0 <= _uas259_i < _uas259_j else ""
+    for needle, msg in [
+        ("function urgentAlertSpeech(post) {\n    return cleanRepeatedPhrase(communitySpeechBody(post));\n  }", "app.js urgentAlertSpeech 가 본문만 반환하지 않음"),
+        ("if (nativeServiceSpeaksUrgent()) return;", "app.js 이중 낭독 방지(nativeServiceSpeaksUrgent) 없음"),
+        ("return !!(riderNativePlugin() && push.nativeOn && splashVisible());", "app.js nativeServiceSpeaksUrgent 조건 없음"),
+        ("if (it.region && it.kind !== 'urgent') {", "app.js 알림함 긴급 항목 지역 줄 제외 없음"),
+        ("function swSameUrgentRegion(postScope, viewerScope) {", "sw.js 지역 필터 함수가 바뀜"),
+    ]:
+        check(needle in app_js_www or needle in _sw259, f"v2.25.9: {msg}")
+    check(bool(_uas259) and "긴급 알림!" not in _uas259 and "긴급 단속 알림!" not in _uas259
+          and "에서 단속 중입니다." not in _uas259 and "지금 확인하세요." not in _uas259,
+          "v2.25.9: app.js urgentAlertSpeech 에 자동 앞/뒤 문구가 남아 있음")
+    check(bool(_rub_259) and "urgent-bar-place" not in _rub_259
+          and "main.setAttribute('aria-label', mainBody + '. 눌러서 정보방에서 보기');" in _rub_259
+          and "badge.textContent = '🚨 긴급';" in _rub_259 and "body.textContent = mainBody;" in _rub_259,
+          "v2.25.9: renderUrgentBar 가 장소 줄 없이 본문만 표시하지 않음")
+    check(bool(_pp259) and "A.cleanLine(payload.body || '', COMMUNITY_MAX_BODY)" in _pp259
+          and "payload.title" not in _pp259 and "긴급 알림이에요" not in _pp259 and "긴급 알림이 도착했어요" not in _pp259,
+          "v2.25.9: pushPostFromPayload 자동 문구/예전 제목 사용이 남아 있음")
+    check("var PUSH_TITLE = '🚨 라이더 보이스';" in _sw259 and "p.title = PUSH_TITLE;" in _sw259
+          and "var body = p.body || '';" in _sw259
+          and "if (!swSameUrgentRegion(pushScope, clientRegionScope)) return;" in _sw259,
+          "v2.25.9: sw.js 푸시 제목/본문 통일 또는 지역 필터 확인 실패")
+    _edge259 = (ROOT / ".." / "rider_voice_app" / "supabase" / "functions" / "send-urgent-push" / "index.ts")
+    if _edge259.is_file():
+        _et259 = _edge259.read_text(encoding="utf-8")
+        check("title: '🚨 라이더 보이스'," in _et259 and "body: text," in _et259
+              and "scope: postScope," in _et259 and "region: place," in _et259
+              and "rows = allRows.filter((row) => sameUrgentRegion(postScope, regionScopeOf(row && row.region)));" in _et259,
+              "v2.25.9: send-urgent-push 로컬 소스(제목·본문·scope/region·지역 필터) 확인 실패")
+    for needle, msg in [
+        ('static String urgentNotificationTitle(String body) {\n        return "🚨 라이더 보이스";\n    }', "urgentNotificationTitle 이 🚨 라이더 보이스 고정이 아님"),
+        ('return body == null ? "" : body.trim();', "urgentSpeechText 가 본문만 반환하지 않음"),
+        ('String text = body == null ? "" : body.trim();', "fireUrgentAlert 본문이 body 만 아님"),
+        ("boolean withTts = !(appForeground && screenOnUnlocked && !splashOn);", "pollUrgentOnce withTts(PIN 잠금 화면 포함) 아님"),
+        ("if (appForeground && screenOnUnlocked && !splashOn) return;", "pollUrgentOnce 조기 반환 조건이 바뀜"),
+        ("tvPlace", "showUrgentOverlay 에 노란 [지역] tvPlace 가 남아 있음"),
+    ]:
+        if msg.startswith("showUrgentOverlay"):
+            _ov259_i = _svc259.find("private boolean showUrgentOverlay(")
+            _ov259_j = _svc259.find("private void hideUrgentOverlay()", _ov259_i)
+            _ov259 = _svc259[_ov259_i:_ov259_j] if 0 <= _ov259_i < _ov259_j else ""
+            check(bool(_ov259) and "tvPlace" not in _ov259 and "tvBody.addView" not in _ov259
+                  and "mid.addView(tvBody);" in _ov259 and "tvBody.setMaxLines(3);" in _ov259,
+                  f"v2.25.9: {msg}")
+        else:
+            check(needle in _svc259, f"v2.25.9: {msg}")
+    for needle, msg in [
+        ("private static final long URGENT_TTS_WAKE_MS = 20_000L;", "긴급 TTS PARTIAL_WAKE_LOCK 최대 20초 상수 없음"),
+        ('private static final String URGENT_TTS_WAKE_TAG = "rider_voice:urgent_tts";', "긴급 TTS 잠금 태그 없음"),
+        ("PowerManager.PARTIAL_WAKE_LOCK, URGENT_TTS_WAKE_TAG", "PARTIAL_WAKE_LOCK 생성 없음"),
+        ("ttsWakeLock.acquire(URGENT_TTS_WAKE_MS);", "긴급 TTS 잠금 획득 없음"),
+        ("if (urgent) acquireTtsWakeLock();", "speakNow 긴급일 때 잠금 획득 연결 없음"),
+        ("releaseTtsWakeLock();   // v2.25.9: 완료/오류/중지 → 긴급 TTS 잠금 해제", "finishTts 잠금 해제 없음"),
+        ("if (ttsWakeLock != null && ttsWakeLock.isHeld()) ttsWakeLock.release();", "잠금 해제 헬퍼 없음"),
+        ("tts.setAudioAttributes(new AudioAttributes.Builder()", "tts.setAudioAttributes 없음"),
+        (".setUsage(AudioAttributes.USAGE_ALARM)", "USAGE_ALARM 없음"),
+        (".setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)", "CONTENT_TYPE_SPEECH 없음"),
+        ("params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM);", "KEY_PARAM_STREAM STREAM_ALARM 없음"),
+        ("private static final long TTS_REINIT_COOLDOWN_MS = 30_000L;", "TTS 재초기화 쿨다운 없음"),
+        ("private static final int TTS_REINIT_MAX_STREAK = 3;", "TTS 재초기화 연속 상한 없음"),
+        ("private boolean reinitTtsIfAllowed(String state)", "reinitTtsIfAllowed 없음"),
+        ("if (!ttsReady || ttsFailed || tts == null) {", "ttsReady=false/ttsFailed/tts=null 대기열 분기 없음"),
+        ("int res = tts.speak(text, queueMode, params, utterId);", "tts.speak 반환값 확인 없음"),
+        ("if (res == TextToSpeech.ERROR) {", "tts.speak ERROR 복구 없음"),
+        ('if (urgent) setUrgentTtsState("ok");', "긴급 TTS 상태 ok 기록 없음"),
+        ('public static final String KEY_LAST_URGENT_TTS_STATE = "last_urgent_tts_state";', "KEY_LAST_URGENT_TTS_STATE 없음"),
+        ("if (gen != ttsGen) return;   // v2.25.9: 옛 엔진 콜백 무시", "TTS 세대 번호 가드 없음"),
+        (".setTicker((text == null || text.trim().isEmpty()) ? title : text.trim())", "ticker 멘트만 표시 아님"),
+        ("if (!sameUrgentRegion(scope, viewerScope)) continue;", "서비스 지역 필터가 바뀜"),
+    ]:
+        check(needle in _svc259, f"RiderMonitorService(v2.25.9): {msg}")
+    check('긴급 단속 알림! ○○에서 단속 중입니다. 지금 확인하세요.' not in app_html_www
+          and '긴급 알림! [본문]. 지금 확인하세요.' not in app_html_www
+          and '말씀하신 내용만 그대로 큰 소리로 읽어 주고' in app_html_www
+          and '화면 맨 위 상단에 빨간 긴급 바에 말씀하신 내용만 큼직하게 떠요.' in app_html_www,
+          "v2.25.9: index.html 설명서 옛 긴급 문구가 남아 있음")
+    check('id="aiCallBtn"' in app_html_www and '🤖 AI 전화 하기' in app_html_www
+          and "CALL_PHONE" not in (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          and 'id="toggleUrgentSound"' in app_html_www and 'id="urgentTtsSwitch"' not in app_html_www,
+          "v2.25.9: 금지 사항(AI 전화 버튼·CALL_PHONE·새 스위치 없음) 위반")
+    notes.append("v2.25.9: 🚨 긴급 알림은 사장님 멘트만(앱·sw·서버·서비스 전부 자동 문구 제거 · 제목 '🚨 라이더 보이스') · sameUrgentRegion 유지 · 긴급 TTS PARTIAL_WAKE_LOCK(rider_voice:urgent_tts · 20초) · USAGE_ALARM+CONTENT_TYPE_SPEECH · KEY_PARAM_STREAM STREAM_ALARM · 끊긴 TTS 1회 재초기화(30초 쿨다운) · PIN 잠금 화면 withTts · 이중 낭독 방지(nativeServiceSpeaksUrgent)")
+
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
     check(smap.get("app_name") == "라이더 보이스", "app_name")
@@ -1069,7 +1164,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22508")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22509")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:

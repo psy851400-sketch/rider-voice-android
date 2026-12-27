@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - sw.js (v2.25.8)
+ * 라이더 보이스 - sw.js (v2.25.9)
+ * v2.25.9: 🚨 긴급 푸시 알림창도 사장님 멘트만 — 제목은 항상 PUSH_TITLE '🚨 라이더 보이스'(구서버의 '긴급 알림'·'긴급 단속 알림 · 춘천 …' 제목도 덮어씀) · 본문은 p.body 그대로('긴급 알림이에요'·'긴급 알림이 도착했어요' 자동 문구 삭제) · 지역 필터 swSameUrgentRegion 그대로 · 정적 캐시를 v86 으로 올림 · SW_APP_VERSION = 'v2.25.9'
  * v2.25.8: 🙋 동네 심부름 상단 팝업 + 상세 보기 — 서버 통신·푸시 변경 없음(버전 표기만 v2.25.8) · 정적 캐시를 v85 로 올림 · SW_APP_VERSION = 'v2.25.8'
  * v2.25.7: 🗺️ 오늘 동선 지도 드래그 패닝 방향 수정 — 서버 통신·푸시 변경 없음(버전 표기만 v2.25.7) · 정적 캐시를 v84 로 올림 · SW_APP_VERSION = 'v2.25.7'
  * v2.25.6: 🎧 헬멧 블루투스 마이크(SCO) 자동 라우팅 · 거리·잡음 보강 — 서버 통신·푸시 변경 없음(버전 표기만 v2.25.6) · 정적 캐시를 v83 로 올림 · SW_APP_VERSION = 'v2.25.6'.
@@ -121,8 +122,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v85';
-var SW_APP_VERSION = 'v2.25.8';
+var CACHE_NAME = 'rider-voice-app-v86';
+var SW_APP_VERSION = 'v2.25.9';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [
@@ -217,6 +218,8 @@ function handleShareTarget(req) {
 /* ── v2.15.0 📲 Web Push 긴급 알림 ── */
 var PUSH_TAG = 'rider-voice-urgent';       // v2.15.0 예전 공통 태그 (postId 없는 payload 대비 · 앱은 둘 다 닫는다)
 var PUSH_TAG_PREFIX = 'urgent-';           // v2.16.3: 같은 글(postId) 푸시는 같은 태그 → OS 알림 1개로 합침
+// v2.25.9: 푸시 알림창 제목은 항상 이 하나 — 자동 긴급 제목·'춘천 …' 같은 제목을 쓰지 않는다 (2026-12-27 사장님: "내 멘트만")
+var PUSH_TITLE = '🚨 라이더 보이스';
 var PUSH_ACTIONS = [
   { action: 'listen', title: '🔊 듣기' },
   { action: 'dismiss', title: '닫기' }
@@ -356,7 +359,7 @@ function pushPayloadFromEvent(event) {
     data = {};
   }
   return {
-    title: String(data.title || '🚨 긴급 알림').trim().slice(0, 60) || '🚨 긴급 알림',
+    title: String(data.title || PUSH_TITLE).trim().slice(0, 60) || PUSH_TITLE,
     body: String(data.body || '').trim().slice(0, 120),
     postId: String(data.postId || data.post_id || '').trim().slice(0, 80),
     region: String(data.region || '').trim().slice(0, 20),
@@ -398,11 +401,11 @@ self.addEventListener('push', function (event) {
   // v2.19.1: 🔕 알림 끄기면 알림창·띵동·URGENT_SPEAK 낭독을 모두 내지 않는다 (IndexedDB 에 저장된 앱 설정을 읽는다)
   var showPush = function (alertsOnNow) {
     if (!alertsOnNow) return;
-    // v2.25.5: 본문에 '단속'이 없으면 제목의 '긴급 단속 알림'도 '긴급 알림'으로 — 말하지 않은 단속을 알림창에서도 붙이지 않는다 (서버·구버전 발신 제목 방어)
-    if (String(p.body || '').indexOf('단속') < 0 && String(p.title || '').indexOf('긴급 단속 알림') >= 0) {
-      p.title = String(p.title).replace('긴급 단속 알림', '긴급 알림');
-    }
-    var body = p.body || (p.region ? (p.region + ' 긴급 알림이에요') : '긴급 알림이 도착했어요');   // v2.25.5: 본문이 빈 경우에도 '단속 중'을 덮붙이지 않는다
+    // v2.25.9: 푸시 알림창 제목은 항상 '🚨 라이더 보이스' 하나로 통일 —
+    //   구서버(send-urgent-push 미재배포)가 다른 제목을 보내도 그 문구를 쓰지 않는다
+    p.title = PUSH_TITLE;
+    // v2.25.9: 본문은 사장님 멘트(p.body)만 — 자동 긴급 문구를 붙이지 않는다
+    var body = p.body || '';
     // v2.16.3: 같은 글(postId)은 같은 태그 → Database Webhook 과 앱 직접 호출로 푸시가 2번 와도 OS 알림창에서 1개로 합쳐진다.
     //          renotify: false → 같은 태그로 합쳐질 때 다시 소리·진동을 울리지 않는다.
     // v2.25.0: postId 가 비어 있어도 'urgent-' 로 겹치지 않게 시간값을 붙인다(글마다 다른 태그 → 서로 덮어쓰지 않음)
@@ -454,7 +457,7 @@ self.addEventListener('notificationclick', function (event) {
   // 🔊 듣기 또는 알림 본문 탭 → 알림창은 바로 닫고 앱에서 큰 소리로 읽어 드린다 (v2.15.0 사장님 지시)
   if (n && typeof n.close === 'function') n.close();
   var payload = {
-    title: String(data.title || '🚨 긴급 알림').slice(0, 60),
+    title: String(data.title || PUSH_TITLE).slice(0, 60),
     body: String(data.body || '').slice(0, 120),
     postId: String(data.postId || '').slice(0, 80),
     region: String(data.region || '').slice(0, 20),
