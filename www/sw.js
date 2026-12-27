@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - sw.js (v2.25.12)
+ * 라이더 보이스 - sw.js (v2.25.13)
+ * v2.25.13: 🔇 보낸 폰 자기 긴급 알림 재울림 차단 + 옛 '긴급 단속 알림' 문구 제거 — ① 앱(app.js)이 긴급 글을 올린 직후 message SET_OWN_URGENT + IndexedDB kv 'ownUrgentIds' 로 알려 준 '내가 방금 올린 긴급 글 id' 는 push 핸들러에서 알림창·띵동·URGENT_SPEAK 모두 0 (조용히 건너뜀) ② 푸시 알림창 제목은 계속 PUSH_TITLE '긴급 알림' 하나로 강제 — 구서버(v2.19.3) 제목 '🚨 긴급 단속 알림 · <지역>' 이 와도 덮어씀 ③ 본문은 p.body(멘트)만(swCleanUrgentBody) ④ 정적 캐시를 v90 으로 올림 · SW_APP_VERSION = 'v2.25.13'
  * v2.25.12: 🚨 앱을 안 열어도 긴급 팝업 + 알림 겉문구 '긴급 알림' 하나로 통일 — ① 푸시 알림창 제목 PUSH_TITLE = '긴급 알림' ('🚨 라이더 보이스'·지역·'단속 알림' 없음 · 구서버 제목도 덮어씀) ② 구서버(send-urgent-push 구버전)가 빈 본문에 붙이던 자동 문구('긴급 알림이에요'·'긴급 단속 알림이 도착했어요'·제목만)는 swCleanUrgentBody 로 빈 본문 처리 — 본문은 사장님 멘트만 ③ 정적 캐시를 v89 로 올림 · SW_APP_VERSION = 'v2.25.12'
  * v2.25.11: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.11) · 정적 캐시를 v88 로 올림 · SW_APP_VERSION = 'v2.25.11'
  * v2.25.10: 🔄 APK 새 버전 배지 헛뜸 수정 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.10) · 정적 캐시를 v87 로 올림 · SW_APP_VERSION = 'v2.25.10'
@@ -125,8 +126,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v89';
-var SW_APP_VERSION = 'v2.25.12';
+var CACHE_NAME = 'rider-voice-app-v90';
+var SW_APP_VERSION = 'v2.25.13';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [
@@ -314,6 +315,8 @@ function swSameUrgentRegion(postScope, viewerScope) {
 
 // 앱이 message SET_REGION 으로 알려 주는 이 기기의 기본 지역 범위 (서비스워커가 살아 있는 동안 메모리에 유지 · 재시작되면 '' = 거르지 않음)
 var clientRegionScope = '';
+// v2.25.13: 🔇 앱이 message SET_OWN_URGENT 로 알려 준 '내가 방금 올린 긴급 글' id 목록 — push 핸들러가 그 글은 건너뛴다
+var clientOwnUrgentIds = [];
 // v2.19.1 🔔 알림 받기/끄기 — push 시 IndexedDB(rider_voice_sw_kv_v1/kv 'alertsOn')를 읽어 꺼짐이면 알림·띵동·낭독을 모두 내지 않는다
 var SW_KV_DB = 'rider_voice_sw_kv_v1';
 var clientAlertsOn = true;   // 앱 message SET_ALERTS 로 받은 메모리 값 (IndexedDB 를 못 읽을 때 폴백)
@@ -354,6 +357,48 @@ function swWriteAlertsOn(on) {
       } catch (e) { try { req.result.close(); } catch (e2) {} }
     };
   } catch (e) {}
+}
+
+function swIsOwnUrgentId(postId, ownIds) {
+  var key = String(postId || '').trim();
+  if (!key) return false;
+  var a = ownIds || clientOwnUrgentIds || [];
+  for (var i = 0; i < a.length; i++) {
+    if (String(a[i] || '').trim() === key) return true;
+  }
+  return false;
+}
+
+// v2.25.13: IndexedDB(rider_voice_sw_kv_v1/kv 'ownUrgentIds') + 메모리(clientOwnUrgentIds) 의 내 긴급 글 id 목록
+function swReadOwnUrgentIds() {
+  return new Promise(function (resolve) {
+    var mem = (clientOwnUrgentIds || []).slice();
+    try {
+      if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') { resolve(mem); return; }
+      var req = indexedDB.open(SW_KV_DB, 1);
+      req.onupgradeneeded = function () { try { if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv'); } catch (e) {} };
+      req.onerror = function () { resolve(mem); };
+      req.onsuccess = function () {
+        try {
+          var db = req.result;
+          if (!db.objectStoreNames.contains('kv')) { try { db.close(); } catch (e) {} resolve(mem); return; }
+          var tx = db.transaction('kv', 'readonly');
+          var g = tx.objectStore('kv').get('ownUrgentIds');
+          g.onsuccess = function () {
+            try { db.close(); } catch (e) {}
+            var extra = Array.isArray(g.result) ? g.result : [];
+            var out = mem.slice();
+            for (var i = 0; i < extra.length; i++) {
+              var s = String(extra[i] || '').trim();
+              if (s && out.indexOf(s) < 0) out.push(s);
+            }
+            resolve(out);
+          };
+          g.onerror = function () { try { db.close(); } catch (e) {} resolve(mem); };
+        } catch (e) { resolve(mem); }
+      };
+    } catch (e) { resolve(mem); }
+  });
 }
 
 function pushPayloadFromEvent(event) {
@@ -413,8 +458,10 @@ self.addEventListener('push', function (event) {
   var pushScope = p.scope ? swRegionScopeOf(p.scope) : swRegionScopeOf(p.region);
   if (!swSameUrgentRegion(pushScope, clientRegionScope)) return;
   // v2.19.1: 🔕 알림 끄기면 알림창·띵동·URGENT_SPEAK 낭독을 모두 내지 않는다 (IndexedDB 에 저장된 앱 설정을 읽는다)
-  var showPush = function (alertsOnNow) {
+  var showPush = function (alertsOnNow, ownIds) {
     if (!alertsOnNow) return;
+    // v2.25.13: 🔇 내가 방금 올린 긴급 글(postId)이면 보낸 폰에서 다시 울리지 않는다 — 알림창·띵동·URGENT_SPEAK 0
+    if (p.postId && swIsOwnUrgentId(p.postId, ownIds)) return;
     // v2.25.12: 푸시 알림창 제목은 항상 '긴급 알림' 하나로 통일 —
     //   구서버(send-urgent-push 미재배포)가 옛 제목(지역·자동 문구)을 보내도 그 문구를 쓰지 않는다
     p.title = PUSH_TITLE;
@@ -451,12 +498,14 @@ self.addEventListener('push', function (event) {
       return postUrgentSpeakToClients(speakPayload);
     }).catch(function () {});
   };
-  // IndexedDB 를 못 쓰는 환경(시험용 QuickJS 등)은 메모리 값(SET_ALERTS)으로 즉시 판단한다
+  // IndexedDB 를 못 쓰는 환경(시험용 QuickJS 등)은 메모리 값(SET_ALERTS · SET_OWN_URGENT)으로 즉시 판단한다
   if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') {
-    showPush(clientAlertsOn !== false);
+    showPush(clientAlertsOn !== false, clientOwnUrgentIds);
     return;
   }
-  var run = swReadAlertsOn().then(showPush).catch(function () {});
+  var run = swReadAlertsOn().then(function (alertsOnNow) {
+    return swReadOwnUrgentIds().then(function (ownIds) { return showPush(alertsOnNow, ownIds); });
+  }).catch(function () {});
   if (event && typeof event.waitUntil === 'function') event.waitUntil(run);
 });
 
@@ -516,6 +565,15 @@ self.addEventListener('message', function (event) {
   if (d && d.type === 'SET_ALERTS') {
     clientAlertsOn = d.on !== false;
     swWriteAlertsOn(clientAlertsOn);
+  }
+  // v2.25.13: 🔇 내가 방금 올린 긴급 글 id 목록 — push 핸들러가 그 글 푸시를 건너뛴다
+  if (d && d.type === 'SET_OWN_URGENT') {
+    var own = (d && Array.isArray(d.ids)) ? d.ids : [];
+    clientOwnUrgentIds = [];
+    for (var oi = 0; oi < own.length; oi++) {
+      var os = String(own[oi] || '').trim();
+      if (os) clientOwnUrgentIds.push(os);
+    }
   }
   // v2.17.13: 앱이 '어느 새 버전인지' 구분해 한 번만 음성 안내할 수 있게 버전을 알려 준다
   if (d && d.type === 'GET_VERSION') {

@@ -108,6 +108,9 @@ import java.util.TimeZone;
  *     · onTaskRemoved(최근 앱 목록에서 지움) → 즉시 재시작 + 알람 백업 · BOOT_COMPLETED/MY_PACKAGE_REPLACED 리시버로 자동 복구
  *     · WebView 하트비트(web_front_at)가 살아 있을 때만 WebView JS 에 맡긴다 — 백그라운드 WebView 가 markUrgentSeen 으로 가로채지 못하게
  *     · 마지막 폴링 결과 코드(last_urgent_result)를 prefs 에 남겨 실기기 진단 가능
+ *  ▸ v2.25.13 🔇 보낸 폰 자기 긴급 알림 재울림 차단 — 웹앱이 긴급 글을 올린 뒤 RiderNative.markOwnUrgentPost(id) 로 남긴
+ *     own_urgent_ids(10분 · 최신 10건)를 pollUrgentOnce 가 만나면 알림·진동·TTS·오버레이 없이 조용히 seen 만 기록한다
+ *     (last_urgent_result = own_post). 다른 폰의 글은 그대로 알린다.
  */
 public class RiderMonitorService extends Service {
 
@@ -150,6 +153,11 @@ public class RiderMonitorService extends Service {
     public static final String KEY_URGENT_POLL_COUNT = "urgent_poll_count";
     public static final String KEY_WEB_FRONT_AT = "web_front_at";
     static final long WEB_FRONT_FRESH_MS = 15000L;
+    // v2.25.13: 🔇 보낸 폰 자기 긴급 알림 재울림 차단 — 내가 올린 긴급 글 [{id, at}] (RiderNative.markOwnUrgentPost 가 쓴다)
+    //   폴링 때 이 id 들을 만나면 알림·진동·TTS·오버레이 없이 조용히 seen 만 기록한다 (10분 · 최신 10건)
+    public static final String KEY_OWN_URGENT_IDS = "own_urgent_ids";
+    static final long OWN_URGENT_TTL_MS = 10L * 60L * 1000L;
+    static final int OWN_URGENT_MAX = 10;
     // v2.20.0 🗺️ 오늘 동선 — 화면이 꺼져 있어도 GPS 를 가볍게 누적 저장(JSON 배열 [[lat,lng,t],...])
     public static final String KEY_TRACK_POINTS = "track_points_json";
     public static final String KEY_TRACK_DAY = "track_day";
@@ -1550,8 +1558,10 @@ public class RiderMonitorService extends Service {
         }
         String viewerScope = regionScopeOf(prefs.getString(KEY_REGION, ""));
         List<String> seen = loadSeenUrgentIds();
+        List<String> ownIds = loadOwnUrgentIds(now);   // v2.25.13: 이 기기에서 방금 올린 긴급 글 id
         JSONObject newest = null;
         long newestAt = 0;
+        boolean ownSkipped = false;
         List<JSONObject> active = new ArrayList<>();
         for (int i = 0; i < arr.length(); i++) {
             JSONObject p = arr.optJSONObject(i);
@@ -1564,12 +1574,18 @@ public class RiderMonitorService extends Service {
             active.add(p);
             String id = p.optString("id", "");
             if (id.isEmpty() || seen.contains(id)) continue;
+            // v2.25.13: 🔇 내가 올린 긴급 글은 보낸 폰에서 다시 울리지 않는다 — 알림·진동·TTS·오버레이 없이 조용히 seen 만 기록
+            if (ownIds.contains(id)) { addSeenId(seen, id); ownSkipped = true; continue; }
             if (newest == null || created > newestAt) {
                 newest = p;
                 newestAt = created;
             }
         }
-        if (newest == null) { setUrgentResult("no_new"); return; }
+        if (newest == null) {
+            if (ownSkipped) { saveSeenUrgentIds(seen); setUrgentResult("own_post"); return; }
+            setUrgentResult("no_new");
+            return;
+        }
         // v2.19.1: 🔕 알림 받기/끄기 — 꺼짐이면 알림·진동·TTS 없이 '본 것'만 기록해 다시 켜도 밀린 알림이 울리지 않게 한다
         if (!prefs.getBoolean(KEY_ALERTS_ENABLED, true)) {
             for (JSONObject p : active) addSeenId(seen, p.optString("id", ""));
@@ -1818,6 +1834,29 @@ public class RiderMonitorService extends Service {
 
     private List<String> loadSeenUrgentIds() {
         return loadSeenIds(KEY_SEEN_URGENT_IDS);
+    }
+
+    /** v2.25.13: 이 기기에서 방금 올린 긴급 글 id 목록(RiderNative.markOwnUrgentPost 가 own_urgent_ids 에 쓴다).
+     *  10분이 지난 항목은 지우고 돌려준다. */
+    private List<String> loadOwnUrgentIds(long now) {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs.getString(KEY_OWN_URGENT_IDS, "[]"));
+            JSONArray keep = new JSONArray();
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                String s = o.optString("id", "");
+                long at = o.optLong("at", 0L);
+                if (s.isEmpty()) continue;
+                if (now - at >= OWN_URGENT_TTL_MS) continue;
+                out.add(s);
+                keep.put(o);
+            }
+            if (keep.length() != a.length()) prefs.edit().putString(KEY_OWN_URGENT_IDS, keep.toString()).apply();
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     private List<String> loadSeenIds(String prefKey) {

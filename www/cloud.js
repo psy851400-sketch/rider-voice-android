@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - cloud.js (v2.25.12)
+ * 라이더 보이스 - cloud.js (v2.25.13)
+ * v2.25.13: 🔇 긴급 푸시 요청(sendUrgentPushRequest)에 excludeEndpoint 를 함께 보낸다 — 보낸 폰의 내 크롬 웹푸시 구독은 서버가 빼고 보낸다
  * v2.25.12: 🚨 앱을 안 열어도 긴급 팝업 + '긴급 알림' 겉문구 통일 — 서버 통신 변경 없음(버전 표기만 v2.25.12)
  * v2.25.11: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 — 서버 통신 변경 없음(버전 표기만 v2.25.11)
  * v2.25.10: 🔄 APK 새 버전 배지 헛뜸 수정 — 서버 통신 변경 없음(버전 표기만 v2.25.10)
@@ -429,12 +430,15 @@
     };
     // v2.17.15: 지역별 긴급 알림 — 올린 사람의 기본 지역 범위(scope)를 함께 넘긴다 (서버가 같은 지역 구독자에게만 발송)
     var scope = cleanText(row.scope, 20);
+    // v2.25.13: 보낸 폰(이 기기)의 웹푸시 구독 endpoint — 서버(send-urgent-push)가 이 구독에는 보내지 않는다 (보낸 폰 재울림 0)
+    var excludeEndpoint = cleanText(row.excludeEndpoint, 500);
+    if (!/^https:\/\//i.test(excludeEndpoint) || excludeEndpoint.length < 20) excludeEndpoint = '';
     return {
       url: base + '/functions/v1/send-urgent-push',
       options: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ postId: postId, record: record, scope: scope })
+        body: JSON.stringify({ postId: postId, record: record, scope: scope, excludeEndpoint: excludeEndpoint })
       }
     };
   }

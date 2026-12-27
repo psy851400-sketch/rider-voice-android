@@ -58,6 +58,7 @@ import java.util.Map;
  *      getMonitorStatus() · updateMonitorConfig(...) · requestIgnoreBatteryOptimizations()
  * ④ 이중 울림 방지 동기화
  *      notifyRearFromWeb({camId}) · markUrgentSeen({id}) · markErrandSeen({id}) (v2.19.0 🙋 동네 심부름)
+ *      v2.25.13 🔇 markOwnUrgentPost({id}) — 내가 올린 긴급 글 id 를 own_urgent_ids 에 남겨 보낸 폰(서비스 폴링)에서 다시 울리지 않게 한다
  * ⑤ v2.20.0 🗺️ 오늘 동선 — drainTrackPoints() : RiderMonitorService 가 화면 꺼짐 동안 모아 둔 GPS 좌표([[lat,lng,t],...])를
  *      반환하고 비운다. 웹앱이 앱 실행/포그라운드 복귀/오늘 동선 시트 열기 시 호출해 오늘 동선에 합친다.
  */
@@ -1270,6 +1271,42 @@ public class RiderNativePlugin extends Plugin {
                 JSONArray out = new JSONArray();
                 for (String s : list) out.put(s);
                 p.edit().putString(RiderMonitorService.KEY_SEEN_URGENT_IDS, out.toString()).apply();
+            } catch (Exception ignored) {
+            }
+        }
+        call.resolve(new JSObject().put("ok", true));
+    }
+
+    /** v2.25.13: 🔇 보낸 폰 자기 긴급 알림 재울림 차단 — 웹앱이 긴급 글을 올린 직후 그 글 id(INSERT 응답 row id)를 알려 주면
+     *  own_urgent_ids 에 남긴다 [{id, at}] (10분 · 최신 10건). 전경 서비스(RiderMonitorService.pollUrgentOnce)가
+     *  폴링할 때 이 id 들을 만나면 알림·진동·TTS·오버레이를 내지 않고 조용히 seen 만 기록한다. */
+    @PluginMethod
+    public void markOwnUrgentPost(PluginCall call) {
+        String id = call.getString("id", "");
+        if (id == null) id = "";
+        id = id.trim();
+        if (!id.isEmpty()) {
+            try {
+                SharedPreferences p = prefs();
+                JSONArray a = new JSONArray();
+                try {
+                    a = new JSONArray(p.getString(RiderMonitorService.KEY_OWN_URGENT_IDS, "[]"));
+                } catch (Exception ignored) {
+                }
+                long now = System.currentTimeMillis();
+                JSONArray out = new JSONArray();
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject o = a.optJSONObject(i);
+                    if (o == null) continue;
+                    String s = o.optString("id", "");
+                    long at = o.optLong("at", 0L);
+                    if (s.isEmpty() || s.equals(id)) continue;
+                    if (now - at >= RiderMonitorService.OWN_URGENT_TTL_MS) continue;
+                    out.put(o);
+                }
+                out.put(new JSONObject().put("id", id).put("at", now));
+                while (out.length() > RiderMonitorService.OWN_URGENT_MAX) out.remove(0);
+                p.edit().putString(RiderMonitorService.KEY_OWN_URGENT_IDS, out.toString()).apply();
             } catch (Exception ignored) {
             }
         }

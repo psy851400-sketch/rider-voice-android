@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.25.12';", "www/app.js APP_VERSION 이 v2.25.12 이 아님"),
+        ("var APP_VERSION = 'v2.25.13';", "www/app.js APP_VERSION 이 v2.25.13 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.25.12';" in sw_js_www and "rider-voice-app-v89" in sw_js_www,
-          "www/sw.js 가 v89 / SW_APP_VERSION v2.25.12 이 아님")
+    check("var SW_APP_VERSION = 'v2.25.13';" in sw_js_www and "rider-voice-app-v90" in sw_js_www,
+          "www/sw.js 가 v89 / SW_APP_VERSION v2.25.13 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -427,7 +427,7 @@ def main() -> int:
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.25.12'" in _vg, "android/variables.gradle appVersionName 이 2.25.12 아님")
+    check("appVersionName = '2.25.13'" in _vg, "android/variables.gradle appVersionName 이 2.25.13 아님")
 
     # ── v2.23.0: 📍 양방향 카메라 도로 위 판정(axisDeg · 횡거리 25m · 진행방향 60°) + gw-133 기둥 실측 재교정 ──
     _gw133n = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
@@ -518,7 +518,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.25.12", "www/index.html 현재 버전 v2.25.12 아님"),
+        ("현재 버전: v2.25.13", "www/index.html 현재 버전 v2.25.13 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -633,8 +633,8 @@ def main() -> int:
     #   · INVITE_TEXT 안내 3줄(ZIP 받기 → 압축 풀기 → 설치) · 기능 100% 무변경(버전 표기만)
     _get_url = "https://steep-disk-8d9a.psy851400.workers.dev/get"
     for needle, msg in [
-        ("var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22512';", "www/app.js INVITE_URL 이 Cloudflare /get?v=22512 가 아님"),
-        ("var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22512';", "www/app.js APK_UPDATE_URL 이 Cloudflare /get?v=22512 가 아님"),
+        ("var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22513';", "www/app.js INVITE_URL 이 Cloudflare /get?v=22513 가 아님"),
+        ("var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22513';", "www/app.js APK_UPDATE_URL 이 Cloudflare /get?v=22513 가 아님"),
         ("1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]", "www/app.js INVITE_TEXT 안내 1번(ZIP 받기) 없음"),
         ("2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)", "www/app.js INVITE_TEXT 안내 2번(압축 풀기·설치) 없음"),
         ("return INVITE_TEXT + '\\n' + INVITE_URL;", "www/app.js inviteFullText() 가 INVITE_TEXT + 줄바꿈 + INVITE_URL 이 아님"),
@@ -646,14 +646,14 @@ def main() -> int:
           "www/app.js 에 옛 GitHub Release 링크가 남아 있음")
     check("url:" not in app_js_www[app_js_www.find("function shareInvite()"):app_js_www.find("function isStandaloneApp", app_js_www.find("function shareInvite()"))],
           "www/app.js shareInvite() 에 url 필드가 생김(text 중복 방지 규칙)")
-    check("var APP_VERSION = 'v2.25.12';" in app_js_www and "var SW_APP_VERSION = 'v2.25.12';" in sw_js_www
-          and "var CACHE_NAME = 'rider-voice-app-v89';" in sw_js_www and "현재 버전: v2.25.12" in app_html_www,
-          "www 버전 표기 v2.25.12 / sw v89 / 현재 버전 v2.25.12 아님")
+    check("var APP_VERSION = 'v2.25.13';" in app_js_www and "var SW_APP_VERSION = 'v2.25.13';" in sw_js_www
+          and "var CACHE_NAME = 'rider-voice-app-v90';" in sw_js_www and "현재 버전: v2.25.13" in app_html_www,
+          "www 버전 표기 v2.25.13 / sw v89 / 현재 버전 v2.25.13 아님")
     _assets_www = sw_js_www.split("var STATIC_ASSETS = [", 1)[1].split("];", 1)[0] if "var STATIC_ASSETS = [" in sw_js_www else ""
     check(bool(_assets_www) and ".apk" not in _assets_www and ".zip" not in _assets_www and "/get" not in _assets_www,
           "www/sw.js 정적 캐시 목록에 zip/apk 가 들어감(금지)")
     _pkg_v = json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version")
-    check(_pkg_v == "2.25.12", f"package.json version 이 2.25.12 이 아님({_pkg_v})")
+    check(_pkg_v == "2.25.13", f"package.json version 이 2.25.13 이 아님({_pkg_v})")
 
     # ── v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 (SYSTEM_ALERT_WINDOW · 앱 안 긴급 바 상단 이동 · 겹침 수정 · 권한 버튼) ──
     check("android.permission.SYSTEM_ALERT_WINDOW" in perms, "Manifest 에 SYSTEM_ALERT_WINDOW 없음")
@@ -1075,7 +1075,7 @@ def main() -> int:
           "v2.25.9: 금지 사항(AI 전화 버튼·CALL_PHONE·새 스위치 없음) 위반")
     notes.append("v2.25.9: 🚨 긴급 알림은 사장님 멘트만(앱·sw·서버·서비스 전부 자동 문구 제거 · 제목 '🚨 라이더 보이스') · sameUrgentRegion 유지 · 긴급 TTS PARTIAL_WAKE_LOCK(rider_voice:urgent_tts · 20초) · USAGE_ALARM+CONTENT_TYPE_SPEECH · KEY_PARAM_STREAM STREAM_ALARM · 끊긴 TTS 1회 재초기화(30초 쿨다운) · PIN 잠금 화면 withTts · 이중 낭독 방지(nativeServiceSpeaksUrgent)")
 
-    # ── v2.25.12: 🔄 APK 새 버전 배지 헛뜸 수정 (isApkUpdateMode 가드 + controllerchange 정리) ──
+    # ── v2.25.13: 🔄 APK 새 버전 배지 헛뜸 수정 (isApkUpdateMode 가드 + controllerchange 정리) ──
     _sub_i = app_js_www.find("function showUpdateBadge(show)")
     _sub_j = app_js_www.find("async function applyAppUpdate()", _sub_i)
     _upd210 = app_js_www[_sub_i:_sub_j] if 0 <= _sub_i < _sub_j else ""
@@ -1095,28 +1095,28 @@ def main() -> int:
         ("// v2.25.10: APK 는 SW 새 버전 음성 안내 대상이 아니다 — 대기·재시도만 정리하고 끝\n    if (isApkUpdateMode()) { updateVoice.pending = false; clearUpdateVoiceRetry(); updateVoice.tries = 0; return false; }", "flushUpdateVoicePending APK 가드 없음"),
         ("if (isApkUpdateMode()) { updateVoice.pending = false; clearUpdateVoiceRetry(); updateVoice.tries = 0; return; }   // v2.25.10: APK 에서는 버전 묻기·음성 안내 없음", "noteUpdateReadyVersion APK 가드 없음"),
     ]:
-        check(needle in _upd210 or needle in _voice210, f"v2.25.12: {msg}")
+        check(needle in _upd210 or needle in _voice210, f"v2.25.13: {msg}")
     _mr210_i = _upd210.find("function markUpdateReady(worker)")
     _mr210_j = _upd210.find("function watchServiceWorkerUpdates(reg)", _mr210_i)
     _mr210 = _upd210[_mr210_i:_mr210_j] if 0 <= _mr210_i < _mr210_j else ""
     check("if (isApkUpdateMode()) {\n      updateState.waiting = false;\n      showUpdateBadge(false);" in _mr210
           and "noteUpdateReadyVersion(worker);" in _mr210[_mr210.find("updateState.waiting = true;"):],
-          "v2.25.12: markUpdateReady APK 분기/웹 분기 확인 실패")
+          "v2.25.13: markUpdateReady APK 분기/웹 분기 확인 실패")
     check("var swControllerChangeBound = false;" in app_js_www
           and "if (!swControllerChangeBound && typeof navigator.serviceWorker.addEventListener === 'function') {" in _reg210
           and "navigator.serviceWorker.addEventListener('controllerchange', function () {\n                updateState.waiting = false;\n                showUpdateBadge(false);\n              });" in _reg210,
-          "v2.25.12: controllerchange 리스너(중복 방지 · waiting=false · showUpdateBadge(false)) 없음")
+          "v2.25.13: controllerchange 리스너(중복 방지 · waiting=false · showUpdateBadge(false)) 없음")
     check("function applyAppUpdate()" in app_js_www and "var UPDATE_VOICE_MSG = '새 버전이 있어요. 화면 위 업데이트 버튼을 누르면 바로 새 버전으로 바뀌어요.';" in app_js_www
           and "if (isApkUpdateMode()) { openApkUpdatePage(); return; }\n    applyAppUpdate();" in app_js_www
           and "updateAppStatus('새 버전이 준비됐어요 — 업데이트 버튼을 누르면 바로 새 버전으로 바뀌어요.');" in _mr210,
-          "v2.25.12: 웹/PWA 업데이트 동작(applyAppUpdate·onAppUpdateClick·UPDATE_VOICE_MSG)이 바뀜")
+          "v2.25.13: 웹/PWA 업데이트 동작(applyAppUpdate·onAppUpdateClick·UPDATE_VOICE_MSG)이 바뀜")
     check('id="aiCallBtn"' in app_html_www and '🤖 AI 전화 하기' in app_html_www
           and "CALL_PHONE" not in (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
           and 'id="toggleUrgentSound"' in app_html_www and 'id="urgentTtsSwitch"' not in app_html_www,
-          "v2.25.12: 금지 사항(AI 전화 버튼·CALL_PHONE·새 스위치 없음) 위반")
+          "v2.25.13: 금지 사항(AI 전화 버튼·CALL_PHONE·새 스위치 없음) 위반")
     notes.append("v2.25.10: 🔄 APK 새 버전 배지 헛뜸 수정 — showUpdateBadge/markUpdateReady/watchServiceWorkerUpdates/queueUpdateVoice/flushUpdateVoicePending/noteUpdateReadyVersion 에 isApkUpdateMode 가드 · APK 는 #updateBadge 절대 안 띄우고 SKIP_WAITING 만 조용히 전송 · #appUpdateStatus=APK_UPDATE_NOTE 유지 · registerSW controllerchange(중복 방지 swControllerChangeBound) → waiting=false · showUpdateBadge(false) · 웹/PWA 업데이트 그대로")
 
-    # ── v2.25.12: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 (styles.css 만 수정 · 사장님 사진 제보 2026-12-27 14:16~14:23) ──
+    # ── v2.25.13: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 (styles.css 만 수정 · 사장님 사진 제보 2026-12-27 14:16~14:23) ──
     _u211_i = css_www.find("\n.urgent-toggle {\n")
     _u211_j = css_www.find("\n.urgent-toggle.is-on {", _u211_i)
     _ut211 = css_www[_u211_i:_u211_j] if 0 <= _u211_i < _u211_j else ""
@@ -1131,33 +1131,33 @@ def main() -> int:
     _ib211 = css_www[_ib211_i:_ib211_j] if 0 <= _ib211_i < _ib211_j else ""
     check(".urgent-toggle {" in _ut211 and all(k in _ut211 for k in (
               "max-width: 100%;", "box-sizing: border-box;", "flex-wrap: wrap;", "row-gap: 6px;", "overflow-wrap: break-word;")),
-          "v2.25.12: www/styles.css .urgent-toggle 큰 글씨 줄바꿈(max-width 100% · flex-wrap · row-gap 6px) 없음")
+          "v2.25.13: www/styles.css .urgent-toggle 큰 글씨 줄바꿈(max-width 100% · flex-wrap · row-gap 6px) 없음")
     check(".urgent-toggle-state {" in _us211 and all(k in _us211 for k in (
               "flex: 0 1 auto;", "max-width: 100%;", "min-width: 46px;", "box-sizing: border-box;", "margin-left: auto;",
               "white-space: normal;", "word-break: keep-all;", "overflow-wrap: break-word;", "line-height: 1.25;",
               "border-radius: 16px;", "padding: 4px 10px;")),
-          "v2.25.12: www/styles.css .urgent-toggle-state 큰 글씨 줄바꿈(max-width 100% · flex 0 1 auto · keep-all · box-sizing) 없음")
+          "v2.25.13: www/styles.css .urgent-toggle-state 큰 글씨 줄바꿈(max-width 100% · flex 0 1 auto · keep-all · box-sizing) 없음")
     check("padding-top: calc(14px + env(safe-area-inset-top, 0px));" in _tb211 and "overflow: visible;" in _tb211
           and "padding-top: calc(12px + env(safe-area-inset-top, 0px));" not in _tb211
           and ".topbar-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; padding-right: 2px; }" in css_www
           and all(k in _ib211 for k in ("top: -4px;", "right: -4px;", "z-index: 2;"))
           and "top: -7px;" not in css_www and "right: -6px;" not in css_www,
-          "v2.25.12: www/styles.css .topbar padding-top 14px · overflow visible · .topbar-actions padding-right 2px · .inbox-badge top/right -4px · z-index 2 없음")
+          "v2.25.13: www/styles.css .topbar padding-top 14px · overflow visible · .topbar-actions padding-right 2px · .inbox-badge top/right -4px · z-index 2 없음")
     check(".urgent-toggle { flex-wrap: wrap; row-gap: 6px; }" in css_www
           and ".push-toggle.is-on .urgent-toggle-state { background: rgba(0, 0, 0, 0.25); color: #ffffff; }" in css_www
           and ".inbox-badge[hidden] { display: none; }" in css_www,
-          "v2.25.12: www/styles.css 큰 글씨 블록/푸시 토글/배지 숨김 유지 실패")
+          "v2.25.13: www/styles.css 큰 글씨 블록/푸시 토글/배지 숨김 유지 실패")
     check('id="pushToggleBtn" class="urgent-toggle push-toggle"' in app_html_www
           and 'id="communityUrgentToggle" class="urgent-toggle"' in app_html_www
           and "state: '켜짐 · 화면 꺼져도 긴급·후면 알림'" in app_js_www,
-          "v2.25.12: www/index.html 토글 구조 또는 app.js 상태 문구가 바뀜")
+          "v2.25.13: www/index.html 토글 구조 또는 app.js 상태 문구가 바뀜")
     check('id="aiCallBtn"' in app_html_www and '🤖 AI 전화 하기' in app_html_www
           and "CALL_PHONE" not in (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
           and 'id="toggleUrgentSound"' in app_html_www and 'id="urgentTtsSwitch"' not in app_html_www,
-          "v2.25.12: 금지 사항(AI 전화 버튼·CALL_PHONE·새 스위치 없음) 위반")
-    notes.append("v2.25.12: 🎨 큰 글씨 버튼 줄바꿈·배지 정리(styles.css 만 수정) — .urgent-toggle max-width 100%·box-sizing·flex-wrap·row-gap 6px·overflow-wrap break-word · .urgent-toggle-state flex 0 1 auto·max-width 100%·min-width 46px·box-sizing·margin-left auto·padding 4px 10px·border-radius 16px·line-height 1.25·white-space normal·word-break keep-all·overflow-wrap break-word · .topbar padding-top calc(14px + safe-area)·overflow visible · .topbar-actions padding-right 2px · .inbox-badge top -4px·right -4px·z-index 2")
+          "v2.25.13: 금지 사항(AI 전화 버튼·CALL_PHONE·새 스위치 없음) 위반")
+    notes.append("v2.25.13: 🎨 큰 글씨 버튼 줄바꿈·배지 정리(styles.css 만 수정) — .urgent-toggle max-width 100%·box-sizing·flex-wrap·row-gap 6px·overflow-wrap break-word · .urgent-toggle-state flex 0 1 auto·max-width 100%·min-width 46px·box-sizing·margin-left auto·padding 4px 10px·border-radius 16px·line-height 1.25·white-space normal·word-break keep-all·overflow-wrap break-word · .topbar padding-top calc(14px + safe-area)·overflow visible · .topbar-actions padding-right 2px · .inbox-badge top -4px·right -4px·z-index 2")
 
-    # ── v2.25.12: 🚨 앱을 안 열어도(뒤로 가기·홈·화면 꺼짐) 긴급 팝업 완전 수리 + 겉문구 '긴급 알림' 하나 ──
+    # ── v2.25.13: 🚨 앱을 안 열어도(뒤로 가기·홈·화면 꺼짐) 긴급 팝업 완전 수리 + 겉문구 '긴급 알림' 하나 ──
     _svc212 = (ANDROID / "app/src/main/java/kr/ridervoice/app/RiderMonitorService.java").read_text(encoding="utf-8")
     _act212 = (ANDROID / "app/src/main/java/kr/ridervoice/app/MainActivity.java").read_text(encoding="utf-8")
     _plg212 = (ANDROID / "app/src/main/java/kr/ridervoice/app/RiderNativePlugin.java").read_text(encoding="utf-8")
@@ -1167,12 +1167,12 @@ def main() -> int:
     check(_rcv212p.is_file() and all(k in _rcv212 for k in (
               "ACTION_POLL_TICK", "ACTION_RESTART_MONITOR", "pokeUrgentPoll(context)", "KEY_MONITOR_USER_STOPPED",
               "isServiceRunning()", "ContextCompat.startForegroundService(context, svc)")),
-          "v2.25.12: MonitorRestartReceiver.java(부팅·업데이트·재시작·알람 깨우기) 없음/누락")
+          "v2.25.13: MonitorRestartReceiver.java(부팅·업데이트·재시작·알람 깨우기) 없음/누락")
     check('android:name="android.permission.RECEIVE_BOOT_COMPLETED"' in _man212
           and 'android:name=".MonitorRestartReceiver"' in _man212
           and 'android.intent.action.BOOT_COMPLETED' in _man212 and 'android.intent.action.MY_PACKAGE_REPLACED' in _man212
           and 'android:stopWithTask="false"' in _man212 and "CALL_PHONE" not in _man212,
-          "v2.25.12: Manifest RECEIVE_BOOT_COMPLETED/MonitorRestartReceiver/stopWithTask=false 없음")
+          "v2.25.13: Manifest RECEIVE_BOOT_COMPLETED/MonitorRestartReceiver/stopWithTask=false 없음")
     check(all(k in _svc212 for k in (
               "public void onTaskRemoved(Intent rootIntent)", "scheduleRestartAlarm(1500L);",
               'POLL_WAKE_TAG = "rider_voice:monitor_poll";', "PowerManager.PARTIAL_WAKE_LOCK",
@@ -1180,38 +1180,38 @@ def main() -> int:
               "am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);",
               "public static void pokeUrgentPoll(Context ctx)", "schedulePollAlarm(URGENT_POLL_INTERVAL_MS);",
               "Intent.ACTION_SCREEN_OFF.equals(a)", "Intent.ACTION_SCREEN_ON.equals(a)", "releasePollWakeLock();", "cancelPollAlarm();")),
-          "v2.25.12: RiderMonitorService onTaskRemoved/화면 꺼짐 PARTIAL_WAKE_LOCK/알람 백업 깨우기 없음")
+          "v2.25.13: RiderMonitorService onTaskRemoved/화면 꺼짐 PARTIAL_WAKE_LOCK/알람 백업 깨우기 없음")
     check("static final long WEB_FRONT_FRESH_MS = 15000L;" in _svc212
           and "boolean webFrontFresh = (now - prefs.getLong(KEY_WEB_FRONT_AT, 0L)) < WEB_FRONT_FRESH_MS;" in _svc212
           and 'if (webFrontFresh && appForeground && screenOnUnlocked && !splashOn) { setUrgentResult("defer_web"); return; }' in _svc212
           and "public static void markWebForeground(Context ctx, boolean foreground)" in _svc212
           and "public static boolean isWebForegroundFresh(Context ctx)" in _svc212
           and "public static void touchWebForeground(Context ctx)" in _svc212,
-          "v2.25.12: RiderMonitorService WebView 하트비트(web_front_at) 경합 차단 없음")
+          "v2.25.13: RiderMonitorService WebView 하트비트(web_front_at) 경합 차단 없음")
     check(all(k in _svc212 for k in ('setUrgentResult("not_running")', 'setUrgentResult("urgent_off")', 'setUrgentResult("no_config")',
                                      'setUrgentResult("http_fail")', 'setUrgentResult("parse_fail")', 'setUrgentResult("no_new")',
                                      'setUrgentResult("alerts_off")', 'setUrgentResult("fired")',
                                      'KEY_LAST_URGENT_RESULT = "last_urgent_result"', 'KEY_URGENT_POLL_COUNT = "urgent_poll_count"',
                                      'KEY_SERVICE_STARTED_AT = "service_started_at"', 'KEY_MONITOR_USER_STOPPED = "monitor_user_stopped"')),
-          "v2.25.12: RiderMonitorService 폴링 결과 진단 코드(prefs) 없음")
+          "v2.25.13: RiderMonitorService 폴링 결과 진단 코드(prefs) 없음")
     check('static String urgentNotificationTitle(String body) {\n        return "긴급 알림";\n    }' in _svc212
           and 'new NotificationChannel(CHANNEL_URGENT, "긴급 알림", NotificationManager.IMPORTANCE_HIGH)' in _svc212
           and 'new NotificationChannel(CHANNEL_URGENT_V2, "긴급 알림", NotificationManager.IMPORTANCE_HIGH)' in _svc212
           and 'badge.setText("긴급 알림");' in _svc212 and 'return "🚨 라이더 보이스";' not in _svc212,
-          "v2.25.12: 긴급 알림 제목/채널/오버레이 배지가 '긴급 알림' 하나로 고정되지 않음")
+          "v2.25.13: 긴급 알림 제목/채널/오버레이 배지가 '긴급 알림' 하나로 고정되지 않음")
     check("static String urgentBodyText(String body)" in _svc212 and 'String text = urgentBodyText(body);' in _svc212
           and 'static String urgentSpeechText(String region, String body) {\n        return urgentBodyText(body);\n    }' in _svc212,
-          "v2.25.12: 긴급 본문 정리(urgentBodyText) 없음")
+          "v2.25.13: 긴급 본문 정리(urgentBodyText) 없음")
     check("RiderMonitorService.markWebForeground(this, true);" in _act212
           and _act212.count("RiderMonitorService.markWebForeground(this, false);") >= 2
           and _act212.count("notifyWebAppState(false);") >= 2 and "public void onStop()" in _act212
           and "window.__rvNativeAppState" in _act212,
-          "v2.25.12: MainActivity onPause/onStop → appForeground=false · web_front_at=0 · __rvNativeAppState 알림 없음")
+          "v2.25.13: MainActivity onPause/onStop → appForeground=false · web_front_at=0 · __rvNativeAppState 알림 없음")
     check("!RiderMonitorService.isAppForeground() || !RiderMonitorService.isWebForegroundFresh(getContext())" in _plg212
           and "public void webFrontPing(PluginCall call)" in _plg212
           and 'o.put("monitorUserStopped"' in _plg212 and 'o.put("lastUrgentResult"' in _plg212
           and 'o.put("pollWakeLockHeld"' in _plg212 and 'o.put("webFrontAt"' in _plg212,
-          "v2.25.12: RiderNativePlugin markUrgentSeen 가드/webFrontPing/진단 필드 없음")
+          "v2.25.13: RiderNativePlugin markUrgentSeen 가드/webFrontPing/진단 필드 없음")
     check("if (riderNativePlugin() && push.nativeForeground === false) return;" in app_js_www
           and "function rvNativeAppState(fg) {" in app_js_www and "window.__rvNativeAppState = rvNativeAppState;" in app_js_www
           and "riderNativeCall('webFrontPing', {}).catch(function () {});" in app_js_www
@@ -1221,23 +1221,70 @@ def main() -> int:
           and "badge.textContent = '긴급 알림';" in app_js_www and "badge.textContent = '🚨 긴급';" not in app_js_www
           and "function cleanUrgentAutoBody(text) {" in app_js_www
           and "A.cleanLine(cleanUrgentAutoBody(payload.body || ''), COMMUNITY_MAX_BODY)" in app_js_www,
-          "v2.25.12: app.js 뒤로 가기 경합 차단/자동 감시/긴급 알림 배지/자동 문구 정리 없음")
+          "v2.25.13: app.js 뒤로 가기 경합 차단/자동 감시/긴급 알림 배지/자동 문구 정리 없음")
     check("var PUSH_TITLE = '긴급 알림';" in sw_js_www and "function swCleanUrgentBody(text) {" in sw_js_www
           and "var body = swCleanUrgentBody(p.body || '');" in sw_js_www
           and "body: swCleanUrgentBody(String(data.body || '')).slice(0, 120)," in sw_js_www
           and "title: PUSH_TITLE," in sw_js_www and "var PUSH_TITLE = '🚨 라이더 보이스';" not in sw_js_www,
-          "v2.25.12: sw.js PUSH_TITLE '긴급 알림'·swCleanUrgentBody 없음")
+          "v2.25.13: sw.js PUSH_TITLE '긴급 알림'·swCleanUrgentBody 없음")
     _edge212p = ROOT / ".." / "rider_voice_app" / "supabase" / "functions" / "send-urgent-push" / "index.ts"
     if _edge212p.is_file():
         _et212 = _edge212p.read_text(encoding="utf-8")
         check("title: '긴급 알림'," in _et212 and "body: text," in _et212 and "🚨 라이더 보이스" not in _et212
               and "hasEnforcement" not in _et212,
-              "v2.25.12: send-urgent-push 로컬 소스 제목 '긴급 알림' 아님")
+              "v2.25.13: send-urgent-push 로컬 소스 제목 '긴급 알림' 아님")
     check('id="aiCallBtn"' in app_html_www and '🤖 AI 전화 하기' in app_html_www
           and 'id="toggleUrgentSound"' in app_html_www and 'id="urgentTtsSwitch"' not in app_html_www
           and ".urgent-toggle { flex-wrap: wrap; row-gap: 6px; }" in css_www,
-          "v2.25.12: 금지 사항(금지된 스위치·AI 전화 버튼·큰글씨 CSS) 위반")
-    notes.append("v2.25.12: 🚨 앱을 안 열어도 긴급 팝업 — behind WebView markUrgentSeen 가드 · webFrontPing 하트비트 · 자동 감시 시작 · 화면 꺼짐 PARTIAL_WAKE_LOCK(rider_voice:monitor_poll) · AlarmManager.setAndAllowWhileIdle 10초 백업 · onTaskRemoved/BOOT_COMPLETED/MY_PACKAGE_REPLACED 재시작 · last_urgent_result 진단 · 제목·채널·오버레이·배지 '긴급 알림' · swCleanUrgentBody/cleanUrgentAutoBody/urgentBodyText")
+          "v2.25.13: 금지 사항(금지된 스위치·AI 전화 버튼·큰글씨 CSS) 위반")
+    notes.append("v2.25.13: 🚨 앱을 안 열어도 긴급 팝업 — behind WebView markUrgentSeen 가드 · webFrontPing 하트비트 · 자동 감시 시작 · 화면 꺼짐 PARTIAL_WAKE_LOCK(rider_voice:monitor_poll) · AlarmManager.setAndAllowWhileIdle 10초 백업 · onTaskRemoved/BOOT_COMPLETED/MY_PACKAGE_REPLACED 재시작 · last_urgent_result 진단 · 제목·채널·오버레이·배지 '긴급 알림' · swCleanUrgentBody/cleanUrgentAutoBody/urgentBodyText")
+
+    # ── v2.25.13: 🔇 보낸 폰 자기 긴급 알림 재울림 차단 + 옛 '긴급 단속 알림' 문구 제거 ──
+    _own_app = all(k in app_js_www for k in (
+        "urgentOwn: 'rider_voice_urgent_own_v1'", "var URGENT_OWN_TTL_MS = 10 * 60 * 1000;",
+        "function rememberOwnUrgentId(id) {", "function isOwnUrgentId(id, now) {", "function isOwnUrgentPayload(post) {",
+        "if (isOwnUrgentId(id)) { markUrgentRead(id); continue; }",
+        "if (isOwnUrgentPayload(post)) { if (post.id && post.id !== 'push') markUrgentRead(post.id); return post; }",
+        "riderNativeCall('markOwnUrgentPost', { id: key })", "type: 'SET_OWN_URGENT'",
+        "excludeEndpoint: String(push.ownEndpoint || '')", "notifySwOwnUrgent();"))
+    check(_own_app, "v2.25.13: app.js 보낸 폰 자기 긴급 글 id 기억/스킵(인앱·웹푸시·SW·네이티브) 없음")
+    check(_own_app
+          and app_js_www.count("rememberOwnUrgentId(") >= 5
+          and app_js_www.count("sendUrgentPushDirect(urgentPushRecordFromInsert(res, payload") == 2,
+          "v2.25.13: 긴급 글 INSERT 뒤 row id 기억(2곳)·데모(2곳) 누락")
+    check('긴급 단속 알림을 올렸어요' not in app_js_www
+          and '긴급 알림을 올렸어요. 근처 기사님들께 큰 소리로 알려 드려요.' in app_js_www
+          and 'aria-label="긴급 알림 듣기"' in app_html_www
+          and 'aria-label="긴급 알림 올리기"' in app_html_www
+          and 'aria-label="긴급 알림 말로 올리기"' in app_html_www,
+          "v2.25.13: 긴급 표시면 옛 '긴급 단속 알림' 문구 남음")
+    check("var clientOwnUrgentIds = [];" in sw_js_www and "function swIsOwnUrgentId(postId, ownIds) {" in sw_js_www
+          and "function swReadOwnUrgentIds() {" in sw_js_www
+          and "if (p.postId && swIsOwnUrgentId(p.postId, ownIds)) return;" in sw_js_www
+          and "if (d && d.type === 'SET_OWN_URGENT') {" in sw_js_www
+          and "var showPush = function (alertsOnNow, ownIds) {" in sw_js_www
+          and "return swReadOwnUrgentIds().then(function (ownIds) { return showPush(alertsOnNow, ownIds); });" in sw_js_www,
+          "v2.25.13: sw.js 내 긴급 글 id 스킵(SET_OWN_URGENT·swIsOwnUrgentId) 없음")
+    check('KEY_OWN_URGENT_IDS = "own_urgent_ids"' in _svc212 and "OWN_URGENT_TTL_MS = 10L * 60L * 1000L;" in _svc212
+          and "OWN_URGENT_MAX = 10;" in _svc212 and "private List<String> loadOwnUrgentIds(long now)" in _svc212
+          and "if (ownIds.contains(id)) { addSeenId(seen, id); ownSkipped = true; continue; }" in _svc212
+          and 'if (ownSkipped) { saveSeenUrgentIds(seen); setUrgentResult("own_post"); return; }' in _svc212,
+          "v2.25.13: RiderMonitorService pollUrgentOnce 자기 글 id 스킵(own_post) 없음")
+    check("public void markOwnUrgentPost(PluginCall call)" in _plg212
+          and "RiderMonitorService.KEY_OWN_URGENT_IDS" in _plg212 and "RiderMonitorService.OWN_URGENT_TTL_MS" in _plg212,
+          "v2.25.13: RiderNativePlugin.markOwnUrgentPost 없음")
+    _cloudp = ROOT.parent / "rider_voice_app" / "cloud.js"
+    _cloudsrc = _cloudp.read_text(encoding="utf-8") if _cloudp.is_file() else ""
+    check("JSON.stringify({ postId: postId, record: record, scope: scope, excludeEndpoint: excludeEndpoint })" in _cloudsrc
+          and "if (!/^https:\\/\\//i.test(excludeEndpoint) || excludeEndpoint.length < 20) excludeEndpoint = '';" in _cloudsrc,
+          "v2.25.13: cloud.js excludeEndpoint 없음")
+    if _edge212p.is_file():
+        check("let excludeEndpoint = typeof body.excludeEndpoint === 'string' ? body.excludeEndpoint.trim() : '';" in _et212
+              and "if (excludeEndpoint) rows = rows.filter((row) => row && row.endpoint !== excludeEndpoint);" in _et212
+              and ".select('id,body,region,urgent,hidden,created_at,urgent_token')" in _et212
+              and "title: '긴급 알림'," in _et212 and "body: text," in _et212,
+              "v2.25.13: send-urgent-push excludeEndpoint/제목 '긴급 알림' 아님")
+    notes.append("v2.25.13: 🔇 보낸 폰 자기 긴급 알림 재울림 차단 — own_urgent_ids(rider_voice_urgent_own_v1 10분·10건) · markOwnUrgentPost → pollUrgentOnce own_post 조용히 seen · handleUrgentPushPayload isOwnUrgentPayload 조용히 markUrgentRead · sw.js SET_OWN_URGENT/swIsOwnUrgentId · excludeEndpoint(내 크롬 웹푸시 구독 제외) · 긴급 표시면 '긴급 단속 알림' 0")
 
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
@@ -1328,7 +1375,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22512")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22513")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:

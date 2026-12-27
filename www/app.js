@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.12)
+ * 라이더 보이스 - app.js (v2.25.13)
+ * v2.25.13: 🔇 보낸 폰 자기 긴급 알림 재울림 차단 + 옛 '긴급 단속 알림' 문구 제거 — 2026-12-27 19:52~ 사장님 통화(v2.25.12 설치 후): "긴급 알림 보내면. 내 폰에서는. 한번 다시 멘트가 나오는 게. 긴급 단속 알림. 길이 미끄러워, 이렇게 또 한번 나와. 내 폰에서만." ① 원인: 라이브 send-urgent-push(미재배포 v2.19.3) 옛 제목 '🚨 긴급 단속 알림 · <지역>' 이 보낸 폰에 남은 크롬 웹푸시(구 PWA) 구독으로 배달 + 전경 서비스(RiderMonitorService.pollUrgentOnce)는 self 글 id 를 몰라 보낸 폰에서도 자기 글을 다시 울림 + 웹푸시 경로(handleUrgentPushPayload)에도 자기 글 검사 없음 ② 내가 방금 올린 긴급 글 id(INSERT 응답 row id)를 localStorage urgentOwn(10분 · 최신 10건)에 기억(rememberOwnUrgentId · isOwnUrgentId · isOwnUrgentPayload) → 인앱(maybeAlertUrgentPost) · 웹푸시(handleUrgentPushPayload)에서 그 id/본문이면 조용히 markUrgentRead(seen)만 하고 긴급 바·띵동!·진동·음성·알림함 0 ③ APK: RiderNative.markOwnUrgentPost(id) → 서비스 own_urgent_ids → pollUrgentOnce 가 own_post 로 조용히 seen 처리 · Web Push SW: SET_OWN_URGENT + IndexedDB ownUrgentIds → sw.js push 핸들러가 자기 글 푸시는 알림·URGENT_SPEAK 0 ④ sendUrgentPushDirect 요청에 excludeEndpoint(내 크롬 구독 endpoint)를 실어 로컬/라이브 send-urgent-push 가 보낸 폰 웹푸시를 빼게 함 ⑤ 긴급 글 올림 안내 추 '긴급 단속 알림' 문구 → '긴급 알림을 올렸어요' · 긴급 듣기 배너 aria-label '긴급 알림 듣기' · 정적 캐시 v90 · SW_APP_VERSION = 'v2.25.13'
  * v2.25.12: 🚨 앱을 안 열어도(뒤로 가기·홈·화면 꺼짐) 긴급 팝업이 반드시 뜨게 + 알림 겉문구 '긴급 알림' 하나로 통일 — ① 백그라운드 WebView 가 긴급 글을 먼저 보고 markUrgentRead/markUrgentSeen 으로 서비스 알림을 가로채던 경합 차단: MainActivity.onPause/onStop → window.__rvNativeAppState(false) → maybeAlertUrgentPost 즉시 중단, 네이티브 markUrgentSeen 도 앱이 앞이고 하트비트가 살아 있을 때만 받음 · 앱이 앞일 때만 3초마다 webFrontPing 하트비트 ② 앱을 열 때 감시가 꺼져 있고 한 번도 직접 끈 적이 없으며(monitorUserStopped !== true) 🔔 알림 받기 + 위치·알림 권한이 있으면 배달 중 감시 자동 시작 · 죽은 서비스는 다시 켜고(prefRunning) ③ 백그라운드 서비스가 이미 알린 긴급 글(lastUrgentAlertId)은 앱을 열어도 중복 낭독하지 않음 ④ 긴급 바 배지 '🚨 긴급' → '긴급 알림' · 구서버 자동 문구('긴급 알림이에요' 등)는 cleanUrgentAutoBody 로 빈값 처리 ⑤ 긴급 감지는 서비스(RiderMonitorService)가 화면 꺼짐 PARTIAL_WAKE_LOCK · 10초 알람 백업 · onTaskRemoved/BOOT_COMPLETED 재시작으로 직접 처리 · 정적 캐시 v89 · SW_APP_VERSION = 'v2.25.12'
  * v2.25.11: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 — 2026-12-27 14:16~14:23 사장님 사진 제보("이거 어디가 문제인지 알겠지?" → "Okay."): ① 배달 중 감시(.urgent-toggle.push-toggle) 안 상태 띠(.urgent-toggle-state) '켜짐 · 화면 꺼져도 긴급·후면 알림' 이 큰 글씨에서 버튼 좌우로 삐져나옴 ② 🔔 알림 받기 미읽음 배지(#inboxBadge) 위·오른쪽 잘림 → **JS 변경 없음(styles.css 만 수정)** · 버전 표기만 v2.25.11
  * v2.25.10: 🔄 APK 에서 새 버전 배지 헛뜸 수정 — 2026-12-27 14:06 사장님 사진 제보: 설정에 이미 v2.25.9 로 업데이트됐는데 화면 위 파란 🔄 새 버전 있음 — 업데이트 배지가 안 사라져 제목·알림 받기를 가림. ① showUpdateBadge(show): isApkUpdateMode() 이면 항상 hidden=true(APK 는 배지 절대 안 띄움) ② markUpdateReady(worker): APK 이면 waiting=false · 배지 숨김 · updateVoice 대기/재시도 해제 · #appUpdateStatus=APK_UPDATE_NOTE 유지 · worker 에 SKIP_WAITING 만 조용히 전송하고 return ③ watchServiceWorkerUpdates: APK 이면 statechange installed 에서 SKIP_WAITING 만 조용히 전송(배지·음성 없음) ④ queueUpdateVoice/flushUpdateVoicePending/noteUpdateReadyVersion: APK 이면 pending=false·clearUpdateVoiceRetry·tries=0 후 false(새 버전 음성 절대 재생 안 함) ⑤ registerSW: navigator.serviceWorker controllerchange 리스너(중복 방지 swControllerChangeBound) — 새 워커가 이미 활성화(clients.claim/skipWaiting)됐으면 updateState.waiting=false · showUpdateBadge(false) ⑥ 웹/PWA 업데이트(onAppUpdateClick→applyAppUpdate · #updateBadge 클릭 · UPDATE_VOICE_MSG)는 그대로
@@ -297,6 +298,7 @@
     urgentRead: 'rider_voice_urgent_read_v1',
     urgentCooldown: 'rider_voice_urgent_cooldown_v1',
     urgentDedupe: 'rider_voice_urgent_dedupe_v1',   // v2.18.1: 마지막 긴급 글 { region, body, at } — 같은 곳·같은 문구 30초 중복 방지
+    urgentOwn: 'rider_voice_urgent_own_v1',   // v2.25.13: 🔇 내가 방금 올린 긴급 글 [{ id, at }] — 보낸 폰 자기 글 재울림 0 (10분 · 최신 10건)
     alertInbox: 'rider_voice_alert_inbox_v1',   // v2.16.5: 🔔 알림함 (긴급·공지 모아보기 · 최대 100건 · 최신순)
     rearAlertLog: 'rider_voice_rear_alert_log_v1',   // v2.17.29: 📋 최근 후면 카메라 알림 기록 (최대 20건 · 재발 확정 진단용)
     errandRequester: 'rider_voice_errand_requester_v1',   // v2.19.0: 🙋 심부름 요청자 토큰 (취소·완료·라이더 연락처 확인용)
@@ -318,12 +320,14 @@
   var URGENT_COOLDOWN_MS = 10 * 1000;        // 긴급 글은 10초에 1번만 (같은 기기) — v2.18.1: 30초 → 10초 (v2.17.22: 2분 → 30초)
   var URGENT_DUPLICATE_WINDOW_MS = 30 * 1000;  // v2.18.1: 같은 region + 같은 body 는 30초 안에 두 번 올릴 수 없다 (알림 폭탄 방지 · 다른 곳·다른 문구는 10초 만에 바로)
   var URGENT_BAR_SHOW_MS = 10000;            // v2.25.0: 하단 빨간 긴급 바가 머무는 시간 — 10초 유지 (화면이 실제로 보일 때부터 10초 · 2026-12-26 02:38 사장님 "아니, 그대로 10초 해.")
+  var URGENT_OWN_TTL_MS = 10 * 60 * 1000;    // v2.25.13: 🔇 내가 올린 긴급 글 id 기억 10분 — 보낸 폰 자기 글 재울림 차단
+  var URGENT_OWN_MAX = 10;                   // 최신 10건만
   // v2.16.5 🔔 알림함 — 받은 긴급·공지 알림 모아보기 (최대 100건 · 최신순)
   var INBOX_MAX = 100;
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.12';
+  var APP_VERSION = 'v2.25.13';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -332,7 +336,7 @@
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
   // v2.16.1 💌 친구 초대 — v2.25.6: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2256 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22512';
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22513';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -4627,6 +4631,97 @@
     return String((p && p.body) || '') === so.body && postNickname(p) === so.nickname;
   }
 
+  /* ── v2.25.13 🔇 보낸 폰 자기 긴급 알림 재울림 차단 ──
+   *  · 긴급 글을 올리면 INSERT 응답 row id 를 '내가 방금 올린 긴급 글'로 기억한다 (localStorage urgentOwn · 10분 · 최신 10건).
+   *  · 인앱(maybeAlertUrgentPost) · 웹푸시(handleUrgentPushPayload) · 서비스워커(sw.js SET_OWN_URGENT + IndexedDB) ·
+   *    네이티브 감시 서비스(RiderNative.markOwnUrgentPost → RiderMonitorService.pollUrgentOnce)가 모두 그 id 를 건너뛰고
+   *    조용히 seen(읽음)만 기록한다 — 알림·소리·진동·오버레이 0. 다른 폰의 글은 그대로 알린다. */
+  function loadOwnUrgentIds() {
+    var arr = readJSON(KEYS.urgentOwn, []);
+    var now = Date.now();
+    var out = [];
+    if (!Array.isArray(arr)) return out;
+    for (var i = 0; i < arr.length; i++) {
+      var it = arr[i];
+      if (!it) continue;
+      if (typeof it === 'string') it = { id: it, at: now };
+      var id = String(it.id || '').trim();
+      var at = Number(it.at || 0) || now;
+      if (!id) continue;
+      if (now - at > URGENT_OWN_TTL_MS) continue;
+      out.push({ id: id, at: at });
+    }
+    return out.slice(-URGENT_OWN_MAX);
+  }
+  function saveOwnUrgentIds(list) {
+    try { writeJSON(KEYS.urgentOwn, (list || []).slice(-URGENT_OWN_MAX)); } catch (e) {}
+  }
+  function isOwnUrgentId(id, now) {
+    var key = String(id || '').trim();
+    if (!key || key === 'push') return false;
+    var t = Number(now || Date.now());
+    var list = loadOwnUrgentIds();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === key) return (t - list[i].at) <= URGENT_OWN_TTL_MS;
+    }
+    return false;
+  }
+  // 웹푸시 payload 에 postId 가 없을 때(post.id === 'push')도 본문으로 내 긴급 글인지 확인한다
+  function isOwnUrgentPayload(post) {
+    var pid = String((post && post.id) || '');
+    if (pid && pid !== 'push' && isOwnUrgentId(pid)) return true;
+    var so = urgent.ownPending;
+    if (!so) return false;
+    if (Date.now() - so.at > 120000) { urgent.ownPending = null; return false; }
+    return String((post && post.body) || '') === String(so.body || '');
+  }
+  // 서비스워커(sw.js)와 같은 IndexedDB(rider_voice_sw_kv_v1/kv 'ownUrgentIds')에 적어 둔다 — push 핸들러가 읽는다
+  function writeSwOwnUrgentIds(ids) {
+    try {
+      if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') return;
+      var req = indexedDB.open(SW_KV_DB, 1);
+      req.onupgradeneeded = function () { try { var db = req.result; if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv'); } catch (e) {} };
+      req.onerror = function () {};
+      req.onsuccess = function () {
+        try {
+          var db = req.result;
+          if (!db.objectStoreNames.contains('kv')) { try { db.close(); } catch (e) {} return; }
+          var tx = db.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put(ids || [], 'ownUrgentIds');
+          tx.oncomplete = function () { try { db.close(); } catch (e) {} };
+          tx.onerror = function () { try { db.close(); } catch (e) {} };
+        } catch (e) { try { req.result.close(); } catch (e2) {} }
+      };
+    } catch (e) {}
+  }
+  function notifySwOwnUrgent(list) {
+    try {
+      var ids = (list || loadOwnUrgentIds()).map(function (it) { return String(it.id || ''); });
+      writeSwOwnUrgentIds(ids);
+      if (typeof navigator === 'undefined' || !navigator.serviceWorker) return;
+      var send = function (reg) {
+        try { if (reg && reg.active && typeof reg.active.postMessage === 'function') reg.active.postMessage({ type: 'SET_OWN_URGENT', ids: ids }); } catch (e) {}
+      };
+      if (navigator.serviceWorker.ready && typeof navigator.serviceWorker.ready.then === 'function') {
+        navigator.serviceWorker.ready.then(function (reg) { send(reg); }, function () {});
+      }
+    } catch (e) {}
+  }
+  function rememberOwnUrgentId(id) {
+    var key = String(id || '').trim();
+    if (!key || key === 'push') return false;
+    var list = loadOwnUrgentIds();
+    var out = [];
+    for (var i = 0; i < list.length; i++) { if (list[i].id !== key) out.push(list[i]); }
+    out.push({ id: key, at: Date.now() });
+    saveOwnUrgentIds(out);
+    // APK: 전경 서비스(RiderMonitorService.pollUrgentOnce)도 자기 글 id 를 건너뛴다
+    if (riderNativePlugin()) { try { riderNativeCall('markOwnUrgentPost', { id: key }); } catch (e) {} }
+    // Web Push 서비스워커(sw.js)도 push 핸들러에서 그 글을 건너뛴다
+    notifySwOwnUrgent(out);
+    return true;
+  }
+
   function cloudCommunityErrorMessage(res) {
     try {
       var j = res && res.json;
@@ -4852,6 +4947,7 @@
       var id = String(p.id || '');
       if (!id) continue;
       if (state.urgentRead[id]) continue;
+      if (isOwnUrgentId(id)) { markUrgentRead(id); continue; }   // v2.25.13: 내가 올린 긴급 글 id — 보낸 폰에서 다시 울리지 않는다
       if (isOwnUrgentPending(p)) { markUrgentRead(id); urgent.ownPending = null; continue; }
       if (!best || postTimeMs(p.created_at) > postTimeMs(best.created_at)) best = p;
     }
@@ -6783,6 +6879,9 @@
       if (!res.ok) return { ok: false, message: '올리지 못했어요: ' + C.apiErrorMessage(res.status, res.json) };
       recordUrgentPosted(place, body);
       urgent.ownPending = { body: body, nickname: nickname, at: Date.now() };
+      // v2.25.13: 🔇 이 기기에서 올린 긴급 글 id 를 기억 — 보낸 폰(인앱·웹푸시·서비스워커·전경 서비스)에서 다시 울리지 않는다
+      var ownUrgentRow = null; try { ownUrgentRow = C.parseInsertedRow(res && res.json); } catch (eOwn) { ownUrgentRow = null; }
+      if (ownUrgentRow && ownUrgentRow.id) rememberOwnUrgentId(ownUrgentRow.id);
       // v2.16.3: Database Webhook 이 안 불리는 경우를 대비해 앱에서도 send-urgent-push 직접 호출 (fire-and-forget)
       if (urgentSaved) sendUrgentPushDirect(urgentPushRecordFromInsert(res, payload, { region: place, body: body, nickname: nickname, scope: senderScope }));
       await loadCommunity({ silent: true });
@@ -6809,6 +6908,7 @@
     state.communityLastTopId = post.id;
     recordUrgentPosted(place, body);
     urgent.ownPending = { body: body, nickname: nickname, at: Date.now() };
+    rememberOwnUrgentId(post.id);   // v2.25.13: 🔇 내가 올린 긴급 글 id — 보낸 폰에서 다시 울리지 않는다
     renderCommunity();
     maybeAlertUrgentPost();   // 내가 올린 글이므로 소리 없이 읽음 처리만 된다
     return { ok: true, urgentSaved: true, message: '' };
@@ -6940,6 +7040,7 @@
 
   var push = {
     subscribed: false,
+    ownEndpoint: '',            // v2.25.13: 이 기기의 웹푸시 구독 endpoint — 긴급 글 올릴 때 서버에 excludeEndpoint 로 넘겨 보낸 폰 재울림 0
     busy: false,
     bannerPost: null,
     startTimer: null,
@@ -7267,6 +7368,8 @@
       body: (row && row.body) || p.body || f.body || '',
       nickname: (row && row.nickname) || p.nickname || f.nickname || '',
       urgent: true,
+      // v2.25.13: 내 크롬 웹푸시 구독(endpoint)이 있으면 서버(send-urgent-push)가 그 구독에는 보내지 않는다 — 보낸 폰 재울림 0
+      excludeEndpoint: String(push.ownEndpoint || ''),
       created_at: (row && row.created_at) || new Date().toISOString()
     };
   }
@@ -7348,6 +7451,7 @@
           await unregisterPushSubscription(ep);
         }
         push.subscribed = false;
+        push.ownEndpoint = '';
         updatePushUI();
         toast('꺼져 있을 때도 긴급 알림을 껐어요');
       } catch (e) {
@@ -7380,6 +7484,7 @@
         return;
       }
       push.subscribed = true;
+      push.ownEndpoint = String((sub && sub.endpoint) || '');
       updatePushUI();
       toast('이제 꺼져 있을 때도 긴급 단속 알림을 받아요. 상단 알림의 🔊 듣기를 누르면 바로 읽어 드려요.');
     } catch (e) {
@@ -7433,6 +7538,7 @@
       if (!reg || !reg.pushManager || typeof reg.pushManager.getSubscription !== 'function') { updatePushUI(); return; }
       return reg.pushManager.getSubscription().then(function (sub) {
         push.subscribed = !!(sub && sub.endpoint);
+        push.ownEndpoint = (sub && sub.endpoint) ? String(sub.endpoint) : '';
         updatePushUI();
       });
     }).catch(function () {});
@@ -7504,6 +7610,8 @@
 
   function handleUrgentPushPayload(payload, opts) {
     var post = pushPostFromPayload(payload);
+    // v2.25.13: 🔇 내가 방금 올린 긴급 글(보낸 폰)이면 웹푸시 경로에서도 다시 울리지 않는다 — 조용히 읽음(seen)만 기록
+    if (isOwnUrgentPayload(post)) { if (post.id && post.id !== 'push') markUrgentRead(post.id); return post; }
     // v2.17.15: 푸시 payload 의 scope/region 이 내 기본 지역과 다르면 표시·낭독·배너·알림함 모두 하지 않는다 (클라이언트 이중 방어)
     var payloadScope = String((payload && payload.scope) || '').trim();
     var pushSenderScope = payloadScope ? regionScopeOf(payloadScope) : regionScopeOf(post.region);
@@ -7875,7 +7983,7 @@
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
   // v2.25.6: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2256 캐시 무효화)
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22512';
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22513';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 
@@ -9635,13 +9743,16 @@
           urgent.ownPending = { body: body, nickname: nickname, at: Date.now() };
           state.communityUrgent = false;
           updateCommunityUrgentUI();
+          // v2.25.13: 🔇 이 기기에서 올린 긴급 글 id 를 기억 — 보낸 폰에서 다시 울리지 않는다
+          var ownUrgentRow2 = null; try { ownUrgentRow2 = C.parseInsertedRow(res && res.json); } catch (eOwn2) { ownUrgentRow2 = null; }
+          if (ownUrgentRow2 && ownUrgentRow2.id) rememberOwnUrgentId(ownUrgentRow2.id);
           // v2.16.3: Database Webhook 이 안 불리는 경우를 대비해 앱에서도 send-urgent-push 직접 호출 (fire-and-forget)
           sendUrgentPushDirect(urgentPushRecordFromInsert(res, payload, { region: region, body: body, nickname: nickname, scope: viewerRegionScope() }));
         }
         note.hidden = urgentPost && urgentSaved ? false : true;
         if (urgentPost && urgentSaved) {
           note.className = 'form-note is-ok';
-          note.textContent = '긴급 단속 알림을 올렸어요. 근처 기사님들께 큰 소리로 알려 드려요.';
+          note.textContent = '긴급 알림을 올렸어요. 근처 기사님들께 큰 소리로 알려 드려요.';
         } else if (urgentPost && !urgentSaved) {
           note.hidden = false;
           note.className = 'form-note is-error';
@@ -9685,6 +9796,7 @@
       if (urgentPost) {
         recordUrgentPosted(region, dupBody);
         urgent.ownPending = { body: body, nickname: nickname, at: Date.now() };
+        rememberOwnUrgentId(post.id);   // v2.25.13: 🔇 내가 올린 긴급 글 id — 보낸 폰에서 다시 울리지 않는다
         state.communityUrgent = false;
         updateCommunityUrgentUI();
       }
@@ -9700,7 +9812,7 @@
       }
       note.hidden = false;
       note.className = 'form-note is-ok';
-      note.textContent = urgentPost ? '긴급 단속 알림을 올렸어요. (체험 모드 · 이 기기에만 저장)' : '올렸어요. (체험 모드 · 이 기기에만 저장)';
+      note.textContent = urgentPost ? '긴급 알림을 올렸어요. (체험 모드 · 이 기기에만 저장)' : '올렸어요. (체험 모드 · 이 기기에만 저장)';
       renderCommunity();
       if (urgentPost) maybeAlertUrgentPost();
       toast(urgentPost ? '긴급 알림을 올렸어요. 근처 기사님들께 큰 소리로 알려 드려요.' : '동네 정보방에 올렸어요');
@@ -10279,6 +10391,7 @@
         if (!reg || !reg.pushManager || typeof reg.pushManager.getSubscription !== 'function') return null;
         return reg.pushManager.getSubscription().then(function (sub) {
           if (!sub) return null;
+          push.ownEndpoint = String(sub.endpoint || '');
           return registerPushSubscription(sub).then(function (r) {
             if (r && r.ok === false) {
               try { if (typeof console !== 'undefined' && console.warn) console.warn('[라이더 보이스] 기본 지역 변경 — 푸시 구독 지역 갱신 실패: ' + (r.message || '알 수 없음')); } catch (e) {}
@@ -16264,6 +16377,7 @@
     initPushState();
     notifySwRegionScope();   // v2.17.15: 서비스워커에 현재 기본 지역 범위를 알려 둔다
     notifySwAlertsSetting();   // v2.19.1: 서비스워커(Web Push)에 알림 받기/끄기 값을 알려 둔다 (IndexedDB + SET_ALERTS)
+    notifySwOwnUrgent();   // v2.25.13: 서비스워커에 내가 올린 긴급 글 id 목록을 알려 둔다 (IndexedDB + SET_OWN_URGENT)
     consumeUrgentSpeakIfAny();
 
     // 지난번에 켜 둔 후면 단속카메라 알림이 있으면 이어서 위치 추적 (권한은 브라우저가 확인)
