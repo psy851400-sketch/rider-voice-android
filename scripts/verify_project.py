@@ -285,12 +285,12 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.25.9';", "www/app.js APP_VERSION 이 v2.25.9 이 아님"),
+        ("var APP_VERSION = 'v2.25.10';", "www/app.js APP_VERSION 이 v2.25.10 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.25.9';" in sw_js_www and "rider-voice-app-v86" in sw_js_www,
-          "www/sw.js 가 v86 / SW_APP_VERSION v2.25.9 이 아님")
+    check("var SW_APP_VERSION = 'v2.25.10';" in sw_js_www and "rider-voice-app-v87" in sw_js_www,
+          "www/sw.js 가 v87 / SW_APP_VERSION v2.25.10 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
@@ -427,7 +427,7 @@ def main() -> int:
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.25.9'" in _vg, "android/variables.gradle appVersionName 이 2.25.9 아님")
+    check("appVersionName = '2.25.10'" in _vg, "android/variables.gradle appVersionName 이 2.25.10 아님")
 
     # ── v2.23.0: 📍 양방향 카메라 도로 위 판정(axisDeg · 횡거리 25m · 진행방향 60°) + gw-133 기둥 실측 재교정 ──
     _gw133n = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
@@ -518,7 +518,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.25.9", "www/index.html 현재 버전 v2.25.9 아님"),
+        ("현재 버전: v2.25.10", "www/index.html 현재 버전 v2.25.10 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -633,8 +633,8 @@ def main() -> int:
     #   · INVITE_TEXT 안내 3줄(ZIP 받기 → 압축 풀기 → 설치) · 기능 100% 무변경(버전 표기만)
     _get_url = "https://steep-disk-8d9a.psy851400.workers.dev/get"
     for needle, msg in [
-        ("var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2259';", "www/app.js INVITE_URL 이 Cloudflare /get?v=2259 가 아님"),
-        ("var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2259';", "www/app.js APK_UPDATE_URL 이 Cloudflare /get?v=2259 가 아님"),
+        ("var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22510';", "www/app.js INVITE_URL 이 Cloudflare /get?v=22510 가 아님"),
+        ("var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22510';", "www/app.js APK_UPDATE_URL 이 Cloudflare /get?v=22510 가 아님"),
         ("1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]", "www/app.js INVITE_TEXT 안내 1번(ZIP 받기) 없음"),
         ("2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)", "www/app.js INVITE_TEXT 안내 2번(압축 풀기·설치) 없음"),
         ("return INVITE_TEXT + '\\n' + INVITE_URL;", "www/app.js inviteFullText() 가 INVITE_TEXT + 줄바꿈 + INVITE_URL 이 아님"),
@@ -646,14 +646,14 @@ def main() -> int:
           "www/app.js 에 옛 GitHub Release 링크가 남아 있음")
     check("url:" not in app_js_www[app_js_www.find("function shareInvite()"):app_js_www.find("function isStandaloneApp", app_js_www.find("function shareInvite()"))],
           "www/app.js shareInvite() 에 url 필드가 생김(text 중복 방지 규칙)")
-    check("var APP_VERSION = 'v2.25.9';" in app_js_www and "var SW_APP_VERSION = 'v2.25.9';" in sw_js_www
-          and "var CACHE_NAME = 'rider-voice-app-v86';" in sw_js_www and "현재 버전: v2.25.9" in app_html_www,
-          "www 버전 표기 v2.25.9 / sw v86 / 현재 버전 v2.25.9 아님")
+    check("var APP_VERSION = 'v2.25.10';" in app_js_www and "var SW_APP_VERSION = 'v2.25.10';" in sw_js_www
+          and "var CACHE_NAME = 'rider-voice-app-v87';" in sw_js_www and "현재 버전: v2.25.10" in app_html_www,
+          "www 버전 표기 v2.25.10 / sw v87 / 현재 버전 v2.25.10 아님")
     _assets_www = sw_js_www.split("var STATIC_ASSETS = [", 1)[1].split("];", 1)[0] if "var STATIC_ASSETS = [" in sw_js_www else ""
     check(bool(_assets_www) and ".apk" not in _assets_www and ".zip" not in _assets_www and "/get" not in _assets_www,
           "www/sw.js 정적 캐시 목록에 zip/apk 가 들어감(금지)")
     _pkg_v = json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version")
-    check(_pkg_v == "2.25.9", f"package.json version 이 2.25.9 이 아님({_pkg_v})")
+    check(_pkg_v == "2.25.10", f"package.json version 이 2.25.10 이 아님({_pkg_v})")
 
     # ── v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 (SYSTEM_ALERT_WINDOW · 앱 안 긴급 바 상단 이동 · 겹침 수정 · 권한 버튼) ──
     check("android.permission.SYSTEM_ALERT_WINDOW" in perms, "Manifest 에 SYSTEM_ALERT_WINDOW 없음")
@@ -1075,6 +1075,47 @@ def main() -> int:
           "v2.25.9: 금지 사항(AI 전화 버튼·CALL_PHONE·새 스위치 없음) 위반")
     notes.append("v2.25.9: 🚨 긴급 알림은 사장님 멘트만(앱·sw·서버·서비스 전부 자동 문구 제거 · 제목 '🚨 라이더 보이스') · sameUrgentRegion 유지 · 긴급 TTS PARTIAL_WAKE_LOCK(rider_voice:urgent_tts · 20초) · USAGE_ALARM+CONTENT_TYPE_SPEECH · KEY_PARAM_STREAM STREAM_ALARM · 끊긴 TTS 1회 재초기화(30초 쿨다운) · PIN 잠금 화면 withTts · 이중 낭독 방지(nativeServiceSpeaksUrgent)")
 
+    # ── v2.25.10: 🔄 APK 새 버전 배지 헛뜸 수정 (isApkUpdateMode 가드 + controllerchange 정리) ──
+    _sub_i = app_js_www.find("function showUpdateBadge(show)")
+    _sub_j = app_js_www.find("async function applyAppUpdate()", _sub_i)
+    _upd210 = app_js_www[_sub_i:_sub_j] if 0 <= _sub_i < _sub_j else ""
+    _sw210_i = app_js_www.find("function queueUpdateVoice(version)")
+    _sw210_j = app_js_www.find("function updateAppStatus(msg)", _sw210_i)
+    _voice210 = app_js_www[_sw210_i:_sw210_j] if 0 <= _sw210_i < _sw210_j else ""
+    _reg210_i = app_js_www.find("var registerSW = function () {")
+    _reg210_j = app_js_www.find("// v2.17.32: 하단 탭 바·긴급 바 높이 동기화", _reg210_i)
+    _reg210 = app_js_www[_reg210_i:_reg210_j] if 0 <= _reg210_i < _reg210_j else ""
+    for needle, msg in [
+        ("if (isApkUpdateMode()) { if (el) el.hidden = true; return; }", "showUpdateBadge APK 가드 없음"),
+        ("updateAppStatus(APK_UPDATE_NOTE);   // 설정 상태 문구는 APK 안내 그대로 유지", "markUpdateReady APK 상태 문구 유지 없음"),
+        ("try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}", "markUpdateReady APK 조용한 SKIP_WAITING 없음"),
+        ("if (isApkUpdateMode()) {\n                // v2.25.10: APK 는 배지·음성 안내 없이 새 워커만 조용히 활성화", "watchServiceWorkerUpdates APK 분기 없음"),
+        ("try { if (typeof nw.postMessage === 'function') nw.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}", "watchServiceWorkerUpdates APK 조용한 SKIP_WAITING 없음"),
+        ("// v2.25.10: APK 에서는 서비스워커 새 버전 음성 안내('새 버전이 있어요…')를 절대 재생하지 않는다\n    if (isApkUpdateMode()) { updateVoice.pending = false; clearUpdateVoiceRetry(); updateVoice.tries = 0; return false; }", "queueUpdateVoice APK 가드 없음"),
+        ("// v2.25.10: APK 는 SW 새 버전 음성 안내 대상이 아니다 — 대기·재시도만 정리하고 끝\n    if (isApkUpdateMode()) { updateVoice.pending = false; clearUpdateVoiceRetry(); updateVoice.tries = 0; return false; }", "flushUpdateVoicePending APK 가드 없음"),
+        ("if (isApkUpdateMode()) { updateVoice.pending = false; clearUpdateVoiceRetry(); updateVoice.tries = 0; return; }   // v2.25.10: APK 에서는 버전 묻기·음성 안내 없음", "noteUpdateReadyVersion APK 가드 없음"),
+    ]:
+        check(needle in _upd210 or needle in _voice210, f"v2.25.10: {msg}")
+    _mr210_i = _upd210.find("function markUpdateReady(worker)")
+    _mr210_j = _upd210.find("function watchServiceWorkerUpdates(reg)", _mr210_i)
+    _mr210 = _upd210[_mr210_i:_mr210_j] if 0 <= _mr210_i < _mr210_j else ""
+    check("if (isApkUpdateMode()) {\n      updateState.waiting = false;\n      showUpdateBadge(false);" in _mr210
+          and "noteUpdateReadyVersion(worker);" in _mr210[_mr210.find("updateState.waiting = true;"):],
+          "v2.25.10: markUpdateReady APK 분기/웹 분기 확인 실패")
+    check("var swControllerChangeBound = false;" in app_js_www
+          and "if (!swControllerChangeBound && typeof navigator.serviceWorker.addEventListener === 'function') {" in _reg210
+          and "navigator.serviceWorker.addEventListener('controllerchange', function () {\n                updateState.waiting = false;\n                showUpdateBadge(false);\n              });" in _reg210,
+          "v2.25.10: controllerchange 리스너(중복 방지 · waiting=false · showUpdateBadge(false)) 없음")
+    check("function applyAppUpdate()" in app_js_www and "var UPDATE_VOICE_MSG = '새 버전이 있어요. 화면 위 업데이트 버튼을 누르면 바로 새 버전으로 바뀌어요.';" in app_js_www
+          and "if (isApkUpdateMode()) { openApkUpdatePage(); return; }\n    applyAppUpdate();" in app_js_www
+          and "updateAppStatus('새 버전이 준비됐어요 — 업데이트 버튼을 누르면 바로 새 버전으로 바뀌어요.');" in _mr210,
+          "v2.25.10: 웹/PWA 업데이트 동작(applyAppUpdate·onAppUpdateClick·UPDATE_VOICE_MSG)이 바뀜")
+    check('id="aiCallBtn"' in app_html_www and '🤖 AI 전화 하기' in app_html_www
+          and "CALL_PHONE" not in (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          and 'id="toggleUrgentSound"' in app_html_www and 'id="urgentTtsSwitch"' not in app_html_www,
+          "v2.25.10: 금지 사항(AI 전화 버튼·CALL_PHONE·새 스위치 없음) 위반")
+    notes.append("v2.25.10: 🔄 APK 새 버전 배지 헛뜸 수정 — showUpdateBadge/markUpdateReady/watchServiceWorkerUpdates/queueUpdateVoice/flushUpdateVoicePending/noteUpdateReadyVersion 에 isApkUpdateMode 가드 · APK 는 #updateBadge 절대 안 띄우고 SKIP_WAITING 만 조용히 전송 · #appUpdateStatus=APK_UPDATE_NOTE 유지 · registerSW controllerchange(중복 방지 swControllerChangeBound) → waiting=false · showUpdateBadge(false) · 웹/PWA 업데이트 그대로")
+
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
     check(smap.get("app_name") == "라이더 보이스", "app_name")
@@ -1164,7 +1205,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22509")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22510")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:

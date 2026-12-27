@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.9)
+ * 라이더 보이스 - app.js (v2.25.10)
+ * v2.25.10: 🔄 APK 에서 새 버전 배지 헛뜸 수정 — 2026-12-27 14:06 사장님 사진 제보: 설정에 이미 v2.25.9 로 업데이트됐는데 화면 위 파란 🔄 새 버전 있음 — 업데이트 배지가 안 사라져 제목·알림 받기를 가림. ① showUpdateBadge(show): isApkUpdateMode() 이면 항상 hidden=true(APK 는 배지 절대 안 띄움) ② markUpdateReady(worker): APK 이면 waiting=false · 배지 숨김 · updateVoice 대기/재시도 해제 · #appUpdateStatus=APK_UPDATE_NOTE 유지 · worker 에 SKIP_WAITING 만 조용히 전송하고 return ③ watchServiceWorkerUpdates: APK 이면 statechange installed 에서 SKIP_WAITING 만 조용히 전송(배지·음성 없음) ④ queueUpdateVoice/flushUpdateVoicePending/noteUpdateReadyVersion: APK 이면 pending=false·clearUpdateVoiceRetry·tries=0 후 false(새 버전 음성 절대 재생 안 함) ⑤ registerSW: navigator.serviceWorker controllerchange 리스너(중복 방지 swControllerChangeBound) — 새 워커가 이미 활성화(clients.claim/skipWaiting)됐으면 updateState.waiting=false · showUpdateBadge(false) ⑥ 웹/PWA 업데이트(onAppUpdateClick→applyAppUpdate · #updateBadge 클릭 · UPDATE_VOICE_MSG)는 그대로
  * v2.25.9: 🚨 긴급 알림은 사장님 멘트만 + 다른 폰 화면 꺼짐·PIN 화면 TTS 수리 — 2026-12-27 12:58~12:59 사장님 통화: "긴급 알림에 내 멘트만 넣어. 내가 불러 주는 것만. 춘천 긴급 알림, 이거는 빼 버려." · "다른 핸드폰은 화면을 켜서 눌러 봐야만 소리가 나오네." ① urgentAlertSpeech(post) = cleanRepeatedPhrase(communitySpeechBody(post)) — '긴급 알림!'·'긴급 단속 알림!'·'○○에서 단속 중입니다.'·'지금 확인하세요.' 자동 앞/뒤 문구 전부 제거, urgentParseSpeech.speech 도 본문만 ② renderUrgentBar: strong.urgent-bar-place(장소) 없이 🚨 긴급 배지 + 본문만 큼직하게 · aria-label = 본문 + '. 눌러서 정보방에서 보기' ③ pushPostFromPayload: payload.body 만 사용(예전 제목을 본문으로 쓰지 않음) · 빈 본문이면 '' ('춘천 긴급 알림이에요' 자동 fallback 삭제) ④ buildInboxItem: kind === 'urgent' 는 strong.inbox-place 없이 본문만(공지 항목은 기존 유지) ⑤ URGENT_GUIDE_SPEECH·index.html 설명을 말한 내용만 읽고 띄우는 동작에 맞게 갱신 ⑥ showUrgentAlert: riderNativePlugin() && push.nativeOn && splashVisible() 이면 서비스(RiderMonitorService)가 직접 낭독 → WebView 는 빨간 긴급 바 + 알림함 기록 + markUrgentSpoken 만(중복 speak()/playUrgentBeep() 생략) · #urgentPushBanner(🔊 듣기) 직접 누르면 재생 · nativeServiceSpeaksUrgent() ⑦ sameUrgentRegion 지역별 필터·community_posts.region 저장은 그대로 · 정적 캐시 v86 · SW_APP_VERSION = 'v2.25.9'
  * v2.25.8: 🙋 동네 심부름 상단 팝업(긴급보다 조금 크게 · 한 상자에 전부 · 스크롤·흐름 없음) + 심부름 상세 보기 화면 (2026-12-27 09:20~09:26 사장님 통화: "심부름 요청이 들어왔을 때도 긴급 알림창처럼 그렇게 뜨게… 조금 더 크게" · "긴급 알림창보단 조금 더 크게 해서, 글자가 한 창에 다 보일 수 있게" · "터치를 하면, 그 심부름 요청사항 속으로 들어갈 수가 있어야지") — ① Android RiderMonitorService.showErrandOverlay: 긴급 팝업과 같은 맨 위 상단 오버레이(SYSTEM_ALERT_WINDOW · TYPE_APPLICATION_OVERLAY · Gravity.TOP · 공용 슬롯 — 한 자리에 하나만) · 12초(ERRAND_OVERLAY_SHOW_MS = 12_000L) · 긴급보다 조금 크게(배지 14sp vs 13 · 수고비 18sp vs 지역 15 · 경로 20→18/16sp 최대 2줄 · 📝 할 일 17→15/14sp 최대 2줄 · 패딩 14/12 vs 12/10 · 말줄임 · 마퀴/스크롤 없음) · 파랑 #1D4ED8(차량 심부름은 주황 #C2410C)으로 긴급 빨강 #C81E1E 와 구분 · fireErrandAlert → 앱이 화면 앞이 아니고 권한 있으면 표시(화면 꺼짐이면 wake lock) · 탭 → openErrandIntent(EXTRA_OPEN_ERRAND = 심부름 id) → MainActivity → RiderNativePlugin 대기값 + window.__rvOpenErrand ② 웹 심부름 상세 보기 #errandDetailPanel · 목록 카드(data-errand-card)를 탭하면 openErrandDetail · 내용 전체(지역·출발→도착·할 일·수고비·이동수단·올라온 시각·남은 시간·상태) + 카드와 똑같은 동작(errandStatusNodes 공유 — 수락 확인 상자 이름·전화 미리 채움·티맵·전화·문자·완료·취소·수락한 라이더 이름·전화) · ← 목록으로 · 뒤로 가기 __rvHandleBack 은 상세→목록 ③ 딥링크: RiderNative.consumePendingOpen / window.__rvOpenErrand → maybeOpenErrandDeepLink → PIN 잠금 화면이면 풀고 바로 · 목록에 없으면 서버 조회 뒤 상세 · 못 찾으면 목록 폴백 + 안내 ④ 웹 상단 배너(앱 화면 안): #topNotifySub 에 📝 할 일 한 줄(한 줄 말줄임) · 배지 14px·첫 줄 16px·패딩 살짝 — 새 글 배너·긴급 바 스타일 그대로 ⑤ 정적 캐시 v85 · SW_APP_VERSION = 'v2.25.8'
  * v2.25.7: 🗺️ 오늘 동선 지도 드래그 패닝 방향 수정 — 2026-12-26 22:45 사장님 통화: "동선 지도가 손가락으로 우측으로 밀면 좌측으로 가고, 좌측으로 밀면 우측으로 가고 그래. 그거 수정해야 되겠어." · panTrackBy(dx,dy) 의 중심 이동을 view.cx + dx → view.cx - dx · view.cy + dy → view.cy - dy 로 뒤집음(그리기 좌표 screenX = W/2 + (worldX - cx) 규약에 맞춰 손가락을 민 방향으로 지도 내용이 따라 움직임) · 한 손가락 드래그 · 두 손가락 핀치 중점 패닝 · PC 마우스 드래그 모두 같은 감각 · 경계 클램프(0~world) · trackZoomOverride 유지 · applyTrackZoomAt 앵커 줌 그대로 · 버전 v2.25.7 · 정적 캐시 v84 · 이번 버전은 이 수정 하나만(광고 사진·동영상 링크 없음 · 🤖 AI 전화 하기 버튼 그대로)
@@ -320,7 +321,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.9';
+  var APP_VERSION = 'v2.25.10';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -329,7 +330,7 @@
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
   // v2.16.1 💌 친구 초대 — v2.25.6: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2256 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2259';
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22510';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -7588,6 +7589,8 @@
    * ------------------------------------------------------------------ */
 
   var updateState = { busy: false, waiting: false, version: '', askingVersion: false };
+  // v2.25.10: navigator.serviceWorker 'controllerchange' 리스너 중복 등록 방지(웹/PWA 에서 새 워커가 이미 활성화되면 배지 정리)
+  var swControllerChangeBound = false;
 
   // v2.17.13 🔊 새 버전 안내 음성
   //  · 새 버전이 다르면 반드시 한 번은 읽는다 · 같은 버전은 같은 날 다시 읽지 않고, 날짜가 바뀌면 하루 한 번까지 다시 읽는다.
@@ -7673,6 +7676,8 @@
 
   // PIN 화면 뒤(터치 전)면 대기만 해 두고, 앱에 들어와 오디오가 풀린 뒤 flushUpdateVoicePending() 이 읽는다.
   function queueUpdateVoice(version) {
+    // v2.25.10: APK 에서는 서비스워커 새 버전 음성 안내('새 버전이 있어요…')를 절대 재생하지 않는다
+    if (isApkUpdateMode()) { updateVoice.pending = false; clearUpdateVoiceRetry(); updateVoice.tries = 0; return false; }
     var v = String(version || '').trim() || updateVoiceFallbackVersion();
     updateVoice.version = v;
     if (!shouldAnnounceUpdateVoice(v)) { updateVoice.pending = false; return false; }
@@ -7683,6 +7688,8 @@
   }
 
   function flushUpdateVoicePending() {
+    // v2.25.10: APK 는 SW 새 버전 음성 안내 대상이 아니다 — 대기·재시도만 정리하고 끝
+    if (isApkUpdateMode()) { updateVoice.pending = false; clearUpdateVoiceRetry(); updateVoice.tries = 0; return false; }
     if (!updateVoice.pending) return false;
     if (isUpdateVoiceCovered()) return false;   // PIN 화면이 아직 덮고 있으면 PIN 입장 뒤로 미룬다
     // 긴급 단속 알림(말하는 중 · 띵동! 예고음 대기 중 · 끝나고 읽을 긴급 멘트가 남아 있음)이 있으면 끊지 않고 양보한다
@@ -7703,6 +7710,7 @@
   }
 
   function noteUpdateReadyVersion(worker) {
+    if (isApkUpdateMode()) { updateVoice.pending = false; clearUpdateVoiceRetry(); updateVoice.tries = 0; return; }   // v2.25.10: APK 에서는 버전 묻기·음성 안내 없음
     if (updateState.version) { queueUpdateVoice(updateState.version); return; }
     if (updateState.askingVersion) return;
     updateState.askingVersion = true;
@@ -7721,10 +7729,26 @@
 
   function showUpdateBadge(show) {
     var el = $('updateBadge');
+    // v2.25.10: APK 에서는 서비스워커 새 버전 배지(#updateBadge)를 절대 띄우지 않는다 — 설정의 '📲 새 버전 확인' 안내만 사용
+    if (isApkUpdateMode()) { if (el) el.hidden = true; return; }
     if (el) el.hidden = !show;
   }
 
   function markUpdateReady(worker) {
+    // v2.25.10: APK(WebView 번들)는 서비스워커 새로고침으로 앱을 바꿀 수 없다 → 배지·문구·음성 안내 없이
+    //          새 번들 워커만 조용히 바로 활성화(SKIP_WAITING)해 둔다. 화면 위 파란 '새 버전 있음' 배지 헛뜸 원천 차단.
+    if (isApkUpdateMode()) {
+      updateState.waiting = false;
+      showUpdateBadge(false);
+      updateVoice.pending = false;
+      clearUpdateVoiceRetry();
+      updateVoice.tries = 0;
+      updateAppStatus(APK_UPDATE_NOTE);   // 설정 상태 문구는 APK 안내 그대로 유지
+      if (worker && typeof worker.postMessage === 'function') {
+        try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+      }
+      return;
+    }
     updateState.waiting = true;
     showUpdateBadge(true);
     updateAppStatus('새 버전이 준비됐어요 — 업데이트 버튼을 누르면 바로 새 버전으로 바뀌어요.');
@@ -7741,7 +7765,18 @@
           nw.addEventListener('statechange', function () {
             var hasController = false;
             try { hasController = !!(navigator.serviceWorker && navigator.serviceWorker.controller); } catch (e) {}
-            if (nw.state === 'installed' && hasController) markUpdateReady(nw);
+            if (nw.state === 'installed' && hasController) {
+              if (isApkUpdateMode()) {
+                // v2.25.10: APK 는 배지·음성 안내 없이 새 워커만 조용히 활성화
+                updateState.waiting = false;
+                updateVoice.pending = false;
+                clearUpdateVoiceRetry();
+                updateVoice.tries = 0;
+                try { if (typeof nw.postMessage === 'function') nw.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+                return;
+              }
+              markUpdateReady(nw);
+            }
           });
         } catch (e) {}
       });
@@ -7805,7 +7840,7 @@
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
   // v2.25.6: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2256 캐시 무효화)
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2259';
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22510';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 
@@ -16223,6 +16258,17 @@
       try {
         var secure = window.location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
         var registerSW = function () {
+          // v2.25.10: sw.js 의 self.skipWaiting()+clients.claim() 으로 새 워커가 이미 활성화(controllerchange)되면
+          //          '새 버전 있음' 배지·대기 상태가 헛되이 남지 않게 정리한다(중복 등록 방지).
+          try {
+            if (!swControllerChangeBound && typeof navigator.serviceWorker.addEventListener === 'function') {
+              swControllerChangeBound = true;
+              navigator.serviceWorker.addEventListener('controllerchange', function () {
+                updateState.waiting = false;
+                showUpdateBadge(false);
+              });
+            }
+          } catch (e) {}
           navigator.serviceWorker.register('./sw.js').then(function (reg) {
             try { swReg = reg; } catch (e) {}
             watchServiceWorkerUpdates(reg);
