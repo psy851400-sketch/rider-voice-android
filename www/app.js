@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.7)
+ * 라이더 보이스 - app.js (v2.25.8)
+ * v2.25.8: 🙋 동네 심부름 상단 팝업(긴급보다 조금 크게 · 한 상자에 전부 · 스크롤·흐름 없음) + 심부름 상세 보기 화면 (2026-12-27 09:20~09:26 사장님 통화: "심부름 요청이 들어왔을 때도 긴급 알림창처럼 그렇게 뜨게… 조금 더 크게" · "긴급 알림창보단 조금 더 크게 해서, 글자가 한 창에 다 보일 수 있게" · "터치를 하면, 그 심부름 요청사항 속으로 들어갈 수가 있어야지") — ① Android RiderMonitorService.showErrandOverlay: 긴급 팝업과 같은 맨 위 상단 오버레이(SYSTEM_ALERT_WINDOW · TYPE_APPLICATION_OVERLAY · Gravity.TOP · 공용 슬롯 — 한 자리에 하나만) · 12초(ERRAND_OVERLAY_SHOW_MS = 12_000L) · 긴급보다 조금 크게(배지 14sp vs 13 · 수고비 18sp vs 지역 15 · 경로 20→18/16sp 최대 2줄 · 📝 할 일 17→15/14sp 최대 2줄 · 패딩 14/12 vs 12/10 · 말줄임 · 마퀴/스크롤 없음) · 파랑 #1D4ED8(차량 심부름은 주황 #C2410C)으로 긴급 빨강 #C81E1E 와 구분 · fireErrandAlert → 앱이 화면 앞이 아니고 권한 있으면 표시(화면 꺼짐이면 wake lock) · 탭 → openErrandIntent(EXTRA_OPEN_ERRAND = 심부름 id) → MainActivity → RiderNativePlugin 대기값 + window.__rvOpenErrand ② 웹 심부름 상세 보기 #errandDetailPanel · 목록 카드(data-errand-card)를 탭하면 openErrandDetail · 내용 전체(지역·출발→도착·할 일·수고비·이동수단·올라온 시각·남은 시간·상태) + 카드와 똑같은 동작(errandStatusNodes 공유 — 수락 확인 상자 이름·전화 미리 채움·티맵·전화·문자·완료·취소·수락한 라이더 이름·전화) · ← 목록으로 · 뒤로 가기 __rvHandleBack 은 상세→목록 ③ 딥링크: RiderNative.consumePendingOpen / window.__rvOpenErrand → maybeOpenErrandDeepLink → PIN 잠금 화면이면 풀고 바로 · 목록에 없으면 서버 조회 뒤 상세 · 못 찾으면 목록 폴백 + 안내 ④ 웹 상단 배너(앱 화면 안): #topNotifySub 에 📝 할 일 한 줄(한 줄 말줄임) · 배지 14px·첫 줄 16px·패딩 살짝 — 새 글 배너·긴급 바 스타일 그대로 ⑤ 정적 캐시 v85 · SW_APP_VERSION = 'v2.25.8'
  * v2.25.7: 🗺️ 오늘 동선 지도 드래그 패닝 방향 수정 — 2026-12-26 22:45 사장님 통화: "동선 지도가 손가락으로 우측으로 밀면 좌측으로 가고, 좌측으로 밀면 우측으로 가고 그래. 그거 수정해야 되겠어." · panTrackBy(dx,dy) 의 중심 이동을 view.cx + dx → view.cx - dx · view.cy + dy → view.cy - dy 로 뒤집음(그리기 좌표 screenX = W/2 + (worldX - cx) 규약에 맞춰 손가락을 민 방향으로 지도 내용이 따라 움직임) · 한 손가락 드래그 · 두 손가락 핀치 중점 패닝 · PC 마우스 드래그 모두 같은 감각 · 경계 클램프(0~world) · trackZoomOverride 유지 · applyTrackZoomAt 앵커 줌 그대로 · 버전 v2.25.7 · 정적 캐시 v84 · 이번 버전은 이 수정 하나만(광고 사진·동영상 링크 없음 · 🤖 AI 전화 하기 버튼 그대로)
  * v2.25.6: 🎧 헬멧 블루투스 마이크(SCO)로 듣기 + 거리·잡음 보강 — ① 네이티브 RiderNativePlugin 이 블루투스 SCO 입력(헬멧·이어폰 마이크)을 권한 없이 감지(AudioManager.getDevices inputs TYPE_BLUETOOTH_SCO)해, 연결돼 있으면 설정 스위치 없이 항상 자동으로 헬멧 마이크로 듣는다(연결 없으면 기존처럼 휴대폰 마이크) ② startSpeech/speechState 에 bluetooth 플래그 — 긴급 듣기 상태 문구 “🎧 헬멧 마이크로 듣는 중…”·“🎧 헬멧 마이크로 이어서 듣는 중…” + 한 줄 힌트 #urgentBtHint · 일반 말로 주소 찾기도 “🎧 헬멧 마이크로 듣는 중…” ③ 거리·잡음 보강: 긴급 최소 발화 길이 2500 → 3000ms(네이티브) · 후보 선택 confidence 가중 6→8 + 장소·긴급 낱말을 다 갖춘 후보 가산(extras.js) · 1글자 listenCarry 는 accumText 가 있을 때 이어 듣기를 덮지 않게 · audio-capture 라도 2자 이상 들렸으면 그 말로 진행 · 정적 캐시 v83 · SW_APP_VERSION = 'v2.25.6'
  * v2.25.5: 🚨 긴급음성 이어 듣기 누적 루프 · '단속 중' 자동 문구 전수 제거 (2026-12-26 15:58~15:59 사장님 실기기 제보 2건, v2.25.4 설치 직후) — ① "15자정도되면 끈어져": 갤럭시/구글 SpeechRecognizer 가 한 숨(~15자) 뒤 speechFinal 을 보내고 끝내는 것 → startUrgentQuickListen 에 자동 이어 듣기 누적 루프: speechFinal 덩어리를 urgent.accumText 에 mergeUrgentTranscript 로 이어 붙여 미리보기 계속 누적 · JS 실제 침묵 타이머 URGENT_SILENCE_MS = 5000ms 재시작 · 220ms(URGENT_CONTINUE_GAP_MS) 뒤 자동으로 인식기 재시작 · 전체 상한 URGENT_LISTEN_TOTAL_MAX_MS = 45000ms · 최대 6덩어리(URGENT_ACCUM_MAX_SEGMENTS) · 듣는 중 초록 [✅ 다 말했어요] 버튼(#urgentQuickDone) 즉시 확정 · 취소/닫기/이탈 시 continueToken++ 로 백그라운드 마이크 재시작 0 · 일반 주소 검색·확인 듣기(올려/취소)는 기존 단일 발화 그대로 ② "단속 중이라는 말을 안 했는데 자기가 알아서 단속 중이라고 그러네": urgentParseSpeech 의 ' 단속 중' 자동 추가 삭제 · urgentPlaceOf 의 ' 단속 중' 덧붙임 삭제 · urgentAlertSpeech 는 본문에 '단속'이 있을 때만 '긴급 단속 알림!' / 없으면 '긴급 알림! [본문]. 지금 확인하세요.' · renderUrgentBar 장소 기본값 '긴급' · pushPostFromPayload·sw.js·send-urgent-push·RiderMonitorService 제목/본문/TTS 통일 · 긴급 말하기는 말한 내용 4자 이상이면 행정동 없는 일반 공지도 통과('긴급'·'단속'·'네' 1~3자는 차단) · 장소 추출은 사거리·동·로·길 단서 앞부분만 ③ COMMUNITY_MAX_BODY 는 DB RLS public_insert_community_posts 의 char_length(btrim(body)) <= 80 확인으로 80 유지 · 정적 캐시 v82 · SW_APP_VERSION = 'v2.25.5'
@@ -318,7 +319,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.7';
+  var APP_VERSION = 'v2.25.8';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -327,7 +328,7 @@
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
   // v2.16.1 💌 친구 초대 — v2.25.6: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2256 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2257';
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2258';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -743,7 +744,12 @@
     errandBusy: false,
     errandPosting: false,
     errandFilter: 'all',        // all | car
-    errandSub: 'list',          // list | post
+    errandSub: 'list',          // list | post | detail (v2.25.8)
+    errandDetailId: '',         // v2.25.8: 상세 화면으로 열어 둔 심부름 id
+    pendingOpenErrand: '',      // v2.25.8: PIN 잠금 화면 등으로 미뤄 둔 심부름 딥링크 id
+    pendingErrandDetailAfterLoad: '',   // v2.25.8: 목록 조회가 끝나면 상세로 열 심부름 id
+    lastDeepLinkId: '',         // v2.25.8: 같은 딥링크 중복 처리 방지(네이티브 eval + consumePendingOpen 이중 호출)
+    lastDeepLinkAt: 0,
     errandVehicle: 'any',       // any | bike | car
     errandDistanceKm: null,     // OSRM 실거리(km) — 추천 수고비 계산 결과
     errandAcceptConfirmId: '',  // 수락 1회 확인 중인 심부름 id
@@ -7804,7 +7810,7 @@
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
   // v2.25.6: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2256 캐시 무효화)
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2257';
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2258';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 
@@ -9794,6 +9800,17 @@
     var region = (post && post.region) ? String(post.region) : '';
     $('topNotifyBadge').textContent = cat;
     $('topNotifyBody').textContent = (region ? region + ' · ' : '') + body;
+    // v2.25.8: 🙋 심부름 배너는 둘째 줄에 할 일(body)을 한 줄 더 넣어 조금 더 크게(긴급 바와 구별 · 다른 배너는 그대로)
+    var sub = $('topNotifySub');
+    if (sub) {
+      if (kind === 'errand' && opts.errandBody) {
+        sub.textContent = '📝 ' + String(opts.errandBody);
+        sub.hidden = false;
+      } else {
+        sub.textContent = '';
+        sub.hidden = true;
+      }
+    }
     el.setAttribute('data-kind', kind);
     el.classList.toggle('is-errand', kind === 'errand');
     el.classList.toggle('is-errand-car', kind === 'errand' && !!opts.errandCar);
@@ -13618,8 +13635,11 @@
     if ($('homeErrandBtn')) $('homeErrandBtn').addEventListener('click', function () { openErrandSheet('list'); });
     if ($('errandCloseBtn')) $('errandCloseBtn').addEventListener('click', closeErrandSheet);
     if ($('errandSheet')) $('errandSheet').addEventListener('click', function (ev) { if (ev.target === this) closeErrandSheet(); });
-    if ($('errandTabList')) $('errandTabList').addEventListener('click', function () { setErrandSub('list'); loadErrands({ silent: true }); });
-    if ($('errandTabPost')) $('errandTabPost').addEventListener('click', function () { setErrandSub('post'); });
+    if ($('errandTabList')) $('errandTabList').addEventListener('click', function () { state.errandDetailId = ''; state.errandAcceptConfirmId = ''; setErrandSub('list'); loadErrands({ silent: true }); });
+    if ($('errandTabPost')) $('errandTabPost').addEventListener('click', function () { state.errandDetailId = ''; state.errandAcceptConfirmId = ''; setErrandSub('post'); });
+    // v2.25.8: 상세 화면 뒤로 가기 · 상세 화면 안의 동작 버튼도 목록과 같은 위임 핸들로 처리한다
+    if ($('errandDetailBackBtn')) $('errandDetailBackBtn').addEventListener('click', closeErrandDetail);
+    if ($('errandDetailBody')) $('errandDetailBody').addEventListener('click', onErrandListClick);
     if ($('errandRefreshBtn')) $('errandRefreshBtn').addEventListener('click', function () { loadErrands({}); });
     if ($('errandVehicleFilter')) {
       $('errandVehicleFilter').addEventListener('click', function (ev) {
@@ -13991,6 +14011,7 @@
     document.addEventListener('visibilitychange', function () {
       try { if (document.hidden) return; } catch (e) { return; }
       resumeUrgentBarOnVisible();   // v2.17.10: 화면이 다시 보이면 아직 남아 있는 긴급 바를 그때부터 10초 보여 준다
+      consumeNativeErrandOpen();    // v2.25.8: 상단 심부름 팝업을 탭해 돌아온 앱이면 그 심부름 상세로
       if (!state.communityLoaded) return;
       if (cloudConfigured()) loadCommunity({ silent: true, watch: true });
       else maybeAlertUrgentPost();
@@ -14571,6 +14592,8 @@
       requestWakeLock();
       // v2.13.0: 비밀번호 화면 동안 미뤠 둔 긴급 알림이 있으면 들어가자마자 바로 알린다
       maybeAlertUrgentPost();
+      // v2.25.8: 상단 심부름 팝업을 탭해 열렸는데 PIN 잠금 화면이라 미뤠 둔 상세 화면이 있으면 지금 연다
+      flushPendingErrandOpen();
       // v2.17.13: PIN 을 풀고 들어온 이 순간(첫 터치로 오디오가 풀린 뒤) 새 버전 안내 대기 멘트를 한 번 읽는다
       flushUpdateVoicePending();
     };
@@ -14885,35 +14908,15 @@
     return a;
   }
 
-  function buildErrandCard(e) {
-    var now = Date.now();
+  // v2.25.8: 심부름 카드·상세 화면이 함께 쓰는 동작/비공개 정보 묶음 (수락 확인 상자 · 티맵 · 전화 · 문자 · 완료 · 취소)
+  //   · 같은 함수를 목록 카드와 상세 화면이 같이 써서 두 화면의 동작이 100% 같다 — 수락·완료·취소 뒤 다시 그리면 양쪽 모두 바로 반영된다.
+  function errandStatusNodes(e) {
     var mine = errandMine();
     var mAccepted = mine.accepted[e.id] || null;
     var mPosted = mine.posted[e.id] || null;
     var isMineAccepted = !!mAccepted;
     var isMinePosted = !!mPosted;
-
-    var card = errandEl('article', 'errand-card is-' + e.status + (e.vehicle_type === 'car' ? ' is-car' : ''));
-    card.setAttribute('data-id', e.id);
-
-    var head = errandEl('div', 'errand-card-head');
-    head.appendChild(errandEl('span', 'errand-badge ' + (e.status === 'accepted' ? 'is-accepted' : 'is-open'), e.status === 'accepted' ? '진행 중' : '대기 중'));
-    if (e.vehicle_type === 'car') head.appendChild(errandEl('span', 'errand-badge is-vehicle is-car', '🚗 차량 필요'));
-    else if (e.vehicle_type === 'bike') head.appendChild(errandEl('span', 'errand-badge is-vehicle', '🏍️ 오토바이'));
-    if (e.region) head.appendChild(errandEl('span', 'errand-region', e.region));
-    card.appendChild(head);
-
-    card.appendChild(errandEl('strong', 'errand-route', e.pickup + ' → ' + e.dropoff));
-    card.appendChild(errandEl('p', 'errand-body', e.body));
-
-    var feeLine = errandEl('div', 'errand-fee-line');
-    feeLine.appendChild(errandEl('strong', 'errand-fee', '수고비 ' + X.formatWon(e.fee_krw)));
-    if (e.distance_km !== null && e.distance_km !== undefined) {
-      feeLine.appendChild(errandEl('span', 'errand-distance', '(실거리 ' + Number(e.distance_km).toFixed(1) + 'km)'));
-    }
-    card.appendChild(feeLine);
-
-    card.appendChild(errandEl('p', 'hint errand-meta', [errandAgoText(e.created_at, now), errandRemainingText(e.expires_at, now)].filter(Boolean).join(' · ')));
+    var out = [];
 
     if (isMineAccepted) {
       // 내가 수락한 심부름 — 비공개 정보(연락처·상세 주소) + 원탭 4종(티맵 2 · 전화 · 문자) + 완료
@@ -14943,7 +14946,7 @@
       doneBtn.setAttribute('data-errand-complete', e.id);
       actions.appendChild(doneBtn);
       box.appendChild(actions);
-      card.appendChild(box);
+      out.push(box);
     } else if (isMinePosted) {
       // 내가 올린 심부름 — 취소/완료 + 수락 라이더 연락처(요청자만 확인)
       var prec = mPosted;
@@ -14978,7 +14981,7 @@
       pdone.setAttribute('data-errand-complete', e.id);
       pact.appendChild(pdone);
       pbox.appendChild(pact);
-      card.appendChild(pbox);
+      out.push(pbox);
     } else if (e.status === 'open') {
       if (state.errandAcceptConfirmId === e.id) {
         var conf = errandEl('div', 'errand-confirm');
@@ -15015,18 +15018,56 @@
         no.setAttribute('data-errand-accept-no', e.id);
         crow.appendChild(no);
         conf.appendChild(crow);
-        card.appendChild(conf);
+        out.push(conf);
       } else {
         var act = errandEl('div', 'errand-actions');
         var ab = errandEl('button', 'btn btn-primary errand-action-btn is-accept', '🤝 심부름 수락');
         ab.type = 'button';
         ab.setAttribute('data-errand-accept', e.id);
         act.appendChild(ab);
-        card.appendChild(act);
+        out.push(act);
       }
     } else if (e.status === 'accepted') {
-      card.appendChild(errandEl('p', 'hint errand-taken', '다른 라이더가 수락했어요.'));
+      out.push(errandEl('p', 'hint errand-taken', '다른 라이더가 수락했어요.'));
     }
+    return out;
+  }
+
+  function buildErrandCard(e, opts) {
+    var now = Date.now();
+    var detail = !!(opts && opts.detail);   // v2.25.8: true 면 상세 화면용(카드 탭 안내 없음)
+    var card = errandEl(detail ? 'div' : 'article', 'errand-card is-' + e.status + (e.vehicle_type === 'car' ? ' is-car' : '') + (detail ? ' errand-detail-card' : ''));
+    card.setAttribute('data-id', e.id);
+    if (!detail) {
+      // v2.25.8: 카드를 탭하면 그 심부름 상세 화면으로 (버튼·입력칸·링크는 각자 동작)
+      card.setAttribute('data-errand-card', e.id);
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+    }
+
+    var head = errandEl('div', 'errand-card-head');
+    head.appendChild(errandEl('span', 'errand-badge ' + (e.status === 'accepted' ? 'is-accepted' : 'is-open'), e.status === 'accepted' ? '진행 중' : '대기 중'));
+    if (e.vehicle_type === 'car') head.appendChild(errandEl('span', 'errand-badge is-vehicle is-car', '🚗 차량 필요'));
+    else if (e.vehicle_type === 'bike') head.appendChild(errandEl('span', 'errand-badge is-vehicle', '🏍️ 오토바이'));
+    if (e.region) head.appendChild(errandEl('span', 'errand-region', e.region));
+    card.appendChild(head);
+
+    card.appendChild(errandEl('strong', 'errand-route', e.pickup + ' → ' + e.dropoff));
+    card.appendChild(errandEl('p', 'errand-body', e.body));
+
+    var feeLine = errandEl('div', 'errand-fee-line');
+    feeLine.appendChild(errandEl('strong', 'errand-fee', '수고비 ' + X.formatWon(e.fee_krw)));
+    if (e.distance_km !== null && e.distance_km !== undefined) {
+      feeLine.appendChild(errandEl('span', 'errand-distance', '(실거리 ' + Number(e.distance_km).toFixed(1) + 'km)'));
+    }
+    card.appendChild(feeLine);
+
+    card.appendChild(errandEl('p', 'hint errand-meta', [errandAgoText(e.created_at, now), errandRemainingText(e.expires_at, now)].filter(Boolean).join(' · ')));
+
+    var nodes = errandStatusNodes(e);
+    for (var i = 0; i < nodes.length; i++) card.appendChild(nodes[i]);
+
+    if (!detail) card.appendChild(errandEl('p', 'hint errand-open-detail', '👆 카드를 누르면 자세히 볼 수 있어요 ›'));
     return card;
   }
 
@@ -15071,7 +15112,63 @@
       fchips[j].setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     updateErrandBadge();
+    if (state.errandDetailId) renderErrandDetail();   // v2.25.8: 상세 화면도 같은 목록으로 다시 그린다(수락·완료·변경 바로 반영)
   }
+
+  /* ───────────────────────── v2.25.8 🙋 심부름 상세 보기 화면 ─────────────────────────
+   *  · 목록 카드(또는 상단 팝업 딥링크)를 탭하면 #errandSheet 안 #errandDetailPanel 이 열리고
+   *    그 심부름의 내용 전체(지역 · 출발 → 도착 · 할 일 · 수고비 · 이동수단 · 올라온 시각·남은 시간 · 상태)와
+   *    카드와 똑같은 동작(수락 확인 상자 · 티맵 · 전화 · 문자 · 완료 · 취소 · 라이더 이름·전화)이 보인다.
+   *  · 닫기(← 목록으로)나 뒤로 가기(__rvHandleBack)는 목록으로 돌아온다. */
+  function renderErrandDetail() {
+    var panel = $('errandDetailPanel');
+    var body = $('errandDetailBody');
+    if (!panel || !body) return false;
+    var id = state.errandDetailId;
+    if (!id || state.errandSub !== 'detail') { panel.hidden = true; return false; }
+    var e = errandFindById(id);
+    if (!e) {
+      // 완료·취소·만료로 목록에서 사라졌으면 목록으로 돌아간다 (남은 상세 내용도 비운다)
+      state.errandDetailId = '';
+      state.errandAcceptConfirmId = '';
+      state.errandRiderNameEl = null;
+      state.errandRiderPhoneEl = null;
+      body.textContent = '';
+      setErrandSub('list');
+      return false;
+    }
+    body.textContent = '';
+    body.appendChild(buildErrandCard(e, { detail: true }));
+    panel.hidden = false;
+    return true;
+  }
+
+  function openErrandDetail(id) {
+    var key = String(id || '');
+    if (!key) return false;
+    var e = errandFindById(key);
+    if (!e) return false;
+    state.errandDetailId = key;
+    state.errandAcceptConfirmId = '';
+    state.errandRiderNameEl = null;
+    state.errandRiderPhoneEl = null;
+    var sheet = $('errandSheet');
+    if (sheet) sheet.hidden = false;
+    setErrandSub('detail');
+    return true;
+  }
+
+  function closeErrandDetail() {
+    state.errandDetailId = '';
+    state.errandAcceptConfirmId = '';
+    state.errandRiderNameEl = null;
+    state.errandRiderPhoneEl = null;
+    var body = $('errandDetailBody');
+    if (body) body.textContent = '';
+    setErrandSub('list');
+    renderErrandList();
+  }
+
 
   function maybeAlertNewErrands(list, opts) {
     var now = Date.now();
@@ -15109,7 +15206,7 @@
       category: car ? '🚗 차량 심부름' : '🙋 동네 심부름',
       region: '',
       body: String(top.pickup || '') + ' → ' + String(top.dropoff || '') + ' · 수고비 ' + X.formatWon(top.fee_krw || 0)
-    }, { source: 'errand', kind: 'errand', errandCar: car, speechText: msg, osTag: 'rider-voice-errand' });
+    }, { source: 'errand', kind: 'errand', errandCar: car, errandBody: String(top.body || ''), speechText: msg, osTag: 'rider-voice-errand' });
   }
 
   async function loadErrands(opts) {
@@ -15127,6 +15224,7 @@
     if (!res.ok) {
       if (!opts.silent) toast('심부름 목록을 불러오지 못했어요: ' + C.apiErrorMessage(res.status, res.json));
       renderErrandList();
+      if (state.pendingErrandDetailAfterLoad) settlePendingErrandDetail();
       return;
     }
     var list = C.parseErrandRequests(res.json);
@@ -15177,6 +15275,21 @@
     state.errandLoaded = true;
     renderErrandList();
     maybeAlertNewErrands(inScope, opts);
+    settlePendingErrandDetail();   // v2.25.8: 딥링크로 기다리던 심부름이 들어왔으면 상세 화면으로
+  }
+
+  // v2.25.8: 상단 팝업 딥링크로 열려고 기다리던 심부름 — 목록 조회가 끝나면 찾아서 상세로 연다 · 없으면 목록에 안내
+  function settlePendingErrandDetail() {
+    var id = state.pendingErrandDetailAfterLoad;
+    if (!id) return false;
+    if (errandFindById(id)) {
+      state.pendingErrandDetailAfterLoad = '';
+      return openErrandDetail(id);
+    }
+    state.pendingErrandDetailAfterLoad = '';
+    setErrandSub('list');
+    toast('심부름을 찾지 못했어요 — 목록을 보여드려요');
+    return false;
   }
 
   function findErrandAttrTarget(node, attr) {
@@ -15343,7 +15456,65 @@
       errandOpenTmap(place);
       return;
     }
+    // v2.25.8: 카드(버튼·입력칸·링크가 아닌 부분)를 탭하면 그 심부름 상세 화면으로
+    if (state.errandAcceptConfirmId) return;   // 수락 확인 상자를 보는 중이면 카드 탭으로 넘기지 않는다
+    var tag = (t.tagName ? String(t.tagName).toUpperCase() : '');
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'A' || tag === 'BUTTON' || tag === 'LABEL') return;
+    el = findErrandAttrTarget(t, 'data-errand-card');
+    if (el) { openErrandDetail(el.getAttribute('data-errand-card')); return; }
   }
+
+  /* ───────────────────────── v2.25.8 🙋 상단 팝업 탭 → 그 심부름 상세 화면 직행 (딥링크) ─────────────────────────
+   *  · Android: 상단 심부름 팝업 탭 → MainActivity 가 EXTRA_OPEN_ERRAND(id) 를 받아
+   *     ① window.__rvOpenErrand(id) 로 바로(앱이 이미 열려 있으면)
+   *     ② RiderNativePlugin 대기값 → RiderNative.consumePendingOpen() (콜드 스타트·복귀 때)
+   *  · PIN 잠금 화면(#splash)이면 잠금을 푼 순간 바로 연다 · 목록에 아직 없으면 서버 조회 뒤 열고, 못 찾으면 목록에 안내(폴백). */
+  function isErrandDeepLinkDuplicate(id) {
+    var now = Date.now();
+    if (state.lastDeepLinkId === id && (now - state.lastDeepLinkAt) < 3000) return true;
+    state.lastDeepLinkId = id;
+    state.lastDeepLinkAt = now;
+    return false;
+  }
+
+  function maybeOpenErrandDeepLink(rawId) {
+    var id = String(rawId || '').trim();
+    if (!id) return false;
+    if (splashVisible()) { state.pendingOpenErrand = id; return true; }   // PIN 잠금 화면이면 풀고 난 뒤에
+    if (isErrandDeepLinkDuplicate(id)) return true;
+    if (errandFindById(id)) return openErrandDetail(id);
+    // 목록에 아직 없음 — #errandSheet 목록을 보여 주고, 서버 조회 뒤 그 심부름이 들어오면 상세로 전환한다
+    var sheet = $('errandSheet');
+    if (sheet) sheet.hidden = false;
+    state.errandDetailId = '';
+    state.pendingErrandDetailAfterLoad = id;
+    setErrandSub('list');
+    renderErrandList();
+    if (cloudConfigured()) loadErrands({ silent: true });
+    else settlePendingErrandDetail();   // 서버 없음 → 못 찾음 안내 + 목록 폴백
+    return true;
+  }
+
+  function flushPendingErrandOpen() {
+    var id = state.pendingOpenErrand;
+    if (!id) return false;
+    state.pendingOpenErrand = '';
+    return maybeOpenErrandDeepLink(id);
+  }
+
+  function consumeNativeErrandOpen() {
+    if (!riderNativePlugin()) return;
+    riderNativeCall('consumePendingOpen', {}).then(function (res) {
+      var id = res && res.errandId ? String(res.errandId) : '';
+      if (id) maybeOpenErrandDeepLink(id);
+    }, function () {});
+  }
+
+  try {
+    window.__rvOpenErrand = function (id) {
+      try { return maybeOpenErrandDeepLink(id); } catch (e) { return false; }
+    };
+  } catch (e) {}
 
   /* ── 실거리 추천 수고비 (Nominatim → OSRM · 요청자가 버튼을 누를 때만) ── */
   function errandPublicPlace(text) {
@@ -15523,12 +15694,14 @@
   }
 
   function setErrandSub(sub) {
-    var s = (sub === 'post') ? 'post' : 'list';
+    var s = (sub === 'post') ? 'post' : (sub === 'detail' ? 'detail' : 'list');   // v2.25.8: detail 상세 화면 추가
     state.errandSub = s;
     var lp = $('errandListPanel');
     var pp = $('errandPostPanel');
+    var dp = $('errandDetailPanel');
     if (lp) lp.hidden = (s !== 'list');
     if (pp) pp.hidden = (s !== 'post');
+    if (dp) dp.hidden = (s !== 'detail');
     var tl = $('errandTabList');
     var tp = $('errandTabPost');
     if (tl) { tl.classList.toggle('is-active', s === 'list'); tl.setAttribute('aria-selected', s === 'list' ? 'true' : 'false'); }
@@ -15536,6 +15709,7 @@
     if (s === 'post' && $('errandRegion') && !String($('errandRegion').value || '').trim()) {
       $('errandRegion').value = String(state.settings.city || '');
     }
+    if (s === 'detail') renderErrandDetail();
   }
 
   function openErrandSheet(sub) {
@@ -15543,6 +15717,8 @@
     if (!sheet) return;
     sheet.hidden = false;
     state.errandAcceptConfirmId = '';
+    state.errandDetailId = '';   // v2.25.8: 목록/요청으로 열 때는 상세 화면을 닫는다
+    if (state.errandSub === 'detail') state.errandSub = 'list';
     if ($('errandRegion') && !String($('errandRegion').value || '').trim()) $('errandRegion').value = String(state.settings.city || '');
     updateErrandVehicleUI();
     setErrandSub(sub || state.errandSub || 'list');
@@ -15555,6 +15731,8 @@
     if (!sheet || sheet.hidden) return;
     sheet.hidden = true;
     state.errandAcceptConfirmId = '';
+    state.errandDetailId = '';   // v2.25.8: 닫으면 상세 화면도 정리
+    if (state.errandSub === 'detail') setErrandSub('list');
     stopErrandVoice();
   }
 
@@ -15875,6 +16053,8 @@
     for (var i = 0; i < sheets.length; i++) {
       var el = $(sheets[i][0]);
       if (el && !el.hidden) {
+        // v2.25.8: 심부름 상세 화면이 열려 있으면 먼저 목록으로 돌아간다(시트를 통째로 닫지 않음)
+        if (sheets[i][0] === 'errandSheet' && state.errandDetailId) { closeErrandDetail(); return 'closed'; }
         try { sheets[i][1](); } catch (e) {}
         return 'closed';
       }
@@ -15996,6 +16176,7 @@
     refreshBannerAds();
     loadCommunity({ silent: true });
     loadErrands({ silent: true });   // v2.19.0 🙋 동네 심부름 — 첫 목록은 조용히 기준으로만 저장
+    consumeNativeErrandOpen();        // v2.25.8: 상단 심부름 팝업을 탭해 앱이 열렸으면 그 심부름 상세 화면으로
     refreshPhotos();
     consumeShareTargetIfAny();
     // v2.16.1: 📲 홈 화면에 설치 띠 (beforeinstallprompt · 이미 앱 모드거나 × 닫았으면 안 보임)

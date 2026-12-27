@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - styles.css (v2.25.7)
+ * 라이더 보이스 - styles.css (v2.25.8)
+ * v2.25.8: 🙋 심부름 상단 배너 조금 크게(.top-notify.is-errand 배지 14px·첫 줄 16px·둘째 줄 #topNotifySub 말줄임) + 심부름 상세 보기(.errand-detail-*) + 카드 탭 안내(.errand-open-detail) · 긴급 바·새 글 배너 스타일 그대로 · 정적 캐시 v85
  * v2.25.7: 🗺️ 오늘 동선 지도 드래그 패닝 방향 수정 — 스타일 변경 없음(버전 표기만 v2.25.7) · 정적 캐시 v84
  * v2.25.6: 🎧 헬멧 블루투스 마이크(SCO)로 듣는 중 힌트 한 줄 .urgent-bt-hint 추가(연한 파란 회색 · 작은 글씨 · keep-all · 360px 줄바꿈 OK) · 나머지 스타일 그대로 · 정적 캐시 v83
  * v2.25.5: 🚨 긴급음성 이어 듣기 누적 루프 + 초록 [✅ 다 말했어요] 버튼 — .urgent-quick-done-row(가운데 정렬) · .urgent-quick-done-btn(뚜렷한 초록 그라데이션 #22c55e→#15803d · 흰 글씨 17px 900 · width 100% max-width 320px · min-height 50px · white-space: nowrap · 360px 폭에서도 한 줄 겹침 0) 추가 · 나머지 스타일 그대로 · 정적 캐시 v82
@@ -1008,6 +1009,10 @@ body.ad-visible .toast { bottom: calc(var(--tabbar-h) + var(--ad-h) + 96px + env
   pointer-events: none;
 }
 .top-notify.is-show { transform: translateX(-50%) translateY(0); opacity: 1; pointer-events: auto; }
+/* v2.25.8: 본문 + (심부름은) 할 일 한 줄을 세로로 담는 칸 — 새 글 배너는 그대로 본문 한 줄 */
+.top-notify-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.top-notify-main .top-notify-body { flex: 0 0 auto; }
+.top-notify-sub { display: none; font-size: 13px; font-weight: 800; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
 .top-notify-badge {
   flex: 0 0 auto;
   display: inline-flex; align-items: center;
@@ -1048,6 +1053,12 @@ body.ad-visible .toast { bottom: calc(var(--tabbar-h) + var(--ad-h) + 96px + env
   word-break: keep-all;
   overflow-wrap: break-word;
 }
+/* v2.25.8: 🙋 심부름 상단 배너 조금 더 크게 — 배지 14px·첫 줄 16px·패딩 살짝 · 둘째 줄 할 일(#topNotifySub)은 한 줄 말줄임(흐르지 않음)
+   · 긴급 바(.ad-bar.is-urgent)와 새 글 배너(.top-notify 기본) 스타일은 그대로 */
+.top-notify.is-errand { padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-bottom: 12px; }
+.top-notify.is-errand .top-notify-badge { font-size: 14px; min-height: 30px; }
+.top-notify.is-errand .top-notify-body { font-size: 16px; }
+.top-notify.is-errand .top-notify-sub:not([hidden]) { display: block; }
 
 /* ───────────────────────── 동네 정보방 ───────────────────────── */
 
@@ -2942,6 +2953,14 @@ body.ad-visible .ad-bar.is-over-splash {
 }
 .errand-subtab.is-active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .errand-panel[hidden] { display: none; }
+/* v2.25.8: 🙋 심부름 상세 보기 — 카드를 터치하면 내용 전체와 같은 동작 버튼이 있는 상세 화면이 열린다 */
+.errand-card[data-errand-card] { cursor: pointer; }
+.errand-open-detail { margin: 2px 0 0; font-size: 13px; font-weight: 800; color: #1d4ed8; text-align: right; }
+.errand-detail-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.errand-detail-back { flex: 0 0 auto; min-height: 42px; }
+.errand-detail-title { font-size: 16px; font-weight: 900; color: var(--text); }
+.errand-detail-body { display: flex; flex-direction: column; gap: 8px; }
+.errand-detail-card { background: var(--card-2); }
 .errand-list-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .errand-list-scope { font-size: 14.5px; font-weight: 800; color: var(--text-dim); flex: 1 1 auto; min-width: 0; word-break: keep-all; }
 .errand-vehicle-filter { margin: 0; }

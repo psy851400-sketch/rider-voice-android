@@ -23,6 +23,8 @@ import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
+import org.json.JSONObject;
+
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -104,6 +106,50 @@ public class MainActivity extends BridgeActivity {
                 handleBackPressed();
             }
         });
+
+        // v2.25.8: 🙋 심부름 상단 팝업을 탭해서 열렸으면(EXTRA_OPEN_ERRAND) 그 심부름 상세로 바로 간다
+        handleOpenErrandIntent(getIntent());
+    }
+
+    /* ───────────────────────── v2.25.8 🙋 심부름 상단 팝업 탭 → 상세 화면 직행 ───────────────────────── */
+
+    /** 앱이 이미 열려 있을 때(상단 팝업을 탭해 다시 불려 온 경우) — 새 intent 를 받는다. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleOpenErrandIntent(intent);
+    }
+
+    /**
+     * EXTRA_OPEN_ERRAND(심부름 id) 가 있으면 ① RiderNativePlugin 에 대기값으로 넣어 두고
+     *  ② 앱이 이미 그려져 있으면(이미 열려 있다) window.__rvOpenErrand(id) 를 바로 불러 상세 화면을 연다.
+     *  · 콜드 스타트(PIN 잠금 화면 포함)는 WebView JS 가 시작/복귀 때 RiderNative.consumePendingOpen() 으로 꺼내 간다.
+     *  · 긴급 오버레이 탭(intent extra 없음 → openAppIntent)은 이 함수에서 아무 것도 안 한다(기존 그대로).
+     */
+    private void handleOpenErrandIntent(Intent intent) {
+        if (intent == null) return;
+        String id = "";
+        try {
+            id = intent.getStringExtra(RiderMonitorService.EXTRA_OPEN_ERRAND);
+        } catch (Exception ignored) {
+        }
+        if (id == null) return;
+        id = id.trim();
+        if (id.isEmpty()) return;
+        try {
+            intent.removeExtra(RiderMonitorService.EXTRA_OPEN_ERRAND);
+        } catch (Exception ignored) {
+        }
+        RiderNativePlugin.setPendingOpenErrand(id);
+        final WebView webView = (bridge != null) ? bridge.getWebView() : null;
+        if (webView != null) {
+            try {
+                String js = "(function(){try{return !!(window.__rvOpenErrand && window.__rvOpenErrand(" + JSONObject.quote(id) + "));}catch(e){return false;}})()";
+                webView.evaluateJavascript(js, null);
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     /* ───────────────────────── v2.18.0 ③ 전경 서비스 이중 울림 방지 ───────────────────────── */

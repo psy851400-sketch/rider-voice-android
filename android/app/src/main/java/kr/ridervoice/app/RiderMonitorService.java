@@ -87,6 +87,10 @@ import java.util.TimeZone;
  *       다음에 서비스가 이어받아도 3분 안에 같은 카메라를 다시 울리지 않는다.
  *     · 긴급·동네 심부름은 앱이 화면 앞에 있으면(appForeground=true) WebView JS 가 알린다.
  *       JS 가 읽은 긴급 글 id 는 markUrgentSeen → seen_urgent_ids 에 들어가 서비스가 다시 울리지 않는다.
+ *  ▸ v2.25.8 🙋 동네 심부름 상단 팝업: fireErrandAlert → showErrandOverlay(긴급 팝업과 같은 공용 슬롯 · 12초) —
+ *     긴급보다 조금 크게(글씨 1~2단계·패딩 조금) 한 상자에 [배지·수고비] · 출발 → 도착(최대 2줄) · 📝 할 일(최대 2줄) 이
+ *     스크롤·마퀴 없이 다 보인다. 색은 파랑(#1D4ED8)/차량 주황(#C2410C)으로 긴급 빨강(#C81E1E)과 구분.
+ *     탭 → 앱 열기 + EXTRA_OPEN_ERRAND(심부름 id) → 서버 → 앱 “그 심부름 상세 화면” 직행 · × → 즉시 내리기.
  *  ▸ v2.19.1 🔕 알림 받기/끄기(alertsEnabled=false): 긴급·심부름은 알림·진동·TTS 없이 본 것만 기록한다
  *     (후면 카메라 알림은 홈 카드 #rearToggleBtn 의 별도 토글로 독립 동작).
  */
@@ -150,6 +154,10 @@ public class RiderMonitorService extends Service {
     private static final int SEEN_URGENT_MAX = 40;
     // v2.25.2: 맨 위 상단 빨간 긴급 오버레이 팝업 — 정확히 10초 뒤 자동 제거
     private static final long OVERLAY_SHOW_MS = 10_000L;
+    // v2.25.8: 🙋 동네 심부름 맨 위 상단 팝업 — 긴급(10초)보다 조금 길게 12초 (탭해서 자세히 볼 시간)
+    private static final long ERRAND_OVERLAY_SHOW_MS = 12_000L;
+    // v2.25.8: 상단 심부름 팝업을 탭하면 이 extra 로 심부름 id 를 넘겨 앱이 그 심부름 상세 화면을 바로 연다
+    public static final String EXTRA_OPEN_ERRAND = "rv_open_errand";
 
     /* ── 앱 화면(Activity)이 지금 보이는지 — MainActivity 가 갱신 ── */
     private static volatile boolean appForeground = false;
@@ -191,6 +199,7 @@ public class RiderMonitorService extends Service {
     private int ttsSeq = 0;
 
     // v2.25.2: 맨 위 상단 10초 빨간 오버레이 뷰(WindowManager addView) + 자동 제거 예약
+    // v2.25.8: 긴급·심부름 상단 팝업 공용 슬롯 — 한 자리에 한 번에 하나만(새 팝업이 오면 hideUrgentOverlay 로 먼저 내림)
     private View urgentOverlayView;
     private Runnable urgentOverlayDismiss;
 
@@ -253,7 +262,7 @@ public class RiderMonitorService extends Service {
         stopLocationUpdates();
         urgentPollScheduled = false;
         configTickScheduled = false;
-        hideUrgentOverlay();   // v2.25.2: 서비스가 내려가면 맨 위 상단 긴급 오버레이도 반드시 내린다(메모리 누수 방지)
+        hideUrgentOverlay();   // v2.25.2: 서비스가 내려가면 맨 위 상단 긴급·심부름 오버레이도 반드시 내린다(메모리 누수 방지)
         mainHandler.removeCallbacksAndMessages(null);
         try {
             if (workerThread != null) workerThread.quitSafely();
@@ -631,6 +640,7 @@ public class RiderMonitorService extends Service {
         }
     }
 
+    /** v2.25.8: 서비스가 내려갈 때도 긴급·심부름 오버레이 공용 슬롯을 모두 내린다 */
     private void hideUrgentOverlay() {
         try {
             if (urgentOverlayDismiss != null) {
@@ -647,6 +657,228 @@ public class RiderMonitorService extends Service {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    /* ───────────────────────── v2.25.8 🙋 동네 심부름 맨 위 상단 팝업 (긴급보다 조금 크게) ───────────────────────── */
+
+    /** v2.25.8: 심부름 팝업 배지 — 차량 필요(🚗 차량 심부름) / 일반(🙋 동네 심부름) */
+    static String errandOverlayBadge(String vehicle) {
+        return "car".equals(vehicle) ? "🚗 차량 심부름" : "🙋 동네 심부름";
+    }
+
+    /** v2.25.8: 심부름 팝업 경로 줄 — "출발 → 도착" (출발이 비면 지역, 도착이 비면 출발만) */
+    static String errandOverlayRoute(String pickup, String dropoff, String region) {
+        String p = pickup == null ? "" : pickup.trim();
+        String d = dropoff == null ? "" : dropoff.trim();
+        String r = region == null ? "" : region.trim();
+        if (p.isEmpty()) p = r;
+        if (p.isEmpty()) return d;
+        if (d.isEmpty()) return p;
+        return p + " → " + d;
+    }
+
+    /** v2.25.8: 심부름 팝업 수고비 — "수고비 8,000원" */
+    static String errandOverlayFee(int fee) {
+        return "수고비 " + String.format(Locale.US, "%,d원", Math.max(0, fee));
+    }
+
+    /** v2.25.8: 심부름 팝업 할 일 — 공백·줄바꿈 정리하고 "📝 " 붙임(비면 빈값) */
+    static String errandOverlayBody(String body) {
+        String b = body == null ? "" : body.replaceAll("\\s+", " ").trim();
+        return b.isEmpty() ? "" : "📝 " + b;
+    }
+
+    /** v2.25.8: 경로 글씨 크기 — 긴 국어 주소도 2줄 안에 다 보이게 길이에 따라 1~2단계만 줄인다(긴급 본문 17sp 보다 크게 시작) */
+    static float errandOverlayRouteSp(int len) {
+        if (len <= 24) return 20f;
+        if (len <= 40) return 18f;
+        return 16f;
+    }
+
+    /** v2.25.8: 할 일 글씨 크기 — 길면 17 → 15 → 14sp 로 줄여 2줄 말줄임 안에 안전하게 수용(흐르지 않음) */
+    static float errandOverlayBodySp(int len) {
+        if (len <= 34) return 17f;
+        if (len <= 64) return 15f;
+        return 14f;
+    }
+
+    /**
+     * v2.25.8: 🙋 동네 심부름 맨 위 상단 팝업 — 긴급 팝업과 같은 자리·같은 방식(SYSTEM_ALERT_WINDOW · TYPE_APPLICATION_OVERLAY ·
+     *  Gravity.TOP)이되 긴급보다 조금 크다(글씨 1~2단계·패딩 조금). 스크롤·마퀴 없이 한 상자 안에 모든 글자가 다 보인다.
+     *  · 색으로 구분: 일반 심부름 = 파랑(#1D4ED8) · 차량 심부름 = 주황(#C2410C) · 긴급 = 빨강(#C81E1E) 그대로
+     *  · 1줄 배지 + 수고비 + × · 2줄 출발 → 도착(최대 2줄) · 3줄 📝 할 일(최대 2줄) · 4줄 👆 탭하면 자세히 보기
+     *  · 긴급 팝업과 슬롯을 공유한다(hideUrgentOverlay 로 먼저 내림) — 화면 맨 위에는 한 번에 하나만.
+     *  · 본문 탭 → 앱 열기(그 심부름 id 를 EXTRA_OPEN_ERRAND 로 넘겨 상세 화면 직행) · × → 즉시 내리기 · 12초 뒤 자동 제거
+     */
+    private boolean showErrandOverlay(final JSONObject errand) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !canDrawOverlaysNow()) return false;
+        if (errand == null) return false;
+        try {
+            hideUrgentOverlay();
+            final WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+            if (wm == null) return false;
+
+            final String id = errand.optString("id", "");
+            final String vehicle = errand.optString("vehicle_type", "any");
+            final boolean car = "car".equals(vehicle);
+            final String route = errandOverlayRoute(errand.optString("pickup", ""), errand.optString("dropoff", ""), errand.optString("region", ""));
+            final String bodyLine = errandOverlayBody(errand.optString("body", ""));
+            final String feeLine = errandOverlayFee(errand.optInt("fee_krw", 0));
+            final int accent = Color.parseColor(car ? "#C2410C" : "#1D4ED8");
+            final int stroke = Color.parseColor(car ? "#FED7AA" : "#BFDBFE");
+
+            // root: 좌우 10dp 여백 (긴급 팝업과 같은 자리)
+            FrameLayout root = new FrameLayout(this);
+            root.setPadding(dp(10), 0, dp(10), 0);
+
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setPadding(dp(14), dp(12), dp(4), dp(12));   // 긴급 12/10/4/10 → 조금 더 넉넉히
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(accent);
+            bg.setCornerRadii(new float[]{0f, 0f, 0f, 0f, dp(16), dp(16), dp(16), dp(16)});
+            bg.setStroke(dp(2), stroke);
+            col.setBackground(bg);
+            col.setElevation(dp(10));
+            col.setClipToPadding(false);
+
+            // 1줄: [배지] ...... [수고비] [×]
+            LinearLayout top = new LinearLayout(this);
+            top.setOrientation(LinearLayout.HORIZONTAL);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView badge = new TextView(this);
+            badge.setText(errandOverlayBadge(vehicle));
+            badge.setTextColor(accent);
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);       // 긴급 배지 13sp → 14sp
+            badge.setTypeface(Typeface.DEFAULT_BOLD);
+            badge.setGravity(Gravity.CENTER);
+            badge.setSingleLine(true);
+            badge.setPadding(dp(9), dp(3), dp(9), dp(3));
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setColor(Color.WHITE);
+            badgeBg.setCornerRadius(dp(12));
+            badge.setBackground(badgeBg);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            blp.rightMargin = dp(8);
+            top.addView(badge, blp);
+
+            TextView tvFee = new TextView(this);
+            tvFee.setText(feeLine);
+            tvFee.setTextColor(Color.parseColor("#FFE36E"));
+            tvFee.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);        // 긴급 지역 15sp → 18sp
+            tvFee.setTypeface(Typeface.DEFAULT_BOLD);
+            tvFee.setSingleLine(true);
+            tvFee.setEllipsize(TextUtils.TruncateAt.END);
+            top.addView(tvFee, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView close = new TextView(this);
+            close.setText("×");
+            close.setTextColor(Color.WHITE);
+            close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f);
+            close.setTypeface(Typeface.DEFAULT_BOLD);
+            close.setGravity(Gravity.CENTER);
+            close.setContentDescription("심부름 알림 닫기");
+            top.addView(close, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            col.addView(top, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+            // 2줄: 출발 → 도착 (흰색 굵게 20sp → 길면 18/16sp · 최대 2줄 · 말줄임 · 흐르지 않음)
+            if (!route.isEmpty()) {
+                TextView tvRoute = new TextView(this);
+                tvRoute.setText(route);
+                tvRoute.setTextColor(Color.WHITE);
+                tvRoute.setTextSize(TypedValue.COMPLEX_UNIT_SP, errandOverlayRouteSp(route.length()));
+                tvRoute.setTypeface(Typeface.DEFAULT_BOLD);
+                tvRoute.setMaxLines(2);
+                tvRoute.setSingleLine(false);
+                tvRoute.setEllipsize(TextUtils.TruncateAt.END);
+                tvRoute.setLineSpacing(0f, 1.12f);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                rlp.rightMargin = dp(10);
+                rlp.topMargin = dp(2);
+                col.addView(tvRoute, rlp);
+            }
+
+            // 3줄: 📝 할 일 (17sp → 길면 15/14sp · 최대 2줄 · 말줄임)
+            if (!bodyLine.isEmpty()) {
+                TextView tvBody = new TextView(this);
+                tvBody.setText(bodyLine);
+                tvBody.setTextColor(Color.parseColor("#EFF6FF"));
+                tvBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, errandOverlayBodySp(bodyLine.length()));
+                tvBody.setTypeface(Typeface.DEFAULT_BOLD);
+                tvBody.setMaxLines(2);
+                tvBody.setSingleLine(false);
+                tvBody.setEllipsize(TextUtils.TruncateAt.END);
+                tvBody.setLineSpacing(0f, 1.12f);
+                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                dlp.rightMargin = dp(10);
+                dlp.topMargin = dp(3);
+                col.addView(tvBody, dlp);
+            }
+
+            // 4줄: 👆 탭하면 자세히 보기
+            TextView hint = new TextView(this);
+            hint.setText("👆 탭하면 이 심부름 자세히 보기");
+            hint.setTextColor(car ? Color.parseColor("#FFEDD5") : Color.parseColor("#DBEAFE"));
+            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            hint.setTypeface(Typeface.DEFAULT_BOLD);
+            hint.setSingleLine(true);
+            LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            hlp.rightMargin = dp(10);
+            hlp.topMargin = dp(2);
+            col.addView(hint, hlp);
+
+            root.addView(col, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+
+            // 탭 → 앱 열기 + 그 심부름 상세로 · × → 즉시 내리기
+            col.setOnClickListener(v -> {
+                hideUrgentOverlay();
+                try {
+                    openErrandIntent(id).send();
+                } catch (Throwable ignored) {
+                }
+            });
+            close.setOnClickListener(v -> hideUrgentOverlay());
+
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                            : WindowManager.LayoutParams.TYPE_PHONE,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.x = 0;
+            lp.y = statusBarHeightPx() + dp(8);
+
+            wm.addView(root, lp);
+            urgentOverlayView = root;
+            urgentOverlayDismiss = () -> hideUrgentOverlay();
+            mainHandler.postDelayed(urgentOverlayDismiss, ERRAND_OVERLAY_SHOW_MS);
+            return true;
+        } catch (Throwable t) {
+            urgentOverlayView = null;
+            return false;
+        }
+    }
+
+    /** v2.25.8: 심부름 상단 팝업 탭 → 앱 열기 + 그 심부름 id(EXTRA_OPEN_ERRAND) — 상세 화면 직행 */
+    private PendingIntent openErrandIntent(String errandId) {
+        Intent open = new Intent(this, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        if (errandId != null && !errandId.isEmpty()) open.putExtra(EXTRA_OPEN_ERRAND, errandId);
+        int req = 6100;
+        try {
+            if (errandId != null && !errandId.isEmpty()) req = 6100 + (Math.abs(errandId.hashCode()) % 800);
+        } catch (Throwable ignored) {
+        }
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getActivity(this, req, open, flags);
     }
 
     /** v2.25.2: 오버레이 본문 탭 → 긴급 글 id 별 요청 코드로 앱 열기 PendingIntent */
@@ -1219,6 +1451,14 @@ public class RiderMonitorService extends Service {
             postHighNotification(NOTIF_ID_ERRAND, CHANNEL_ERRAND, title, text, NotificationCompat.CATEGORY_SOCIAL);
             vibrate(new long[]{0, 300, 150, 300});
             mainHandler.post(() -> speakNow("errand-" + (++ttsSeq), errandSpeechText(vehicle, where, fee), 1.0f, "normal"));
+            // v2.25.8: 🙋 동네 심부름도 긴급처럼 맨 위 상단 팝업(긴급보다 조금 크게 · 12초)
+            //   · 🔕 알림 끄기는 위에서 이미 return · 앱이 화면 앞이면(pollErrandOnce 에서 이미 return) WebView 상단 배너와 겹치지 않게 생략
+            //   · SYSTEM_ALERT_WINDOW 권한이 있을 때만 · 화면이 꺼져 있으면 잠깐 깨워 바로 보이게
+            if (!appForeground && canDrawOverlaysNow() && prefs.getBoolean(KEY_ALERTS_ENABLED, true)) {
+                if (!isScreenOnAndUnlocked()) wakeScreenForOverlay();
+                final JSONObject overlayPayload = errand;
+                mainHandler.post(() -> showErrandOverlay(overlayPayload));
+            }
             prefs.edit()
                     .putString(KEY_LAST_ERRAND_ALERT_ID, id)
                     .putLong(KEY_LAST_ERRAND_ALERT_AT, System.currentTimeMillis())

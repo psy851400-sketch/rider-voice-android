@@ -1283,6 +1283,28 @@ public class RiderNativePlugin extends Plugin {
         call.resolve(new JSObject().put("ok", true));
     }
 
+    /* ═════════════════════════ v2.25.8 🙋 심부름 상단 팝업 탭 → 그 심부름 상세 화면 직행 ═════════════════════════ */
+
+    // MainActivity.handleOpenErrandIntent 가 EXTRA_OPEN_ERRAND(심부름 id) 를 여기에 넣고, JS 가 consumePendingOpen() 으로 꺼내 간다.
+    //   · 콜드 스타트(PIN 잠금 화면 포함)에서도 WebView 가 나중에 시작/복귀할 때 꺼내 간다.
+    //   · 긴급 오버레이 탭에는 extra 가 없으므로 이 값은 비어 있다(기존 동작 그대로).
+    private static volatile String pendingOpenErrand = null;
+
+    public static void setPendingOpenErrand(String id) {
+        String s = id == null ? "" : id.trim();
+        pendingOpenErrand = s.isEmpty() ? null : s;
+    }
+
+    /** 앱을 열 때/다시 볼 때 JS 가 부른다 — 대기 중인 심부름 id 를 돌려주고 비운다. { errandId: "" } 이면 없음. */
+    @PluginMethod
+    public void consumePendingOpen(PluginCall call) {
+        String id = pendingOpenErrand;
+        pendingOpenErrand = null;
+        JSObject r = new JSObject();
+        r.put("errandId", id == null ? "" : id);
+        call.resolve(r);
+    }
+
     /* ═════════════════════════ ⑤ v2.20.0 🗺️ 오늘 동선 (백그라운드 누적 좌표 꺼내기) ═════════════════════════ */
 
     /**

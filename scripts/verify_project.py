@@ -285,17 +285,17 @@ def main() -> int:
         ("id=\"cityChips\"", "www/index.html 에 원탭 지역 버튼(#cityChips) 없음"),
         ("id=\"detectCityBtn\"", "www/index.html 에 📍 내 위치로 자동 맞추기 버튼 없음"),
         ("CITY_GEOCODE_TIMEOUT_MS", "www/app.js 에 역지오코딩 타임아웃 상수 없음"),
-        ("var APP_VERSION = 'v2.25.7';", "www/app.js APP_VERSION 이 v2.25.7 이 아님"),
+        ("var APP_VERSION = 'v2.25.8';", "www/app.js APP_VERSION 이 v2.25.8 이 아님"),
     ]:
         check(needle in app_js_www or needle in app_html_www, msg)
     sw_js_www = (ROOT / "www" / "sw.js").read_text(encoding="utf-8")
-    check("var SW_APP_VERSION = 'v2.25.7';" in sw_js_www and "rider-voice-app-v84" in sw_js_www,
-          "www/sw.js 가 v84 / SW_APP_VERSION v2.25.7 이 아님")
+    check("var SW_APP_VERSION = 'v2.25.8';" in sw_js_www and "rider-voice-app-v85" in sw_js_www,
+          "www/sw.js 가 v85 / SW_APP_VERSION v2.25.8 이 아님")
     check("'./privacy.html'" in sw_js_www, "www/sw.js STATIC_ASSETS 에 ./privacy.html 없음")
     # v2.19.2: 🔔 상단 알림 배너 10초 통일 + 🙋 동네 심부름 상단 배너 승격 + 이동수단 칩 3열 grid
     for needle, msg in [
         ("var TOP_NOTIFY_MS = 10000;", "www/app.js TOP_NOTIFY_MS = 10000 없음"),
-        ("kind: 'errand', errandCar: car, speechText: msg", "www/app.js 동네 심부름 상단 배너(speechText) 없음"),
+        ("kind: 'errand', errandCar: car, errandBody: String(top.body || ''), speechText: msg", "www/app.js 동네 심부름 상단 배너(speechText) 없음"),
         ("if (kind === 'errand') { openErrandSheet('list'); return; }", "www/app.js 동네 심부름 배너 탭 → errandSheet 연결 없음"),
     ]:
         check(needle in app_js_www, msg)
@@ -427,7 +427,7 @@ def main() -> int:
     check(any("v2.21.0" in n and "온의동 169-10" in n for n in _rear_cams_www.get("meta", {}).get("notes", [])),
           "www/rear_cameras.json meta.notes 에 v2.21.0 좌표 교정 근거 없음")
     _vg = (ANDROID / "variables.gradle").read_text(encoding="utf-8")
-    check("appVersionName = '2.25.7'" in _vg, "android/variables.gradle appVersionName 이 2.25.7 아님")
+    check("appVersionName = '2.25.8'" in _vg, "android/variables.gradle appVersionName 이 2.25.8 아님")
 
     # ── v2.23.0: 📍 양방향 카메라 도로 위 판정(axisDeg · 횡거리 25m · 진행방향 60°) + gw-133 기둥 실측 재교정 ──
     _gw133n = next((c for c in _rear_cams_www.get("cameras", []) if c.get("id") == "gw-133"), {})
@@ -518,7 +518,7 @@ def main() -> int:
         ("id=\"errandConsentView\"", "www/index.html 심부름 개인정보 보기 링크 없음"),
         ("id=\"updateCardTitle\"", "www/index.html 업데이트 카드 제목 id 없음"),
         ("id=\"updateCardDesc\"", "www/index.html 업데이트 카드 설명 id 없음"),
-        ("현재 버전: v2.25.7", "www/index.html 현재 버전 v2.25.7 아님"),
+        ("현재 버전: v2.25.8", "www/index.html 현재 버전 v2.25.8 아님"),
     ]:
         check(needle in app_html_www, msg)
     for needle, msg in [
@@ -633,8 +633,8 @@ def main() -> int:
     #   · INVITE_TEXT 안내 3줄(ZIP 받기 → 압축 풀기 → 설치) · 기능 100% 무변경(버전 표기만)
     _get_url = "https://steep-disk-8d9a.psy851400.workers.dev/get"
     for needle, msg in [
-        ("var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2257';", "www/app.js INVITE_URL 이 Cloudflare /get?v=2257 가 아님"),
-        ("var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2257';", "www/app.js APK_UPDATE_URL 이 Cloudflare /get?v=2257 가 아님"),
+        ("var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2258';", "www/app.js INVITE_URL 이 Cloudflare /get?v=2258 가 아님"),
+        ("var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=2258';", "www/app.js APK_UPDATE_URL 이 Cloudflare /get?v=2258 가 아님"),
         ("1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]", "www/app.js INVITE_TEXT 안내 1번(ZIP 받기) 없음"),
         ("2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)", "www/app.js INVITE_TEXT 안내 2번(압축 풀기·설치) 없음"),
         ("return INVITE_TEXT + '\\n' + INVITE_URL;", "www/app.js inviteFullText() 가 INVITE_TEXT + 줄바꿈 + INVITE_URL 이 아님"),
@@ -646,14 +646,14 @@ def main() -> int:
           "www/app.js 에 옛 GitHub Release 링크가 남아 있음")
     check("url:" not in app_js_www[app_js_www.find("function shareInvite()"):app_js_www.find("function isStandaloneApp", app_js_www.find("function shareInvite()"))],
           "www/app.js shareInvite() 에 url 필드가 생김(text 중복 방지 규칙)")
-    check("var APP_VERSION = 'v2.25.7';" in app_js_www and "var SW_APP_VERSION = 'v2.25.7';" in sw_js_www
-          and "var CACHE_NAME = 'rider-voice-app-v84';" in sw_js_www and "현재 버전: v2.25.7" in app_html_www,
-          "www 버전 표기 v2.25.7 / sw v81 / 현재 버전 v2.25.7 아님")
+    check("var APP_VERSION = 'v2.25.8';" in app_js_www and "var SW_APP_VERSION = 'v2.25.8';" in sw_js_www
+          and "var CACHE_NAME = 'rider-voice-app-v85';" in sw_js_www and "현재 버전: v2.25.8" in app_html_www,
+          "www 버전 표기 v2.25.8 / sw v85 / 현재 버전 v2.25.8 아님")
     _assets_www = sw_js_www.split("var STATIC_ASSETS = [", 1)[1].split("];", 1)[0] if "var STATIC_ASSETS = [" in sw_js_www else ""
     check(bool(_assets_www) and ".apk" not in _assets_www and ".zip" not in _assets_www and "/get" not in _assets_www,
           "www/sw.js 정적 캐시 목록에 zip/apk 가 들어감(금지)")
     _pkg_v = json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version")
-    check(_pkg_v == "2.25.7", f"package.json version 이 2.25.7 이 아님({_pkg_v})")
+    check(_pkg_v == "2.25.8", f"package.json version 이 2.25.8 이 아님({_pkg_v})")
 
     # ── v2.25.2: 🚨 맨 위 상단 10초 오버레이 팝업 (SYSTEM_ALERT_WINDOW · 앱 안 긴급 바 상단 이동 · 겹침 수정 · 권한 버튼) ──
     check("android.permission.SYSTEM_ALERT_WINDOW" in perms, "Manifest 에 SYSTEM_ALERT_WINDOW 없음")
@@ -910,6 +910,76 @@ def main() -> int:
           "index.html 🤖 AI 전화 하기 버튼이 사라짐(사장님 '그냥 이대로 둬' 지시)")
     notes.append("v2.25.7: 🗺️ 오늘 동선 지도 드래그 패닝 방향 수정 — panTrackBy view.cx - dx / view.cy - dy(손가락 민 방향으로 지도가 따라옴) · 한 손가락·핀치 중점·PC 드래그 공통 · 앵커 줌·경계 클램프 유지")
 
+
+    # ── v2.25.8: 🙋 동네 심부름 상단 팝업(긴급보다 조금 크게 · 한 상자에 전부) + 심부름 상세 보기 + 딥링크 ──
+    _svc258 = (ROOT / "android/app/src/main/java/kr/ridervoice/app/RiderMonitorService.java").read_text(encoding="utf-8")
+    _main258 = (ROOT / "android/app/src/main/java/kr/ridervoice/app/MainActivity.java").read_text(encoding="utf-8")
+    _plg258 = (ROOT / "android/app/src/main/java/kr/ridervoice/app/RiderNativePlugin.java").read_text(encoding="utf-8")
+    for needle, msg in [
+        ("private static final long ERRAND_OVERLAY_SHOW_MS = 12_000L;", "RiderMonitorService ERRAND_OVERLAY_SHOW_MS 없음"),
+        ('public static final String EXTRA_OPEN_ERRAND = "rv_open_errand";', "RiderMonitorService EXTRA_OPEN_ERRAND 없음"),
+        ("private boolean showErrandOverlay(final JSONObject errand)", "RiderMonitorService showErrandOverlay 없음"),
+        ("static String errandOverlayBadge(String vehicle)", "errandOverlayBadge 없음"),
+        ("static String errandOverlayRoute(String pickup, String dropoff, String region)", "errandOverlayRoute 없음"),
+        ("static String errandOverlayFee(int fee)", "errandOverlayFee 없음"),
+        ("static String errandOverlayBody(String body)", "errandOverlayBody 없음"),
+        ("static float errandOverlayRouteSp(int len)", "errandOverlayRouteSp 없음"),
+        ("static float errandOverlayBodySp(int len)", "errandOverlayBodySp 없음"),
+        ("private PendingIntent openErrandIntent(String errandId)", "openErrandIntent 없음"),
+        ("mainHandler.post(() -> showErrandOverlay(overlayPayload));", "fireErrandAlert → showErrandOverlay 호출 없음"),
+        ("#1D4ED8", "심부름 팝업 파랑(#1D4ED8) 없음"),
+        ("#C2410C", "차량 심부름 팝업 주황(#C2410C) 없음"),
+        ("tvRoute.setMaxLines(2);", "경로 최대 2줄 없음"),
+        ("tvBody.setMaxLines(2);", "할 일 최대 2줄 없음"),
+    ]:
+        check(needle in _svc258, f"RiderMonitorService(v2.25.8): {msg}")
+    _eo_i = _svc258.find("private boolean showErrandOverlay(")
+    _eo_j = _svc258.find("private PendingIntent openErrandIntent(", _eo_i)
+    _eo_src = _svc258[_eo_i:_eo_j] if 0 <= _eo_i < _eo_j else ""
+    check(bool(_eo_src) and "hideUrgentOverlay();" in _eo_src and "ScrollView" not in _eo_src and "setHorizontallyScrolling(true)" not in _eo_src
+          and "MARQUEE" not in _eo_src and "openErrandIntent(id).send()" in _eo_src
+          and "mainHandler.postDelayed(urgentOverlayDismiss, ERRAND_OVERLAY_SHOW_MS);" in _eo_src,
+          "showErrandOverlay: 공용 슬롯 교체·스크롤/마퀴 없음·탭 openErrandIntent·12초 자동 제거 확인 실패")
+    check("private static volatile String pendingOpenErrand = null;" in _plg258
+          and "public static void setPendingOpenErrand(String id)" in _plg258
+          and "public void consumePendingOpen(PluginCall call)" in _plg258
+          and 'r.put("errandId", id == null ? "" : id);' in _plg258,
+          "RiderNativePlugin consumePendingOpen(심부름 딥링크 대기값) 없음")
+    check("protected void onNewIntent(Intent intent)" in _main258 and "handleOpenErrandIntent(intent);" in _main258
+          and "RiderNativePlugin.setPendingOpenErrand(id);" in _main258 and "window.__rvOpenErrand" in _main258
+          and "getStringExtra(RiderMonitorService.EXTRA_OPEN_ERRAND)" in _main258,
+          "MainActivity EXTRA_OPEN_ERRAND → 상세 직행 처리 없음")
+    for needle, msg in [
+        ('<section id="errandDetailPanel"', "index.html #errandDetailPanel 없음"),
+        ('id="errandDetailBackBtn"', "index.html #errandDetailBackBtn 없음"),
+        ('id="errandDetailBody"', "index.html #errandDetailBody 없음"),
+        ('id="topNotifySub"', "index.html #topNotifySub 없음"),
+    ]:
+        check(needle in app_html_www, f"index.html(v2.25.8): {msg}")
+    for needle, msg in [
+        ("function errandStatusNodes(e)", "app.js errandStatusNodes 없음(카드·상세 공용 동작)"),
+        ("function openErrandDetail(id)", "app.js openErrandDetail 없음"),
+        ("function closeErrandDetail()", "app.js closeErrandDetail 없음"),
+        ("function renderErrandDetail()", "app.js renderErrandDetail 없음"),
+        ("function maybeOpenErrandDeepLink(rawId)", "app.js maybeOpenErrandDeepLink 없음"),
+        ("function consumeNativeErrandOpen()", "app.js consumeNativeErrandOpen 없음"),
+        ("window.__rvOpenErrand = function (id)", "app.js window.__rvOpenErrand 없음"),
+        ("card.setAttribute('data-errand-card', e.id);", "app.js 카드 탭용 data-errand-card 없음"),
+        ("el = findErrandAttrTarget(t, 'data-errand-card');", "app.js 카드 탭 → 상세 없음"),
+        ("if (sheets[i][0] === 'errandSheet' && state.errandDetailId) { closeErrandDetail(); return 'closed'; }", "app.js 뒤로 가기 상세→목록 없음"),
+        ("errandBody: String(top.body || '')", "app.js 웹 배너 할 일 한 줄 전달 없음"),
+        ("sub.textContent = '📝 ' + String(opts.errandBody);", "app.js #topNotifySub 할 일 표시 없음"),
+        ("settlePendingErrandDetail();   // v2.25.8: 딥링크로 기다리던 심부름이 들어왔으면 상세 화면으로", "app.js 조회 뒤 상세 전환 없음"),
+        ("toast('심부름을 찾지 못했어요 — 목록을 보여드려요');", "app.js 딥링크 폴백 안내 없음"),
+        ("flushPendingErrandOpen();", "app.js PIN 잠금 해제 뒤 딥링크 열기 없음"),
+    ]:
+        check(needle in app_js_www, f"www/app.js(v2.25.8): {msg}")
+    check(".top-notify.is-errand .top-notify-sub:not([hidden]) { display: block; }" in css_www
+          and ".top-notify.is-errand .top-notify-badge { font-size: 14px; min-height: 30px; }" in css_www
+          and ".errand-detail-head {" in css_www,
+          "styles.css(v2.25.8): 심부름 배너 확대·상세 화면 스타일 없음")
+    notes.append("v2.25.8: 🙋 심부름 상단 팝업(공용 슬롯 · 12초 · 긴급보다 조금 크게 · 스크롤/마퀴 없음 · 파랑/주황) · 탭 → EXTRA_OPEN_ERRAND → 상세 직행 · #errandDetailPanel 상세 보기(카드와 같은 동작) · #topNotifySub 할 일 한 줄")
+
     strings = ET.parse(RES / "values" / "strings.xml").getroot()
     smap = {e.get("name"): e.text for e in strings.findall("string")}
     check(smap.get("app_name") == "라이더 보이스", "app_name")
@@ -999,7 +1069,7 @@ def main() -> int:
           "ci/build-apk.sh API 36 SDK 설치 없음")
     check("assembleDebug" in bs_check and "rider-voice-debug.apk" in bs_check,
           "ci/build-apk.sh 무료 debug APK 빌드/업로드 유지 확인 실패")
-    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22507")
+    notes.append("Gradle 8.11.1 · AGP 8.7.2 · compileSdk/target 36 · minSdk 23 · wrapper.jar 미포함 · versionCode 22508")
 
     # 6. 비밀값 파일 부재
     for pat in ["*.jks", "*.keystore", "*.p12", "keystore.properties"]:
