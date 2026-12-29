@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - app.js (v2.25.13)
+ * 라이더 보이스 - app.js (v2.25.14)
+ * v2.25.14: 🙈 설정 탭 개발자용 '프록시 주소 (선택)' 카드 숨김(#jusoProxyCard hidden) — 스크립트 로직 변경 없음(버전 표기만 v2.25.14)
  * v2.25.13: 🔇 보낸 폰 자기 긴급 알림 재울림 차단 + 옛 '긴급 단속 알림' 문구 제거 — 2026-12-27 19:52~ 사장님 통화(v2.25.12 설치 후): "긴급 알림 보내면. 내 폰에서는. 한번 다시 멘트가 나오는 게. 긴급 단속 알림. 길이 미끄러워, 이렇게 또 한번 나와. 내 폰에서만." ① 원인: 라이브 send-urgent-push(미재배포 v2.19.3) 옛 제목 '🚨 긴급 단속 알림 · <지역>' 이 보낸 폰에 남은 크롬 웹푸시(구 PWA) 구독으로 배달 + 전경 서비스(RiderMonitorService.pollUrgentOnce)는 self 글 id 를 몰라 보낸 폰에서도 자기 글을 다시 울림 + 웹푸시 경로(handleUrgentPushPayload)에도 자기 글 검사 없음 ② 내가 방금 올린 긴급 글 id(INSERT 응답 row id)를 localStorage urgentOwn(10분 · 최신 10건)에 기억(rememberOwnUrgentId · isOwnUrgentId · isOwnUrgentPayload) → 인앱(maybeAlertUrgentPost) · 웹푸시(handleUrgentPushPayload)에서 그 id/본문이면 조용히 markUrgentRead(seen)만 하고 긴급 바·띵동!·진동·음성·알림함 0 ③ APK: RiderNative.markOwnUrgentPost(id) → 서비스 own_urgent_ids → pollUrgentOnce 가 own_post 로 조용히 seen 처리 · Web Push SW: SET_OWN_URGENT + IndexedDB ownUrgentIds → sw.js push 핸들러가 자기 글 푸시는 알림·URGENT_SPEAK 0 ④ sendUrgentPushDirect 요청에 excludeEndpoint(내 크롬 구독 endpoint)를 실어 로컬/라이브 send-urgent-push 가 보낸 폰 웹푸시를 빼게 함 ⑤ 긴급 글 올림 안내 추 '긴급 단속 알림' 문구 → '긴급 알림을 올렸어요' · 긴급 듣기 배너 aria-label '긴급 알림 듣기' · 정적 캐시 v90 · SW_APP_VERSION = 'v2.25.13'
  * v2.25.12: 🚨 앱을 안 열어도(뒤로 가기·홈·화면 꺼짐) 긴급 팝업이 반드시 뜨게 + 알림 겉문구 '긴급 알림' 하나로 통일 — ① 백그라운드 WebView 가 긴급 글을 먼저 보고 markUrgentRead/markUrgentSeen 으로 서비스 알림을 가로채던 경합 차단: MainActivity.onPause/onStop → window.__rvNativeAppState(false) → maybeAlertUrgentPost 즉시 중단, 네이티브 markUrgentSeen 도 앱이 앞이고 하트비트가 살아 있을 때만 받음 · 앱이 앞일 때만 3초마다 webFrontPing 하트비트 ② 앱을 열 때 감시가 꺼져 있고 한 번도 직접 끈 적이 없으며(monitorUserStopped !== true) 🔔 알림 받기 + 위치·알림 권한이 있으면 배달 중 감시 자동 시작 · 죽은 서비스는 다시 켜고(prefRunning) ③ 백그라운드 서비스가 이미 알린 긴급 글(lastUrgentAlertId)은 앱을 열어도 중복 낭독하지 않음 ④ 긴급 바 배지 '🚨 긴급' → '긴급 알림' · 구서버 자동 문구('긴급 알림이에요' 등)는 cleanUrgentAutoBody 로 빈값 처리 ⑤ 긴급 감지는 서비스(RiderMonitorService)가 화면 꺼짐 PARTIAL_WAKE_LOCK · 10초 알람 백업 · onTaskRemoved/BOOT_COMPLETED 재시작으로 직접 처리 · 정적 캐시 v89 · SW_APP_VERSION = 'v2.25.12'
  * v2.25.11: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 — 2026-12-27 14:16~14:23 사장님 사진 제보("이거 어디가 문제인지 알겠지?" → "Okay."): ① 배달 중 감시(.urgent-toggle.push-toggle) 안 상태 띠(.urgent-toggle-state) '켜짐 · 화면 꺼져도 긴급·후면 알림' 이 큰 글씨에서 버튼 좌우로 삐져나옴 ② 🔔 알림 받기 미읽음 배지(#inboxBadge) 위·오른쪽 잘림 → **JS 변경 없음(styles.css 만 수정)** · 버전 표기만 v2.25.11
@@ -327,7 +328,7 @@
   var INBOX_DELETED_MAX = 300;
   var INBOX_URGENT_SYNC_MS = 24 * 60 * 60 * 1000;   // 앱 꺼져 있을 때 온 긴급 글은 최근 24시간 것까지 정보방에서 동기화
   // v2.15.0 📲 꺼져 있을 때도 긴급 알림(Web Push) · 🔄 최신 버전 업데이트
-  var APP_VERSION = 'v2.25.13';
+  var APP_VERSION = 'v2.25.14';
   // v2.17.0 🤖 AI 전화 하기 — 60초 쿨다운 · 홈 전화 걸기 카드 안 버튼 (#aiCallBtn · v2.17.2에서 오토바이 그림 위 hero 버튼만 제거)
   var AI_CALL_COOLDOWN_MS = 60 * 1000;
   var AI_CALL_AT_KEY = 'rider_voice_ai_call_at_v1';
@@ -336,7 +337,7 @@
   var AI_CALL_FAIL_MSG = '전화 부탁을 보내지 못했어요. 잠시 후 다시 해 주세요.';
   var aiCallBusy = false;
   // v2.16.1 💌 친구 초대 — v2.25.6: Cloudflare 설치 페이지(/get)를 보낸다 · ?v=2256 로 매 버전 카톡 미리보기·브라우저 캐시를 무효화한다
-  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22513';
+  var INVITE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22514';
   var INVITE_TITLE = '라이더 보이스';
   // v2.25.3: 안드로이드 앱 ZIP 설치 안내 3줄 (링크는 inviteFullText() 가 마지막 줄에 그대로 붙인다)
   var INVITE_TEXT = '라이더 보이스 (안드로이드 앱)\n1. 아래 주소 열기 → 초록 [압축 파일(ZIP)로 받기]\n2. 내 파일 → 다운로드 → ZIP 압축 풀기 → .apk 설치 (차단 창 뜨면 보안 위험 자동 차단 잠깐 끄고 설치 → 끝나면 다시 켜기)\n3. 앱 열리면: 설정에서 기본 지역 선택 → 배달 중 감시 켜기';
@@ -7983,7 +7984,7 @@
    *    버튼을 '📲 새 버전 확인 · 다운로드' 로 바꿔 공식 다운로드 페이지를 연다.
    *  · 웹/PWA 에서는 기존 applyAppUpdate(캐시 비우고 새로고침) 100% 그대로. */
   // v2.25.6: 설정의 📲 새 버전 확인 · 다운로드 버튼도 초대와 같은 Cloudflare /get 설치 페이지로 연다 (?v=2256 캐시 무효화)
-  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22513';
+  var APK_UPDATE_URL = 'https://steep-disk-8d9a.psy851400.workers.dev/get?v=22514';
   var APK_UPDATE_NOTE = '앱 버전은 스토어 또는 공식 다운로드 링크로 업데이트돼요';
   var apkUpdateOpened = 0;
 
@@ -16377,7 +16378,7 @@
     initPushState();
     notifySwRegionScope();   // v2.17.15: 서비스워커에 현재 기본 지역 범위를 알려 둔다
     notifySwAlertsSetting();   // v2.19.1: 서비스워커(Web Push)에 알림 받기/끄기 값을 알려 둔다 (IndexedDB + SET_ALERTS)
-    notifySwOwnUrgent();   // v2.25.13: 서비스워커에 내가 올린 긴급 글 id 목록을 알려 둔다 (IndexedDB + SET_OWN_URGENT)
+    notifySwOwnUrgent();   // v2.25.14: 서비스워커에 내가 올린 긴급 글 id 목록을 알려 둔다 (IndexedDB + SET_OWN_URGENT)
     consumeUrgentSpeakIfAny();
 
     // 지난번에 켜 둔 후면 단속카메라 알림이 있으면 이어서 위치 추적 (권한은 브라우저가 확인)

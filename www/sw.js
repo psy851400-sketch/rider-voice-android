@@ -1,5 +1,6 @@
 /*!
- * 라이더 보이스 - sw.js (v2.25.13)
+ * 라이더 보이스 - sw.js (v2.25.14)
+ * v2.25.14: 🙈 설정 탭 개발자용 '프록시 주소 (선택)' 카드 숨김 — 서버 통신·푸시 변경 없음(버전 표기만 v2.25.14) · 정적 캐시를 v91 로 올림 · SW_APP_VERSION = 'v2.25.14'
  * v2.25.13: 🔇 보낸 폰 자기 긴급 알림 재울림 차단 + 옛 '긴급 단속 알림' 문구 제거 — ① 앱(app.js)이 긴급 글을 올린 직후 message SET_OWN_URGENT + IndexedDB kv 'ownUrgentIds' 로 알려 준 '내가 방금 올린 긴급 글 id' 는 push 핸들러에서 알림창·띵동·URGENT_SPEAK 모두 0 (조용히 건너뜀) ② 푸시 알림창 제목은 계속 PUSH_TITLE '긴급 알림' 하나로 강제 — 구서버(v2.19.3) 제목 '🚨 긴급 단속 알림 · <지역>' 이 와도 덮어씀 ③ 본문은 p.body(멘트)만(swCleanUrgentBody) ④ 정적 캐시를 v90 으로 올림 · SW_APP_VERSION = 'v2.25.13'
  * v2.25.12: 🚨 앱을 안 열어도 긴급 팝업 + 알림 겉문구 '긴급 알림' 하나로 통일 — ① 푸시 알림창 제목 PUSH_TITLE = '긴급 알림' ('🚨 라이더 보이스'·지역·'단속 알림' 없음 · 구서버 제목도 덮어씀) ② 구서버(send-urgent-push 구버전)가 빈 본문에 붙이던 자동 문구('긴급 알림이에요'·'긴급 단속 알림이 도착했어요'·제목만)는 swCleanUrgentBody 로 빈 본문 처리 — 본문은 사장님 멘트만 ③ 정적 캐시를 v89 로 올림 · SW_APP_VERSION = 'v2.25.12'
  * v2.25.11: 🎨 큰 글씨 버튼 줄바꿈·배지 정리 — 서버 통신·푸시 변경 없음(웹앱 코드 버전 표기만 v2.25.11) · 정적 캐시를 v88 로 올림 · SW_APP_VERSION = 'v2.25.11'
@@ -126,8 +127,8 @@
  * v2.17.28: 🎤 긴급 마이크 인식 세밀 보강 (자동 재시도 2회·650ms·network 1200ms·늦은 빈 실패 12초 창·abort/400ms 여유 겹침 방지·진단 시도별 오류) — 서버 통신 변경 없음(push/notificationclick 그대로).
  *          — 새 index.html·styles.css·app.js·extras.js 가 바로 반영되도록 정적 캐시를 v62 로 올림 · SW_APP_VERSION = 'v2.17.28'.
  */
-var CACHE_NAME = 'rider-voice-app-v90';
-var SW_APP_VERSION = 'v2.25.13';
+var CACHE_NAME = 'rider-voice-app-v91';
+var SW_APP_VERSION = 'v2.25.14';
 var SHARE_CACHE_NAME = 'rider-voice-share-v1';
 var SHARE_IMAGE_PATH = './__share_image__';
 var STATIC_ASSETS = [
